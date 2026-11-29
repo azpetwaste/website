@@ -951,7 +951,7 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 - Pages: [Commercial pet waste removal](${ORIGIN}/commercial-pet-waste-removal/), [HOAs](${ORIGIN}/commercial-pet-waste-removal/hoa/), [Apartments](${ORIGIN}/commercial-pet-waste-removal/apartments/), [Dog parks](${ORIGIN}/commercial-pet-waste-removal/dog-parks/), [Pet waste stations](${ORIGIN}/commercial-pet-waste-removal/pet-waste-stations/), [Events](${ORIGIN}/commercial-pet-waste-removal/events/).
 
 ## How a visit works
-- Customers do not pick a day. We set each yard's day for them. We run set routes, and that keeps prices down. After sign up, we reach out to let the customer know their day and time.
+- Customers do not pick a day. We set each yard's day for them. We run set routes, and that keeps prices down. After sign up, our team reaches out to set the day and time. A weekend sign up hears from us on Monday. The customer gets a text and an email when the time is set.
 - We text the night before with a 30 minute window.
 - We shut the gate, pick up every pile front to back, and spray deodorizer where dogs go most. We bag the waste and haul it away.
 - We latch the gate, pull on it, and send a photo.

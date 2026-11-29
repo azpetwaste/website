@@ -378,7 +378,8 @@
       @@DEODOR@@
     </div>
     <p class="paynote">[[self:Cancel anytime in My Yard, with no phone call.||Cancel anytime. Call or text 623.309.6104.]]</p>
-    <p class="paynote" style="margin-top: 4px;">We reach out to set your first visit.</p>
+    <p class="paynote" style="margin-top: 4px;">Our team will reach out to set your day and time. Book on a weekend? You will hear from us on Monday.</p>
+    <p class="paynote" style="margin-top: 4px;">{{ setNote }}</p>
     <p class="paynote" style="margin-top: 4px;">Credit or debit cards only. No prepaid or gift cards.</p>
     <p class="fine">{{ payAgree }} <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</p>
     <sc-if value="{{ payDemo }}" hint-placeholder-val="{{ false }}">
@@ -426,7 +427,7 @@
     <sc-if value="{{ showYard }}" hint-placeholder-val="{{ true }}">
     <div style="margin-top: 22px; padding: 6px 16px; border-radius: 12px; background: var(--bg2);">
       <div style="display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid var(--line);"><span class="bk-done-n">1</span><p style="margin: 0; font-size: 17px; line-height: 1.45;"><strong>{{ yardHead }}</strong> {{ yardText }}</p></div>
-      <div style="display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid var(--line);"><span class="bk-done-n">2</span><p style="margin: 0; font-size: 17px; line-height: 1.45;"><strong>Look for our message</strong> with your day and time.</p></div>
+      <div style="display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid var(--line);"><span class="bk-done-n">2</span><p style="margin: 0; font-size: 17px; line-height: 1.45;"><strong>Look for our message.</strong> {{ setNote }}</p></div>
       <div style="display: flex; gap: 14px; align-items: flex-start; padding: 13px 0;"><span class="bk-done-n">3</span><p style="margin: 0; font-size: 17px; line-height: 1.45;"><strong>Get your photo</strong> of the shut gate after each visit.</p></div>
     </div>
     <sc-if value="{{ yardBtn }}" hint-placeholder-val="{{ false }}"><a href="/account/" class="btn btn-dot" style="margin-top: 18px;">Set up my yard</a></sc-if>
@@ -1000,8 +1001,11 @@ class Component extends DCLogic {
       waitLabel: s.waitBusy ? 'One moment…' : 'Join the waitlist',
       wName: s.wName, onWName: field('wName'), wPhone: s.wPhone, onWPhone: field('wPhone'), wAddr: s.wAddr, onWAddr: field('wAddr'),
       wTexts: !!s.wTexts, onWTexts: (e) => this.setState({ wTexts: !!e.target.checked }),
+      // Joe, Nov 29, 2026: nobody picks a date or a time. The team reaches out (Monday for a weekend sign up), and the customer gets a text and an email when the time is set.
+      // A customer who left the visit texts box empty gets the email only, so the screen does not promise them a text.
+      setNote: s.txtVisit ? 'We send you a text and an email when your time is set.' : 'We send you an email when your time is set.',
       doneTitle: s.req ? 'We got it!' : 'You are booked!',
-      doneLead: !s.req ? 'Next, we reach out to let you know your day and time.'
+      doneLead: !s.req ? 'Our team will reach out to set your day and time. If you booked on a weekend, you will hear from us on Monday.'
         : s.reqKind === 'community' ? 'We will call or email you soon to set up your free site walk. Then you get a written quote.'
         : s.reqKind === 'once' ? 'We will text or call you soon with your price and a time. A one time cleanup starts at $' + this._price('once') + ', depending on job size.'
         : 'We will call you soon to finish your sign up and set your day and time.' + (free ? ' Your first month is free.' : ''),

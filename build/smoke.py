@@ -76,13 +76,13 @@ with sync_playwright() as p:
     page.wait_for_timeout(400)
     pay = dock.inner_text()
     # One plain price line ("$0 today. Then $99 a month starting Dec 16." in the sale, "$99 today. Then ..." after it) and a one line cancel rule.
-    assert 'We reach out to set your first visit' in pay and ' today. Then $' in pay and ' a month starting ' in pay and 'Cancel anytime.' in pay, 'pay step should say the price today, the month price with its start day, cancel anytime and that we reach out'
+    assert 'Our team will reach out to set your day and time' in pay and 'when your time is set' in pay and ' today. Then $' in pay and ' a month starting ' in pay and 'Cancel anytime.' in pay, 'pay step should say the price today, the month price with its start day, cancel anytime and that we reach out'
     assert '1st of each month' not in pay and 'Free until' not in pay, 'pay step should not say the 1st or show the old money table'
     shot(page, 'm_book_5')
     dock.get_by_role('button', name='Finish demo booking').click()
     page.wait_for_timeout(300)
     done = dock.inner_text()
-    assert 'we reach out to let you know your day and time' in done, 'done screen should say we reach out'
+    assert 'Our team will reach out to set your day and time' in done and 'hear from us on Monday' in done, 'done screen should say we reach out'
     assert 'calendar' not in done.lower(), 'calendar button should be gone'
     shot(page, 'm_book_6')
     # close the sheet with the phone back button
