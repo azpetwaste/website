@@ -249,7 +249,7 @@ FAQ_ITEMS = [
     ('Do you background check your team?', 'Yes. Every team member must pass a background check before they work in a yard. Your safety and our safety come first.'),
     ('Are you bonded and insured?', 'Yes. We are insured and bonded. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
     ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),
-    ('Can I pick my day?', 'No. We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. Then you get a text the night before each visit with a 30 minute window.'),
+    ('Can I pick my day?', 'No. We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. Then you get a text the night before each visit with your arrival window.'),
     ('Can you come today? We have a party.', 'Yes, when we have a spot. Text us as early as you can. A one time pickup starts at %s. A big job gets a quote first.' % usd(PRICES['once'])),
     ('When do you charge my card?', 'Once a month, on your bill day. [[bf:With the Black Friday sale, your first month is free. We save your card and you pay $0 that day. Your free month runs one month from the day you sign up. The day it ends is your bill day.||Your bill day is the day you sign up.]] We charge the month price that day, and on that day each month. We do not charge for part of a month.'),
     ('Who sees my gate code?', 'Only your scooper, and only on your day. You add it after you sign up. If you cancel, we delete it.'),
@@ -564,7 +564,7 @@ TICKER = ('<div class="seals" role="region" aria-label="' + SEALS_ARIA + '">\n'
 
 # ---------- what every plan comes with (was "Every visit, by the numbers") ----------
 CK_SVG = '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l6 6L23 8"></path></svg>'
-CK_ITEMS = [('A 30 minute time window', 'We text it to you the night before.'),
+CK_ITEMS = [('An arrival window', 'We text it to you the night before.'),
             ('A photo of your latched gate', 'After every visit. No photo? That visit is free.'),
             ('We haul the poop away', 'We bag it and take it with us. Nothing goes in your trash can.'),
             ('Deodorizing included free', 'With every visit, on rock and turf yards alike.'),

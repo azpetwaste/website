@@ -98,7 +98,7 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
     if (d.expired) { v.innerHTML = top() + '<h1>This link has ended.</h1><p class="sub">' + h(d.message) + '</p>' + foot('<a class="btn acc" href="/account/">Open My Yard</a>'); return; }
     if (d.status === 'scheduled') {
       v.innerHTML = top() + '<h1>You are on ' + (d.dayName ? h(d.dayName) + '\'s' : 'our') + ' route.</h1>' +
-        (d.around ? '<div class="eta">Around ' + h(d.around) + '</div>' : '') +
+        (d.around ? '<div class="eta">' + h(/^around/.test(d.around) ? 'A' + d.around.slice(1) : d.around) + '</div>' : '') +
         '<p class="sub">' + who + ' is your scooper. We text you when we head your way. This page shows our truck then.</p>' + steps(0) + foot();
     } else if (d.status === 'on_the_way') {
       var p = typeof d.progress === 'number' ? d.progress : 0.15;

@@ -227,3 +227,7 @@ alter table public.customers add column if not exists texts_stopped_at timestamp
 alter table public.customers add column if not exists service_time text check (service_time is null or service_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
 alter table public.customers add column if not exists service_time2 text check (service_time2 is null or service_time2 ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
 alter table public.stops add column if not exists visit_time text check (visit_time is null or visit_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+-- Slot or exact time (Joe, November 29, 2026, supabase/patch-2026-11-29.sql). A time is a slot unless it is marked here.
+alter table public.customers add column if not exists time_exact boolean not null default false;
+alter table public.customers add column if not exists time_exact2 boolean not null default false;
+alter table public.stops add column if not exists visit_exact boolean not null default false;

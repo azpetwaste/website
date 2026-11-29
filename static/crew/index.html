@@ -182,6 +182,33 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (v && list.indexOf(v) < 0) list.unshift(v);
     return '<select class="f" id="' + id + '"><option value="">' + h(none || 'No time yet') + '</option>' + list.map(function (t) { return '<option value="' + t + '"' + (v === t ? ' selected' : '') + '>' + t12(t) + '</option>'; }).join('') + '</select>';
   }
+  // What a customer is told (Joe, Nov 29, 2026): a slot, Morning 8 AM to 12 PM or Afternoon 1 PM to 4 PM, never a clock
+  // time. An exact time is the other choice, and it is told with 30 minutes each side. The same rules as the server
+  // (slotOf, whenSay in worker.js): keep the two alike.
+  function hrSay(n) { return (n % 12 || 12) + (n % 24 < 12 ? ' AM' : ' PM'); }
+  function tMin(t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); }
+  function slotOf(t) { var m = tMin(t), hr = Math.floor(m / 60); return m < 720 ? { from: Math.min(8, hr), to: 12 } : m < 960 ? { from: Math.min(13, hr), to: 16 } : { from: 16, to: Math.min(24, Math.max(18, hr + 2)) }; }
+  function toldSay(t, exact) { if (!/^\d\d:\d\d$/.test(t || '')) return ''; if (exact) return 'around ' + t12(t); var w = slotOf(t); return hrSay(w.from) + ' to ' + hrSay(w.to); }
+  function toldText(t, exact) {
+    if (!exact) { var w = slotOf(t); return 'between ' + hrSay(w.from) + ' and ' + hrSay(w.to); }
+    var m = tMin(t), f = function (x) { return t12(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); };
+    return 'around ' + t12(t) + ', between ' + f(Math.max(0, m - 30)) + ' and ' + f(Math.min(1439, m + 30));
+  }
+  // The one box the office picks a time in: Morning, Afternoon, or an exact time. A slot keeps the time the house
+  // already has inside it (Preplan's 9:25 stays 9:25), so saving the card again never moves a house on the route.
+  // The value is "s:08:00" for a slot and "e:10:30" for an exact time: read it with slotVal.
+  function slotSel(id, v, exact, none, exOn) {
+    v = /^\d\d:\d\d$/.test(v || '') ? v : ''; exact = !!(v && exact);
+    var m = v ? tMin(v) : -1, inAm = !exact && m >= 0 && m < 720, inPm = !exact && m >= 720 && m < 960, late = !exact && m >= 960;
+    var o = function (val, label, on) { return '<option value="' + val + '"' + (on ? ' selected' : '') + '>' + label + '</option>'; };
+    var list = []; for (var x = 6 * 60; x <= 18 * 60; x += 15) list.push(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'));
+    if (exact && list.indexOf(v) < 0) list.unshift(v);
+    return '<select class="f" id="' + id + '">' + o('', h(none || 'No time yet'), !v) +
+      o('s:' + (inAm ? v : '08:00'), 'Morning, 8 AM to 12 PM', inAm) + o('s:' + (inPm ? v : '13:00'), 'Afternoon, 1 PM to 4 PM', inPm) +
+      (late ? o('s:' + v, 'Late, ' + toldSay(v, false), true) : '') +
+      (exOn || exact ? '<optgroup label="Exact time (told with 30 minutes each side)">' + list.map(function (t) { return o('e:' + t, 'Exact: ' + t12(t), exact && v === t); }).join('') + '</optgroup>' : '') + '</select>';
+  }
+  function slotVal(el, id) { var x = el.querySelector('#' + id), v = x ? x.value : ''; return { time: v ? v.slice(2) : '', exact: v.charAt(0) === 'e' }; }
   function stamp(iso) { return iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }) : ''; }
   // How long, in plain words: 4 min, 3 hr, 2 days.
   function span(ms) { var m = Math.max(0, Math.round(ms / 60000)); if (m < 1) return 'under a minute'; if (m < 60) return m + ' min'; var hr = Math.round(m / 60); if (hr < 48) return hr + ' hr'; return Math.round(hr / 24) + ' days'; }
@@ -271,7 +298,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   function demoDay() {
     var pings = {}; if (D.ping) pings.r1 = { at: D.ping };
     var dd = S.day || D.today, ds = D.stops.filter(function (x) { return (x.day || D.today) === dd; });
-    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, needDay: D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && c.status !== 'canceled'; }), queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length };
+    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), told: demoTold(ds), exactOn: true, timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, needDay: D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && c.status !== 'canceled'; }), queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length };
   }
   // The demo's own day builder, night before texts and day planner. They follow the server's rules in a small way, so the
   // buttons do in the demo what they do for real. Nothing is saved and nothing is sent.
@@ -296,13 +323,13 @@ table.t tr.click:hover td{background:var(--bg2)}
     D.stops = rest.concat(mine.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return key(a[0]) - key(b[0]) || a[1] - b[1]; }).map(function (a) { return a[0]; }));
     return add.length;
   }
-  function demoWindow(t) { var m = demoMin(t), f = function (x) { return t12(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); }; return f(Math.max(0, m - 15)) + ' and ' + f(Math.min(1439, m + 15)); }
+  function demoTold(list) { var o = {}; list.forEach(function (x) { var t = x.visit_time || x.customer.service_time; if (t) o[x.id] = toldSay(t, x.visit_time ? x.visit_exact : x.customer.time_exact); }); return o; }
   function demoNight() {
     var day = shift(D.today, 1), n = 0; demoBuild(day);
     var list = D.stops.filter(function (x) { return x.day === day && x.status === 'scheduled'; }), timed = 0;
     list.forEach(function (x) { var tm = x.visit_time || x.customer.service_time; if (!tm) return; timed++;
       if (D.texts.some(function (t) { return t.stop_id === x.id && t.kind === 'night_before'; }) || !x.customer.texts_visit) return; n++;
-      demoText('night_before', x, 'Arizona Pet Waste: We will be there tomorrow (' + DAYS[demoWd(day)] + ') around ' + t12(tm) + ', between ' + demoWindow(tm) + '. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/DEMO01 Reply STOP to opt out.'); });
+      demoText('night_before', x, 'Arizona Pet Waste: We will be there tomorrow (' + DAYS[demoWd(day)] + ') ' + toldText(tm, x.visit_time ? x.visit_exact : x.customer.time_exact) + '. We text you when we are on our way. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/DEMO01 Reply STOP to opt out.'); });
     return { day: day, queued: n, stops: list.length, timed: timed };
   }
   function demoPre(b) {
@@ -348,8 +375,8 @@ table.t tr.click:hover td{background:var(--bg2)}
       tell: { gate: '', email: placed.length, text: placed.filter(function (x) { return x.c.texts_visit && x.date !== tomorrow; }).length, tomorrow: placed.filter(function (x) { return x.date === tomorrow; }).length, nightNow: nowMin >= 17 * 60 + 30, quiet: nowMin < 8 * 60 || nowMin >= 19 * 60 } };
     if (!b.apply) return view;
     placed.forEach(function (x) {
-      x.c.service_day = demoWd(x.date); x.c.service_time = x.time; x.c.scooper_id = x.c.scooper_id || me;
-      if (x.c.texts_visit) D.texts.push({ id: ++D.n + 10, kind: 'day_set', to_addr: x.c.phone, body: 'Arizona Pet Waste: Your service day is ' + DAYS[x.c.service_day] + ' around ' + t12(x.time) + '. Your next visit is ' + dayLabel(x.date) + '. We text you the night before each visit. Reply STOP to opt out.', status: 'queued', stop_id: null, customer: { name: x.c.name } });
+      x.c.service_day = demoWd(x.date); x.c.service_time = x.time; x.c.time_exact = false; x.c.scooper_id = x.c.scooper_id || me;
+      if (x.c.texts_visit) D.texts.push({ id: ++D.n + 10, kind: 'day_set', to_addr: x.c.phone, body: 'Arizona Pet Waste: Your service day is ' + DAYS[x.c.service_day] + ', ' + toldSay(x.time, false) + '. Your next visit is ' + dayLabel(x.date) + '. We text you the night before each visit. Reply STOP to opt out.', status: 'queued', stop_id: null, customer: { name: x.c.name } });
     });
     dates.forEach(demoBuild);
     if (view.tell.tomorrow && view.tell.nightNow) demoNight();
@@ -357,8 +384,8 @@ table.t tr.click:hover td{background:var(--bg2)}
     return view;
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
-  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), tap: null, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
-  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, customer: c, monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
+  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
+  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
     await new Promise(function (r) { setTimeout(r, 120); });
@@ -413,7 +440,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     }
     if (p === '/api/office/stop') {
       var i = D.stops.indexOf(st);
-      if (b.action === 'skip') st.status = 'skipped'; if (b.action === 'unskip') st.status = 'scheduled'; if (b.action === 'time') st.visit_time = b.time || null;
+      if (b.action === 'skip') st.status = 'skipped'; if (b.action === 'unskip') st.status = 'scheduled'; if (b.action === 'time') { st.visit_time = b.time || null; st.visit_exact = !!(b.time && b.exact); }
       if (b.action === 'note') st.note = String(b.note || '').trim() || null;
       if (b.action === 'done') { if (!st.photo_path) throw new Error('Upload the gate photo first. The photo finishes the visit.'); st.status = 'done'; st.reason = null; st.done_at = new Date().toISOString(); }
       var same = D.stops.filter(function (x) { return x.route_id === st.route_id; }), k = same.indexOf(st), other = b.action === 'up' ? same[k - 1] : b.action === 'down' ? same[k + 1] : null;
@@ -430,7 +457,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       var c = D.customers.filter(function (x) { return x.id === b.id; })[0];
       ['name', 'gate_code', 'dog_names', 'gate_notes', 'problem_spots', 'office_notes', 'skip_spray'].forEach(function (k) { if (k in b) c[k] = b[k]; });
       ['service_day', 'service_day2', 'stop_order'].forEach(function (k) { if (k in b) c[k] = b[k] === '' || b[k] == null ? null : +b[k]; });
-      ['pause_from', 'pause_until', 'scooper_id', 'service_time', 'service_time2'].forEach(function (k) { if (k in b) c[k] = b[k] || null; });
+      ['pause_from', 'pause_until', 'scooper_id', 'service_time', 'service_time2', 'time_exact', 'time_exact2'].forEach(function (k) { if (k in b) c[k] = b[k] || null; });
       var dc = demoCust(b.id); dc.told = c.service_day != null && !c.service_time ? { needTime: true } : { off: true }; return dc;
     }
     if (p === '/api/office/photo' && method === 'POST') { var us = D.stops.filter(function (x) { return String(x.id) === String(b.stopId); })[0]; if (us) { us.photo_path = 'demo'; us.no_photo = false; if (us.status !== 'done') { us.status = 'done'; us.reason = null; us.done_at = b.takenAt || new Date().toISOString(); } } return demoDay(); }
@@ -598,7 +625,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     out += '<div style="padding:22px 0 0"><span class="lbl">Yard ' + idx + ' of ' + stops.length + '</span></div>' +
       '<div class="steps">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) { return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '"><b>' + (x[0] < step ? '✓' : x[0]) + '</b>' + x[1] + '</span>'; }).join('') + '</div>' +
       '<p class="todo">' + todo + '</p>' +
-      '<p class="big">' + h(c.address) + '</p><div style="color:var(--mute);margin-top:6px">' + ((route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) + ' · ' : '') + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</div>' +
+      '<p class="big">' + h(c.address) + '</p><div style="color:var(--mute);margin-top:6px">' + ((route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) + ' · ' : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) + ' · ' : '') + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</div>' +
       '<div class="row2" style="margin-top:16px"><a class="btn ghost sm" style="width:100%" href="' + h(maps(c)) + '" target="_blank" rel="noopener">Directions</a>' +
       '<a class="btn ghost sm" style="width:100%" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '')) + '">Call</a></div>' +
       '<dl class="kv" style="margin-top:18px"><dt class="lbl">Gate code</dt><dd><div class="gate">' + (c.gate_code ? h(c.gate_code) : '<span style="color:var(--dim);font-size:22px">No code needed</span>') + '</div></dd>' +
@@ -641,7 +668,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   // Every yard in the list opens (Joe, Nov 23, 2026: "It just needs to be so easy to get back into things").
   function stopList(stops) {
     return '<ul class="list" style="margin-top:18px;border-top:1px solid var(--line)">' + stops.map(function (s, i) {
-      return '<li class="tap" data-yard="' + s.id + '" role="button" tabindex="0"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((route().times || {})[s.id] ? 'Around ' + h(t12(route().times[s.id])) + ' · ' : '') + h(s.customer.name) + (s.customer.gate_code ? ' · gate ' + h(s.customer.gate_code) : '') + '</div>' +
+      return '<li class="tap" data-yard="' + s.id + '" role="button" tabindex="0"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((route().told || {})[s.id] ? 'Told ' + h(route().told[s.id]) + ' · ' : (route().times || {})[s.id] ? 'Around ' + h(t12(route().times[s.id])) + ' · ' : '') + h(s.customer.name) + (s.customer.gate_code ? ' · gate ' + h(s.customer.gate_code) : '') + '</div>' +
         (s.note ? '<div class="s" style="color:var(--ink)">Note: ' + h(s.note) + '</div>' : '') + '</div><span style="display:flex;align-items:center;gap:8px">' + (s.status === 'scheduled' ? '' : tag(s.status)) + '<span aria-hidden="true" style="color:var(--mute);font-size:20px">›</span></span></li>';
     }).join('') + '</ul>';
   }
@@ -1078,7 +1105,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       (s.status !== 'skipped' && d.day <= d.today ? b('upload', s.photo_path ? 'Upload a new gate photo' : s.status === 'cant' ? 'We went back. Upload the gate photo' : 'Upload a gate photo') : '') +
       (s.photo_path && d.day <= d.today && ['cant', 'scheduled', 'on_the_way', 'here'].indexOf(s.status) >= 0 ? g('Finish this visit') + '<p style="color:var(--mute);font-size:14px;line-height:1.45;margin:4px 0 0">The gate photo is in. Marking it done tells the customer.</p>' + b('done', 'Mark this visit done', ' ') : '') +
       g('Note') + '<p style="font-size:15px;line-height:1.45;margin:4px 0 0;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note.</span>') + '</p>' + b('note', s.note ? 'Change the note' : 'Add a note') +
-      (s.status === 'scheduled' && d.timesOn && d.day >= d.today ? g('Time of this visit') + '<p style="color:var(--mute);font-size:14px;line-height:1.45;margin:4px 0 0">' + ((d.times || {})[s.id] ? 'Now around ' + h(t12(d.times[s.id])) + '.' : 'No time set.') + ' A change here is for this visit only.</p>' + b('time', 'Change this visit\'s time') : '') +
+      (s.status === 'scheduled' && d.timesOn && d.day >= d.today ? g('Time of this visit') + '<p style="color:var(--mute);font-size:14px;line-height:1.45;margin:4px 0 0">' + ((d.times || {})[s.id] ? 'The customer was told ' + h((d.told || {})[s.id] || toldSay(d.times[s.id], false)) + '.' : 'No time set.') + ' A change here is for this visit only.</p>' + b('time', 'Change this visit\'s time') : '') +
       (open ? g('This visit') + b('skip', 'Skip this visit') + b('up', 'Move earlier in the route') + b('down', 'Move later in the route') : '') +
       (open && others.length ? g('Give this yard to') + '<div class="chips">' + others.map(function (m) { return '<button class="chip" data-k="to:' + m.id + '">' + h(m.name) + '</button>'; }).join('') + '</div>' : '') +
       (s.status === 'skipped' ? g('This visit') + b('unskip', 'Put this visit back') : '') +
@@ -1111,15 +1138,15 @@ table.t tr.click:hover td{background:var(--bg2)}
   function visitTime(s, d) {
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">' + h(s.customer.name) + ' · ' + h(dayLabel(d.day)) + '</div><p class="big" style="font-size:26px">New time for this visit</p>' +
-      '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0">This is for this one visit. Saving tells the customer the new time by email and text.</p>' +
-      '<label class="fl"><span class="lbl">Time</span>' + timeSel('vt_t', (d.times || {})[s.id] || '', 'Back to their usual time') + '</label>' +
+      '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0">This is for this one visit. Pick Morning or Afternoon, or an exact time. If what the customer was told changes, saving tells them by email and text.</p>' +
+      '<label class="fl"><span class="lbl">Time</span>' + slotSel('vt_t', (d.times || {})[s.id] || '', /^around/.test((d.told || {})[s.id] || ''), 'Back to their usual time', d.exactOn) + '</label>' +
       '<div style="height:12px"></div><button class="btn" data-k="go">Save and tell the customer</button><button class="btn ghost" data-k="x" style="margin-top:8px">Back</button></div>';
     document.body.appendChild(el);
     el.addEventListener('click', async function (e) {
       if (e.target === el) return el.remove();
       var k = e.target && e.target.dataset && e.target.dataset.k; if (!k) return;
       if (k === 'x') return el.remove();
-      try { S.data.day = await api('POST', '/api/office/stop', { id: s.id, action: 'time', time: el.querySelector('#vt_t').value }); el.remove(); toast('Time saved'); render(); }
+      try { S.data.day = await api('POST', '/api/office/stop', { id: s.id, action: 'time', time: slotVal(el, 'vt_t').time, exact: slotVal(el, 'vt_t').exact }); el.remove(); toast('Time saved'); render(); }
       catch (err) { toast(err.message); }
     });
   }
@@ -1382,6 +1409,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (t.needTime) return 'Saved. Now pick a time. ' + who + ' is not told until the day and the time are both set.';
     if (t.off) return 'Saved. Texts are not on yet, so ' + who + ' was not told.';
     if (t.test) return 'Saved. Test mode is on, so ' + who + ' was not told.';
+    if (t.same) return 'Saved. What ' + who + ' was told did not change (' + (t.say || 'the same window') + '), so no new message went out.';
     if (t.error) return 'Saved, but telling ' + who + ' did not work. Tap "Send their day and time again".';
     var how = [t.mailed ? 'email' : '', t.text === 'sent' ? 'text' : ''].filter(Boolean).join(' and ');
     return 'Saved. ' + (how ? who + ' was told ' + (t.say || 'their day and time') + ' by ' + how + '.' : who + ' was not told: no email went out.') + (t.text === 'queued' ? ' The text is waiting in the Texts tab.' : t.text === 'night' ? ' Their visit is tomorrow, so they get one text: the night before text.' : '');
@@ -1428,10 +1456,10 @@ table.t tr.click:hover td{background:var(--bg2)}
       (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:14px">Open in Stripe ›</a>' : '') + '</p>' +
       (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:320px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
       '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Schedule</span>' +
-      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'This is their regular day and time. Change it here and Save: the Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
+      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'This is their regular day and time. Pick Morning or Afternoon: the customer is told that window, not a clock time, so the crew has room. An exact time is told with 30 minutes each side. Change it here and Save: the Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
       '<div class="grid2"><label class="fl"><span class="lbl">Service day</span>' + daySel('f_sd', c.service_day) + '</label>' +
-      (S.sel.timesOn ? '<label class="fl"><span class="lbl">Time</span>' + timeSel('f_st', c.service_time || '') + '</label>' : '') +
-      (c.plan === 'twice' ? '<label class="fl"><span class="lbl">Second day</span>' + daySel('f_sd2', c.service_day2) + '</label>' + (S.sel.timesOn ? '<label class="fl"><span class="lbl">Second day time</span>' + timeSel('f_st2', c.service_time2 || '', 'Same time') + '</label>' : '') : '') +
+      (S.sel.timesOn ? '<label class="fl"><span class="lbl">Time</span>' + slotSel('f_st', c.service_time || '', c.time_exact, '', S.sel.exactOn) + '</label>' : '') +
+      (c.plan === 'twice' ? '<label class="fl"><span class="lbl">Second day</span>' + daySel('f_sd2', c.service_day2) + '</label>' + (S.sel.timesOn ? '<label class="fl"><span class="lbl">Second day time</span>' + slotSel('f_st2', c.service_time2 || '', c.time_exact2, 'Same time', S.sel.exactOn) + '</label>' : '') : '') +
       (c.plan === 'eow' ? '<label class="fl"><span class="lbl">Every other week</span><select class="f" id="f_eow"><option value="0"' + (c.eow_week ? '' : ' selected') + '>Week A</option><option value="1"' + (c.eow_week ? ' selected' : '') + '>Week B</option></select></label>' : '') +
       '<label class="fl"><span class="lbl">Scooper</span><select class="f" id="f_sc"><option value="">Default</option>' + team.filter(function (m) { return m.active; }).map(function (m) { return '<option value="' + m.id + '"' + (c.scooper_id === m.id ? ' selected' : '') + '>' + h(m.name) + '</option>'; }).join('') + '</select></label></div>' +
       '<div style="margin-top:16px"><button class="btn fsave">Save</button></div>' +
@@ -1473,15 +1501,15 @@ table.t tr.click:hover td{background:var(--bg2)}
       var b = { id: c.id, name: val('f_nm'), service_day: val('f_sd'), stop_order: val('f_so'), scooper_id: val('f_sc'), gate_code: val('f_gc'), dog_names: val('f_dn'), gate_notes: val('f_gn'), problem_spots: val('f_ps'), office_notes: val('f_on'), skip_spray: el.querySelector('#f_ss').checked };
       if (String(val('f_dg') || '') !== String(c.dogs == null ? '' : c.dogs)) b.dogs = val('f_dg');
       if (el.querySelector('#f_sd2')) b.service_day2 = val('f_sd2');
-      if (el.querySelector('#f_st')) b.service_time = val('f_st');
-      if (el.querySelector('#f_st2')) b.service_time2 = val('f_st2');
+      if (el.querySelector('#f_st')) { b.service_time = slotVal(el, 'f_st').time; if (S.sel.exactOn) b.time_exact = slotVal(el, 'f_st').exact; }
+      if (el.querySelector('#f_st2')) { b.service_time2 = slotVal(el, 'f_st2').time; if (S.sel.exactOn) b.time_exact2 = slotVal(el, 'f_st2').exact; }
       if (el.querySelector('#f_eow')) b.eow_week = val('f_eow');
       try { S.sel = await api('POST', '/api/office/customer', b); toast('Saved'); drawCustomer(); loadTab(); } catch (e) { toast(e.message); }
     };
     el.querySelectorAll('.fsave').forEach(function (x) { x.onclick = doSave; });
     var rt = el.querySelector('#retell');
     if (rt) rt.onclick = function () {
-      sure('Send their day and time again?', (c.name || 'This customer') + ' gets ' + DAYS[c.service_day] + ' around ' + t12(c.service_time) + ' by email' + (c.texts_visit ? ' and text' : '') + '.', 'Send it', async function () {
+      sure('Send their day and time again?', (c.name || 'This customer') + ' gets ' + DAYS[c.service_day] + ', ' + toldSay(c.service_time, c.time_exact) + ' by email' + (c.texts_visit ? ' and text' : '') + '.', 'Send it', async function () {
         try { S.sel = await api('POST', '/api/office/customer', { id: c.id, tell: true }); drawCustomer(); } catch (e) { toast(e.message); }
       });
     };

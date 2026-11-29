@@ -401,7 +401,7 @@ class Component extends DCLogic {
       todayLine: s.today && s.today.status === 'done' ? 'See the photo of your latched gate.' : 'See where our truck is on a map.',
       todayBtn: s.today && s.today.status === 'done' ? 'See my gate photo' : 'See our truck',
       todayHref: s.today && s.today.code ? '/t/' + s.today.code : '/account/',
-      dayLine: !paying ? 'Your visits show up here after you sign up.' : (me.status === 'past_due' ? 'Your visits are on hold until your bill is paid.' : pl && pl.paused ? 'Your visits are paused.' : (pl && pl.dayName ? 'Your day is ' + pl.dayName + '. We text you the night before with a 30 minute window.' : 'We are setting your day. We will reach out with your day and time.')),
+      dayLine: !paying ? 'Your visits show up here after you sign up.' : (me.status === 'past_due' ? 'Your visits are on hold until your bill is paid.' : pl && pl.paused ? 'Your visits are paused.' : (pl && pl.dayName ? 'Your day is ' + pl.dayName + '. We text you the night before with your arrival window.' : 'We are setting your day. We will reach out with your day and time.')),
       hasNext: selfSkip,
       nextList: selfSkip ? pl.next.map((v) => ({ label: nice(v.day, true), sub: v.skipped ? 'Skipped. We will not come.' : 'Scheduled', showBtn: v.skipped || (v.canSkip && pl.skipsLeft > 0),
         btn: v.skipped ? 'Undo' : 'Skip', tap: () => this._skip(v.day, v.skipped) })) : [],

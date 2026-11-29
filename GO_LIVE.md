@@ -152,12 +152,14 @@ The step by step, with Joe's test on himself, is `docs/TEST_AUTO_TEXTS.md`. In s
 Optional settings: `SMS_HOURS` (default `8-21`, the Arizona hours when a day text or a night before text may go), `SMS_BATCH` (default 10 texts for each call of the evening run).
 
 The texts the server writes now (update the campaign samples to these when the campaign is next edited):
-1. Arizona Pet Waste: We will be there tomorrow (Monday) around 10:30 AM, between 10:15 and 10:45 AM. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/AB12CD Reply STOP to opt out.
+1. Arizona Pet Waste: We will be there tomorrow (Monday) between 8 AM and 12 PM. We text you when we are on our way. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/AB12CD Reply STOP to opt out.
 2. Arizona Pet Waste: We are on our way! Here is the truck: arizonapetwaste.com/t/AB12CD
 3. Arizona Pet Waste: Your yard is done. See your latched gate: arizonapetwaste.com/t/AB12CD Missed a pile? Reply and we come back within 24 hours.
 4. Arizona Pet Waste: We could not service your yard today because the gate was locked. Reply and we will set a time.
-5. Arizona Pet Waste: Your service day is Monday around 10:30 AM. Your next visit is Monday, Nov 23. We text you the night before each visit. Reply STOP to opt out.
-6. Arizona Pet Waste: Your visit is now Wednesday, Nov 25 around 2:00 PM. This change is for that visit only. Reply STOP to opt out.
+5. Arizona Pet Waste: Your service day is Monday, 8 AM to 12 PM. Your next visit is Monday, Nov 23. We text you the night before each visit. Reply STOP to opt out.
+6. Arizona Pet Waste: Your visit is now Wednesday, Nov 25, between 1 PM and 4 PM. This change is for that visit only. Reply STOP to opt out.
+
+Since November 29, 2026 texts 1, 5 and 6 say a slot (8 AM to 12 PM or 1 PM to 4 PM) and never a clock time. For a house the office gave an exact time they read "around 10:30 AM, between 10:00 and 11:00 AM" (text 1 and 6) and "Monday, around 10:30 AM" (text 5).
 
 Texts 5 and 6 go out when the office sets or changes a day and time in the Field App. Until a customer has both, they get none of texts 1, 2, 5 and 6.
 

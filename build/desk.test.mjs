@@ -39,6 +39,10 @@ const OLD = process.env.OLD_DB === '1';
 // still run on it: Directions gets the full address, a finished visit still finishes, and nothing is confirmed.
 const NOPIN = process.env.NO_PIN === '1';
 if (NOPIN) await db.query('alter table public.customers drop column if exists pin_at');
+// NO_EXACT=1: the database as it is before supabase/patch-2026-11-29.sql is run (no exact time marks). Every time is a
+// slot, an exact time is refused with a plain line, and nothing else changes.
+const NOEXACT = process.env.NO_EXACT === '1';
+if (NOEXACT) await db.query('alter table public.customers drop column if exists time_exact, drop column if exists time_exact2; alter table public.stops drop column if exists visit_exact;');
 if (OLD) await db.query(`alter table public.customers drop column if exists service_time, drop column if exists service_time2, drop column if exists texts_stopped_at;
   alter table public.stops drop column if exists visit_time;
   alter table public.messages drop column if exists provider_id, drop column if exists error, drop column if exists delivered_at;`);
@@ -308,7 +312,7 @@ ok('Maria sees 2 stops with gate fields', r.d.stops.length === 2 && 'gate_code' 
   r = await call('/api/crew/today', 'GET', null, mt);
 }
 r = await call('/api/track/' + samStop.code, 'GET');
-ok('truck link before start: on the route, with the set time and nothing about the route order', r.status === 200 && r.d.status === 'scheduled' && r.d.stopsAway === undefined && r.d.eta === undefined && r.d.truck === undefined && (OLD || r.d.around === '9:00 AM') && r.d.scooper === 'Maria', r.d);
+ok('truck link before start: on the route, with the set time and nothing about the route order', r.status === 200 && r.d.status === 'scheduled' && r.d.stopsAway === undefined && r.d.eta === undefined && r.d.truck === undefined && (OLD || r.d.around === '8 AM to 12 PM') && r.d.scooper === 'Maria', r.d);
 r = await call('/api/crew/start', 'POST', {}, mt);
 ok('first start asks for location consent', r.status === 428 && r.d.code === 'location_consent', r.d);
 r = await call('/api/crew/start', 'POST', { locationOk: true }, mt);
@@ -839,11 +843,11 @@ else {
   r = await call('/api/office/customer', 'POST', { id: joe, service_time: '10:30' }, owner);
   const dayTxt = TW.sent[TW.sent.length - 1] || {};
   ok('test mode: setting the time is what sends the test customer the day and time text, through the Messaging Service', TW.sent.length === t0 + 1 && dayTxt.to === '+16235550201' && dayTxt.service === 'MGtest' && dayTxt.account === 'ACtest' && dayTxt.callback === 'https://arizonapetwaste.com/api/twilio/status'
-    && new RegExp('^Arizona Pet Waste: Your service day is ' + DAYN[wd2] + ' around 10:30 AM\\. Your next visit is ' + DAYN[wd2] + ', [A-Z][a-z]{2} \\d{1,2}\\. We text you the night before each visit\\. Reply STOP to opt out\\.$').test(dayTxt.body), dayTxt);
+    && new RegExp('^Arizona Pet Waste: Your service day is ' + DAYN[wd2] + ', 8 AM to 12 PM\\. Your next visit is ' + DAYN[wd2] + ', [A-Z][a-z]{2} \\d{1,2}\\. We text you the night before each visit\\. Reply STOP to opt out\\.$').test(dayTxt.body), dayTxt);
   ok('the Twilio call is signed in with the account id and token, and the token is nowhere in the text', dayTxt.auth === 'Basic ' + Buffer.from('ACtest:twilio_token_test').toString('base64') && !/twilio_token_test/.test(JSON.stringify([dayTxt.body, dayTxt.callback])));
   const joeMail = mailsTo('joe-test@example.com');
-  ok('and the "your day is set" email, which says Hi Joseph for a name typed "Lopez, Joseph"', joeMail.length === 1 && joeMail[0].subject === 'Your service day is ' + DAYN[wd2] + ' around 10:30 AM' && /^Hi Joseph,\n\nYour service day is \w+ around 10:30 AM\. Your next visit is /.test(joeMail[0].text) && /30 minute window and a link to watch our truck/.test(joeMail[0].text), joeMail.map((x) => x.subject));
-  ok('the office is told who was told, and what', r.d.told && r.d.told.mailed === true && r.d.told.text === 'sent' && r.d.told.say === DAYN[wd2] + ' around 10:30 AM', r.d.told);
+  ok('and the "your day is set" email, which says Hi Joseph for a name typed "Lopez, Joseph"', joeMail.length === 1 && joeMail[0].subject === 'Your service day is ' + DAYN[wd2] + ', 8 AM to 12 PM' && /^Hi Joseph,\n\nYour service day is \w+, 8 AM to 12 PM\. Your next visit is /.test(joeMail[0].text) && /We cannot promise the exact minute/.test(joeMail[0].text) && /a link to watch our truck/.test(joeMail[0].text) && !/10:30/.test(joeMail[0].subject + joeMail[0].text), joeMail.map((x) => x.subject));
+  ok('the office is told who was told, and what', r.d.told && r.d.told.mailed === true && r.d.told.text === 'sent' && r.d.told.say === DAYN[wd2] + ', 8 AM to 12 PM', r.d.told);
   let rows = await msgs(joe);
   ok('the text is in the log as sent, with Twilio\'s id', rows.length === 1 && rows[0].kind === 'day_set' && rows[0].status === 'sent' && rows[0].provider_id === dayTxt.sid && rows[0].sent_at, rows.map((x) => [x.kind, x.status]));
   r = await call('/api/office/customer', 'POST', { id: joe, service_day: wd2, service_time: '10:30', gate_code: '1234' }, owner);
@@ -863,10 +867,10 @@ else {
   // The office changes only the time: that is a change too.
   let tA = TW.sent.length, mA = mailsTo('joe-test@example.com').length;
   r = await call('/api/office/customer', 'POST', { id: joe, service_time: '14:00' }, owner);
-  ok('a changed time sends the new day and time by text and email', TW.sent.length === tA + 1 && TW.sent[tA].body.startsWith('Arizona Pet Waste: Your new service day is ' + DAYN[wd2] + ' around 2:00 PM.') && mailsTo('joe-test@example.com').length === mA + 1 && r.d.customer.service_time === '14:00', TW.sent.slice(tA));
+  ok('a changed time sends the new day and time by text and email', TW.sent.length === tA + 1 && TW.sent[tA].body.startsWith('Arizona Pet Waste: Your new service day is ' + DAYN[wd2] + ', 1 PM to 4 PM.') && mailsTo('joe-test@example.com').length === mA + 1 && r.d.customer.service_time === '14:00', TW.sent.slice(tA));
   tA = TW.sent.length; mA = mailsTo('joe-test@example.com').length;
   r = await call('/api/office/customer', 'POST', { id: joe, tell: true }, owner);
-  ok('"Send their day and time again" sends the same schedule once more and saves nothing', r.status === 200 && TW.sent.length === tA + 1 && /^Arizona Pet Waste: Your service day is \w+ around 2:00 PM\./.test(TW.sent[tA].body) && mailsTo('joe-test@example.com').length === mA + 1, TW.sent.slice(tA));
+  ok('"Send their day and time again" sends the same schedule once more and saves nothing', r.status === 200 && TW.sent.length === tA + 1 && /^Arizona Pet Waste: Your service day is \w+, 1 PM to 4 PM\./.test(TW.sent[tA].body) && mailsTo('joe-test@example.com').length === mA + 1, TW.sent.slice(tA));
   await call('/api/office/customer', 'POST', { id: joe, service_time: '10:30' }, owner);
 
   // Test mode off: everyone who said yes to texts.
@@ -970,9 +974,9 @@ else {
   const night = TW.sent.slice(t0);
   const codeOf = async (id) => (await db.query('select code from public.stops where customer_id = $1 and day = $2', [id, tomorrow])).rows[0].code;
   const nJoe = night.find((x) => x.to === '+16235550201'), nReal = night.find((x) => x.to === '+16235550202');
-  ok('the night before text says the day, the time the office set, the 30 minute window around it, and has the truck link for that visit', !!nJoe && !!nReal
-    && nJoe.body === 'Arizona Pet Waste: We will be there tomorrow (' + DAYN[wd2] + ') around 10:30 AM, between 10:15 and 10:45 AM. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/' + await codeOf(joe) + ' Reply STOP to opt out.'
-    && nReal.body.includes('around 9:15 AM, between 9:00 and 9:30 AM') && nReal.body.includes('/t/' + await codeOf(real)), night.map((x) => x.body));
+  ok('the night before text says the day and the slot the set time falls in, never the clock time, and has the truck link for that visit', !!nJoe && !!nReal
+    && nJoe.body === 'Arizona Pet Waste: We will be there tomorrow (' + DAYN[wd2] + ') between 8 AM and 12 PM. We text you when we are on our way. Please unlock the gate and keep your dogs inside. Watch the truck on the way: arizonapetwaste.com/t/' + await codeOf(joe) + ' Reply STOP to opt out.'
+    && nReal.body.includes('between 8 AM and 12 PM') && !/9:15/.test(nReal.body) && nReal.body.includes('/t/' + await codeOf(real)), night.map((x) => x.body));
   ok('a house with a day and no time gets no night before text', !night.some((x) => x.to === '+16235550206') && (await msgs(noTime)).length === 0);
   const posOf = async (id) => (await db.query('select position from public.stops where customer_id = $1 and day = $2', [id, tomorrow])).rows[0].position;
   ok('the route is in time order: 9:15, then 10:30, then 12:00, then the house with no time', (await posOf(real)) < (await posOf(joe)) && (await posOf(joe)) < (await posOf(quiet)) && (await posOf(quiet)) < (await posOf(noTime)), [await posOf(real), await posOf(joe), await posOf(quiet), await posOf(noTime)]);
@@ -1006,8 +1010,8 @@ else {
   r = await call('/api/office/stop', 'POST', { id: sJoe.id, action: 'time', time: '15:00' }, owner);
   const chg = TW.sent[t0] || {};
   ok('a new time for one visit texts and emails the customer that visit\'s day and time', r.status === 200 && r.d.times[sJoe.id] === '15:00' && TW.sent.length === t0 + 1 && chg.to === '+16235550201'
-    && new RegExp('^Arizona Pet Waste: Your visit is now ' + DAYN[wd2] + ', [A-Z][a-z]{2} \\d{1,2} around 3:00 PM\\. This change is for that visit only\\. Reply STOP to opt out\\.$').test(chg.body)
-    && mailsTo('joe-test@example.com').slice(m0).some((x) => /^Your visit is now .* around 3:00 PM$/.test(x.subject)), chg);
+    && new RegExp('^Arizona Pet Waste: Your visit is now ' + DAYN[wd2] + ', [A-Z][a-z]{2} \\d{1,2}, between 1 PM and 4 PM\\. This change is for that visit only\\. Reply STOP to opt out\\.$').test(chg.body)
+    && mailsTo('joe-test@example.com').slice(m0).some((x) => /^Your visit is now .*, 1 PM to 4 PM$/.test(x.subject)), chg);
   ok('the usual time did not change, and the route went back into time order', (await db.query('select service_time from public.customers where id = $1', [joe])).rows[0].service_time === '10:30' && (await posOf(joe)) > (await posOf(quiet)), [await posOf(joe), await posOf(quiet)]);
   r = await call('/api/office/stop', 'POST', { id: sJoe.id, action: 'time', time: '15:00' }, owner);
   ok('saving the same time again tells nobody', TW.sent.length === t0 + 1);
@@ -1017,10 +1021,10 @@ else {
   r = await call('/api/office/stop', 'POST', { id: sRealId(r.d), action: 'time', time: '13:30' }, owner);
   env.SMS_HOURS = '0-24';
   const qRows = (await msgs(real)).filter((x) => x.status === 'queued');
-  ok('a waiting night before text gets the new time, and at night the change text waits too', qRows.filter((x) => x.kind === 'night_before').length === 1 && qRows.filter((x) => x.kind === 'night_before').every((x) => /around 1:30 PM, between 1:15 and 1:45 PM/.test(x.body)) && qRows.some((x) => x.kind === 'visit_change'), qRows.map((x) => [x.kind, x.status, x.body.slice(20, 70)]));
+  ok('a waiting night before text gets the new time, and at night the change text waits too', qRows.filter((x) => x.kind === 'night_before').length === 1 && qRows.filter((x) => x.kind === 'night_before').every((x) => /between 1 PM and 4 PM/.test(x.body)) && qRows.some((x) => x.kind === 'visit_change'), qRows.map((x) => [x.kind, x.status, x.body.slice(20, 70)]));
   await db.query(`update public.messages set status = 'skipped' where customer_id = $1 and status = 'queued'`, [real]);
   r = await call('/api/office/stop', 'POST', { id: sJoe.id, action: 'time', time: '' }, owner);
-  ok('clearing the one time change puts the visit back on the usual time and says so', r.d.times[sJoe.id] === '10:30' && /around 10:30 AM\. This change/.test((TW.sent[TW.sent.length - 1] || {}).body), TW.sent.slice(-1));
+  ok('clearing the one time change puts the visit back on the usual time and says so', r.d.times[sJoe.id] === '10:30' && /between 8 AM and 12 PM\. This change/.test((TW.sent[TW.sent.length - 1] || {}).body), TW.sent.slice(-1));
   r = await call('/api/office/stop', 'POST', { id: sJoe.id, action: 'time', time: '09:00' }, mt);
   ok('a scooper cannot change a visit\'s time', r.status === 403);
   r = await call('/api/track/' + await codeOf(joe), 'GET');
@@ -1099,7 +1103,7 @@ else {
   t0 = TW.sent.length; m0 = mailsTo('mover@example.com').length;
   r = await call('/api/office/move-day', 'POST', { ids: [ms.id], to: day3 }, owner);
   ok('a visit moved to another day, just this once: the customer is told that visit\'s new day at their usual time', r.status === 200 && r.d.moved === 1 && TW.sent.length === t0 + 1 && TW.sent[t0].to === '+16235550208'
-    && new RegExp('^Arizona Pet Waste: Your visit is now ' + DAYN[(wd2 + 1) % 7] + ', [A-Z][a-z]{2} \\d{1,2} around 8:00 AM\\. This change is for that visit only\\.').test(TW.sent[t0].body) && mailsTo('mover@example.com').length === m0 + 1, TW.sent.slice(t0));
+    && new RegExp('^Arizona Pet Waste: Your visit is now ' + DAYN[(wd2 + 1) % 7] + ', [A-Z][a-z]{2} \\d{1,2}, between 8 AM and 12 PM\\. This change is for that visit only\\.').test(TW.sent[t0].body) && mailsTo('mover@example.com').length === m0 + 1, TW.sent.slice(t0));
   ms = (await db.query('select id, visit_time from public.stops where customer_id = $1 and day = $2', [mover, day3])).rows[0];
   ok('the moved visit keeps the time', ms && ms.visit_time === '08:00', ms);
   // For good: the usual day changes, the time stays, and the customer gets the new schedule.
@@ -1107,7 +1111,7 @@ else {
   r = await call('/api/office/move-day', 'POST', { ids: [ms.id], to: day4, forever: true }, owner);
   let mv = (await db.query('select service_day, service_time from public.customers where id = $1', [mover])).rows[0];
   ok('a visit moved for good: the customer gets "Your new service day" with the day and the time', r.status === 200 && mv.service_day === (wd2 + 2) % 7 && mv.service_time === '08:00' && TW.sent.length === t0 + 1
-    && TW.sent[t0].body.startsWith('Arizona Pet Waste: Your new service day is ' + DAYN[(wd2 + 2) % 7] + ' around 8:00 AM.'), TW.sent.slice(t0));
+    && TW.sent[t0].body.startsWith('Arizona Pet Waste: Your new service day is ' + DAYN[(wd2 + 2) % 7] + ', 8 AM to 12 PM.'), TW.sent.slice(t0));
   // The same move for a house with no time set: the day moves and nobody is told.
   await call('/api/office/plan', 'POST', { date: tomorrow }, owner);
   const ns = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [noTime, tomorrow])).rows[0];
@@ -1119,7 +1123,7 @@ else {
   r = await call('/api/office/week', 'POST', { mode: 'all', apply: true }, owner);
   await settle();
   const timedPhones = new Set((await db.query(`select phone from public.customers where service_time is not null`)).rows.map((x) => '+1' + x.phone));
-  ok('a rebuilt week only texts houses whose day and time are set (' + (TW.sent.length - t0) + ' told)', r.status === 200 && TW.sent.slice(t0).every((x) => timedPhones.has(x.to) && /service day is \w+ around \d/.test(x.body)) && (await msgs(noTime)).length === 0, TW.sent.slice(t0).map((x) => x.to));
+  ok('a rebuilt week only texts houses whose day and time are set (' + (TW.sent.length - t0) + ' told)', r.status === 200 && TW.sent.slice(t0).every((x) => timedPhones.has(x.to) && /service day is \w+, \d+ [AP]M to \d+ [AP]M/.test(x.body)) && (await msgs(noTime)).length === 0, TW.sent.slice(t0).map((x) => x.to));
 
   // Twilio settings gone: everything waits for a person, as before.
   const keep = { a: env.TWILIO_ACCOUNT_SID };
@@ -1186,8 +1190,8 @@ else {
   const tA = (ra.service_time || '').slice(0, 5), tC = (rc.service_time || '').slice(0, 5);
   ok('the route for that day runs in time order', (mins(tA) < mins(tC)) === (st1[0].customer_id === pA), [tA, tC, st1.map((x) => x.position)]);
   const aTexts = TW.sent.filter((x) => x.to === '+16235550301').slice(-2).map((x) => x.body), aMsgs = await msgs(pA);
-  ok('test mode: the customer on the test list gets the day and time by text and by email', aTexts.some((b) => /Your service day is \w+ around \d/.test(b)) && mailsTo('pre-a@example.com').some((m) => /Your service day is/.test(m.subject)), aTexts);
-  ok('and, since the evening run has gone by, the night before text and email for tomorrow', aTexts.some((b) => /We will be there tomorrow/.test(b)) && mailsTo('pre-a@example.com').some((m) => /^We will be there tomorrow around/.test(m.subject) && /between/.test(m.text) && /arizonapetwaste\.com\/t\//.test(m.text)) && r.d.done.night && r.d.done.night.emailed >= 1, r.d.done.night);
+  ok('test mode: the customer on the test list gets the day and time by text and by email', aTexts.some((b) => /Your service day is \w+, \d+ [AP]M to \d+ [AP]M/.test(b)) && mailsTo('pre-a@example.com').some((m) => /Your service day is/.test(m.subject)), aTexts);
+  ok('and, since the evening run has gone by, the night before text and email for tomorrow', aTexts.some((b) => /We will be there tomorrow/.test(b)) && mailsTo('pre-a@example.com').some((m) => /^We will be there tomorrow, \d+ [AP]M to \d+ [AP]M$/.test(m.subject) && /between/.test(m.text) && /arizonapetwaste\.com\/t\//.test(m.text)) && r.d.done.night && r.d.done.night.emailed >= 1, r.d.done.night);
   ok('the night before email is in the log, once', aMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'email' && m.status === 'sent').length === 1 && aMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'sms').length === 1, aMsgs.map((m) => m.kind + ' ' + m.channel));
   ok('test mode: the customers who are not on the test list get nothing at all', textCount() - tc === 2 && mailCount() - mc === 2 && (await msgs(pB)).length === 0 && (await msgs(pC)).every((m) => m.kind === 'night_before' && m.channel === 'sms' && m.status === 'queued'), [textCount() - tc, mailCount() - mc, (await msgs(pC)).map((m) => m.kind + ' ' + m.channel + ' ' + m.status)]);
   const nMail = mailsTo('pre-a@example.com').length, nText = textCount();
@@ -1250,23 +1254,25 @@ else {
   ok('a visit set for tomorrow writes no day text, and the card says why', r.status === 200 && r.d.told.text === 'night' && r.d.told.mailed === true && textsTo('6235550211').length === 0 && !(await msgs(one)).some((x) => x.kind === 'day_set'), r.d.told);
   ok('the "your day is set" email still goes right away', mailsTo('one@example.com').length === 1 && /^Your service day is /.test(mailsTo('one@example.com')[0].subject), mailsTo('one@example.com').map((x) => x.subject));
   await evening();
-  ok('the evening run sends them the night before text, and that is their only text', textsTo('6235550211').length === 1 && /^Arizona Pet Waste: We will be there tomorrow \(\w+\) around 9:30 AM, between /.test(textsTo('6235550211')[0].body), textsTo('6235550211').map((x) => x.body));
+  ok('the evening run sends them the night before text, and that is their only text', textsTo('6235550211').length === 1 && /^Arizona Pet Waste: We will be there tomorrow \(\w+\) between 8 AM and 12 PM\. /.test(textsTo('6235550211')[0].body), textsTo('6235550211').map((x) => x.body));
   // Once that text has gone, a new time must still reach them by text.
   r = await call('/api/office/customer', 'POST', { id: one, service_time: '11:00' }, owner);
-  ok('after tomorrow\'s night before text has gone, a new time is still sent as a day text', r.d.told.text === 'sent' && textsTo('6235550211').length === 2 && /Your new service day is \w+ around 11:00 AM/.test(textsTo('6235550211')[1].body), [r.d.told, textsTo('6235550211').map((x) => x.body)]);
+  ok('a time moved inside the same slot (9:30 to 11:00, both Morning) is not news: saved, and no text or email', r.status === 200 && r.d.customer.service_time === '11:00' && r.d.told && r.d.told.same === true && r.d.told.say === DAYN[wd2] + ', 8 AM to 12 PM' && textsTo('6235550211').length === 1, [r.d.told, textsTo('6235550211').length]);
+  r = await call('/api/office/customer', 'POST', { id: one, service_time: '13:00' }, owner);
+  ok('after tomorrow\'s night before text has gone, a new slot is still sent as a day text', r.d.told.text === 'sent' && textsTo('6235550211').length === 2 && /Your new service day is \w+, 1 PM to 4 PM/.test(textsTo('6235550211')[1].body), [r.d.told, textsTo('6235550211').map((x) => x.body)]);
 
   // 2. Set for tomorrow after the evening run has started: the night before text goes right then. Still one text.
   env.NIGHT_RUN_AT = '00:00';
   const two = await mk('two@example.com', 'Tom Two', '6235550212', true);
   r = await call('/api/office/customer', 'POST', { id: two, service_day: wd2, service_time: '12:30' }, owner);
-  ok('set for tomorrow after the evening run has started: the night before text goes right then, with no day text', r.d.told.text === 'night' && textsTo('6235550212').length === 1 && /We will be there tomorrow \(\w+\) around 12:30 PM/.test(textsTo('6235550212')[0].body) && !(await msgs(two)).some((x) => x.kind === 'day_set'), [r.d.told, textsTo('6235550212').map((x) => x.body)]);
+  ok('set for tomorrow after the evening run has started: the night before text goes right then, with no day text', r.d.told.text === 'night' && textsTo('6235550212').length === 1 && /We will be there tomorrow \(\w+\) between 12 PM and 4 PM\./.test(textsTo('6235550212')[0].body) && !(await msgs(two)).some((x) => x.kind === 'day_set'), [r.d.told, textsTo('6235550212').map((x) => x.body)]);
 
   // 3. "Send their day and time again" is the office asking for it: it still sends.
   env.NIGHT_RUN_AT = '23:59';
   const three = await mk('three@example.com', 'Tia Three', '6235550213', true);
   r = await call('/api/office/customer', 'POST', { id: three, service_day: wd2, service_time: '13:15' }, owner);
   r = await call('/api/office/customer', 'POST', { id: three, tell: true }, owner);
-  ok('"Send their day and time again" still sends the day text for a visit tomorrow', textsTo('6235550213').length === 1 && /^Arizona Pet Waste: Your service day is \w+ around 1:15 PM\./.test(textsTo('6235550213')[0].body), textsTo('6235550213').map((x) => x.body));
+  ok('"Send their day and time again" still sends the day text for a visit tomorrow', textsTo('6235550213').length === 1 && /^Arizona Pet Waste: Your service day is \w+, 1 PM to 4 PM\./.test(textsTo('6235550213')[0].body), textsTo('6235550213').map((x) => x.body));
 
   // 4. A day text that waited overnight is dropped when the same evening run sends that customer the night before text.
   const four = await mk('four@example.com', 'Fay Four', '6235550214', true);
@@ -1277,7 +1283,7 @@ else {
   ok('(a day text is waiting for them)', r.d.told.text === 'queued' && heldDay && heldDay.status === 'queued' && textsTo('6235550214').length === 0, r.d.told);
   await evening();
   const fourRows = await msgs(four);
-  ok('the evening run sends one text, the night before text, and marks the day text skipped', textsTo('6235550214').length === 1 && /We will be there tomorrow \(\w+\) around 2:45 PM/.test(textsTo('6235550214')[0].body) && fourRows.find((x) => x.id === heldDay.id).status === 'skipped', [textsTo('6235550214').map((x) => x.body), fourRows.map((x) => [x.kind, x.channel, x.status])]);
+  ok('the evening run sends one text, the night before text, and marks the day text skipped', textsTo('6235550214').length === 1 && /We will be there tomorrow \(\w+\) between 1 PM and 4 PM\./.test(textsTo('6235550214')[0].body) && fourRows.find((x) => x.id === heldDay.id).status === 'skipped', [textsTo('6235550214').map((x) => x.body), fourRows.map((x) => [x.kind, x.channel, x.status])]);
   // A day text that waited for someone with no visit tomorrow still goes with the evening run.
   const five = await mk('five@example.com', 'Finn Five', '6235550215', true);
   env.SMS_HOURS = '0-0';
@@ -1294,6 +1300,55 @@ else {
   await evening();
   ok('inside the hours the evening run sends the day text that waited, since they have no visit tomorrow', textsTo('6235550215').length === 1 && /^Arizona Pet Waste: Your service day is /.test(textsTo('6235550215')[0].body), textsTo('6235550215').map((x) => x.body));
   delete env.NIGHT_RUN_AT;
+
+  // ---- Slots and exact times (Joe, Nov 29, 2026) ----
+  // "Make the time slots be nice... 8 to 12, 1 to 4... But also give them the options to set an exact time as well,
+  // but also give the leeway of that as well." A slot is told as the slot. An exact time is told with 30 minutes each side.
+  {
+    const six = await mk('six@example.com', 'Sam Six', '6235550216', true);
+    r = await call('/api/office/customer', 'POST', { id: six, service_day: otherDay, service_time: '10:30', time_exact: true }, owner);
+    if (NOEXACT) {
+      ok('before the exact time patch: an exact time is refused with a plain line and nothing is saved', r.status === 409 && /Exact times are not switched on yet/.test(r.d.error || '') && textsTo('6235550216').length === 0, r.d);
+      r = await call('/api/office/customer', 'POST', { id: six, service_day: otherDay, service_time: '10:30' }, owner);
+      ok('before the exact time patch: a slot still saves and is told as a slot', r.status === 200 && r.d.exactOn === false && r.d.told.say === DAYN[otherDay] + ', 8 AM to 12 PM' && textsTo('6235550216').length === 1, r.d.told);
+    } else {
+      ok('an exact time is saved with its mark, and the card says exact times are on', r.status === 200 && r.d.exactOn === true && r.d.customer.service_time === '10:30' && r.d.customer.time_exact === true, r.d.customer && [r.d.customer.service_time, r.d.customer.time_exact]);
+      ok('an exact time is told as the time: "around 10:30 AM"', r.d.told.say === DAYN[otherDay] + ', around 10:30 AM' && textsTo('6235550216').length === 1 && new RegExp('^Arizona Pet Waste: Your service day is ' + DAYN[otherDay] + ', around 10:30 AM\\.').test(textsTo('6235550216')[0].body), [r.d.told, textsTo('6235550216').map((x) => x.body)]);
+      r = await call('/api/office/customer', 'POST', { id: six, service_time: '10:30', time_exact: false }, owner);
+      ok('the same time turned into a slot is news: the customer is told Morning', r.status === 200 && r.d.customer.time_exact === false && textsTo('6235550216').length === 2 && /Your new service day is \w+, 8 AM to 12 PM\./.test(textsTo('6235550216')[1].body), textsTo('6235550216').map((x) => x.body));
+      r = await call('/api/office/customer', 'POST', { id: six, service_time: '' }, owner);
+      const cleared = (await db.query('select service_time, time_exact from public.customers where id = $1', [six])).rows[0];
+      ok('taking the time off takes the exact mark off too', cleared.service_time === null && cleared.time_exact === false, cleared);
+      // The night before text and the truck link for an exact time: the time, with half an hour each side.
+      const seven = await mk('seven@example.com', 'Sue Seven', '6235550217', true);
+      env.NIGHT_RUN_AT = '23:59';
+      r = await call('/api/office/customer', 'POST', { id: seven, service_day: wd2, service_time: '10:30', time_exact: true }, owner);
+      delete env.NIGHT_RUN_AT;
+      await evening();
+      const nb = textsTo('6235550217').find((x) => /We will be there/.test(x.body));
+      ok('the night before text for an exact time says the time and its leeway', !!nb && /We will be there tomorrow \(\w+\) around 10:30 AM, between 10:00 and 11:00 AM\. We text you when we are on our way\./.test(nb.body), textsTo('6235550217').map((x) => x.body));
+      ok('the night before email for an exact time says the same', mailsTo('seven@example.com').some((m) => /^We will be there tomorrow, around 10:30 AM$/.test(m.subject) && /around 10:30 AM, between 10:00 and 11:00 AM\./.test(m.text)), mailsTo('seven@example.com').map((m) => m.subject));
+      const sv = (await db.query('select id, code from public.stops where customer_id = $1 and day = $2', [seven, tomorrow])).rows[0];
+      r = await call('/api/track/' + sv.code, 'GET');
+      ok('the truck link shows an exact time as "around 10:30 AM"', r.status === 200 && r.d.around === 'around 10:30 AM', r.d);
+      r = await call('/api/office/day?date=' + tomorrow, 'GET', null, owner);
+      ok('the Schedule is told what each customer was told', r.status === 200 && r.d.exactOn === true && r.d.told && r.d.told[sv.id] === 'around 10:30 AM' && r.d.times[sv.id] === '10:30', r.d.told);
+      // One visit: an exact time for that visit only, then back to a slot.
+      const t7 = textsTo('6235550217').length;
+      r = await call('/api/office/stop', 'POST', { id: sv.id, action: 'time', time: '14:15', exact: true }, owner);
+      ok('one visit can get an exact time, told with its leeway', r.status === 200 && textsTo('6235550217').length === t7 + 1 && /Your visit is now .*, around 2:15 PM, between 1:45 and 2:45 PM\. This change is for that visit only\./.test(textsTo('6235550217')[t7].body), textsTo('6235550217').slice(t7).map((x) => x.body));
+      r = await call('/api/office/stop', 'POST', { id: sv.id, action: 'time', time: '14:15', exact: false }, owner);
+      ok('the same visit set to the Afternoon slot is told the slot', r.status === 200 && textsTo('6235550217').length === t7 + 2 && /Your visit is now .*, between 1 PM and 4 PM\./.test(textsTo('6235550217')[t7 + 1].body), textsTo('6235550217').slice(t7).map((x) => x.body));
+      r = await call('/api/office/stop', 'POST', { id: sv.id, action: 'time', time: '15:00', exact: false }, owner);
+      ok('a visit moved inside its slot (2:15 to 3:00, both Afternoon) tells nobody', r.status === 200 && r.d.times[sv.id] === '15:00' && textsTo('6235550217').length === t7 + 2, textsTo('6235550217').length - t7);
+    }
+    // What a slot stretches to, so the customer is never told something untrue.
+    const eight = await mk('eight@example.com', 'Ed Eight', '6235550218', true);
+    r = await call('/api/office/customer', 'POST', { id: eight, service_day: otherDay, service_time: '16:40' }, owner);
+    ok('a time after 4 PM is told as a late slot that holds it', r.status === 200 && r.d.told.say === DAYN[otherDay] + ', 4 PM to 6 PM', r.d.told);
+    r = await call('/api/office/customer', 'POST', { id: eight, service_time: '07:15' }, owner);
+    ok('a time before 8 AM stretches the morning slot back to hold it', r.status === 200 && r.d.told.say === DAYN[otherDay] + ', 7 AM to 12 PM', r.d.told);
+  }
 
   // ---- The house's own pin, and where Directions drives to (Joe, Nov 24, 2026) ----
   // "My tech hit Get Directions, and it was trying to take him on a wild goose chase." The link had no city, and

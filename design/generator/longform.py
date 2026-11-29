@@ -33,7 +33,7 @@ def ask(town, zips):
         ('Is there a sign up fee?', 'Not with us. [[bf:You pay $0 today. Black Friday sale: sign up by November 30 and your first month is free.||There is no sign up fee, and your first cleanup is free.]]'),
         ('How much is each visit?', PRICES),
         ('Is the spray extra?', 'No. Deodorizing is included free with every visit, on rock and turf yards alike. We spray the spots your dogs use most.'),
-        ('How will I know you came?', 'You get a text the night before with a 30 minute window. On your day, you can watch our truck on a live map. '
+        ('How will I know you came?', 'You get a text the night before with your arrival window. On your day, you can watch our truck on a live map. '
                                       'When we leave, we send you a photo of your latched gate.'),
         ('What do you do with the poop?', 'We haul it away. We bag it and take it with us. It does not go in your trash can.'),
         ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),

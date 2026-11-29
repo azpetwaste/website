@@ -2337,7 +2337,6 @@ const smsHours = (env) => {
   return { from: h ? Number(h[1]) : 8, to: h ? Number(h[2]) : 19 };
 };
 const quietNow = (env) => { const h = smsHours(env), m = azMinutes(); return m < h.from * 60 || m >= h.to * 60; };
-const hourSay = (n) => (n % 12 || 12) + (n % 24 < 12 ? ' AM' : ' PM');
 const LATE_TEXT = (env) => { const h = smsHours(env); return 'Texts like this one only go out from ' + hourSay(h.from) + ' to ' + hourSay(h.to) + '. Nothing was sent. Send it tomorrow, or email them now.'; };
 const TWILIO_WHY = { 21610: 'They replied STOP, so Twilio will not text them.', 21211: 'That is not a real phone number.', 21614: 'That number cannot get texts.', 30003: 'The phone was off or out of reach.',
   30005: 'The number is not in service.', 30006: 'That is a landline or cannot get texts.', 30007: 'The carrier blocked the text.', 30034: 'The number is not on an approved campaign yet.' };
@@ -2354,16 +2353,51 @@ const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v == null ? '' : v
 const toMin = (t) => Number(String(t).slice(0, 2)) * 60 + Number(String(t).slice(3, 5));
 const clock12 = (min) => { const h = Math.floor(min / 60) % 24, m = min % 60; return { t: ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0'), ap: h < 12 ? 'AM' : 'PM' }; };
 const timeSay = (t) => { const c = clock12(toMin(t)); return c.t + ' ' + c.ap; };
-// The 30 minute window around a set time: "10:15 and 10:45 AM".
-function windowText(t) {
-  const m = toMin(t), a = clock12(Math.max(0, m - 15)), b = clock12(Math.min(1439, m + 15));
+/* ---------- what a customer is told: a window, never a promise to the minute (Joe, Nov 29, 2026) ----------
+   "Give them a window, like, 'Hey, you're scheduled out from 8 to 12'... because we can't really predict when we get
+   there", "be easy on the person going to the houses", then: "Make the time slots be nice. Let's put... 8 to 12, 1 to 4.
+   Let it be easy like that. But also give them the options to set an exact time as well, but also give the leeway".
+   So the office picks one of three things for a house: Morning (8 AM to 12 PM), Afternoon (1 PM to 4 PM) or an exact time.
+   - A slot is the normal case. The time saved with it ("08:00", or the time Preplan worked out, "09:25") only puts the
+     route in order. The customer is told the slot the time falls in and never the clock time.
+   - An exact time is marked (customers.time_exact, time_exact2 for the second day, stops.visit_exact for one visit,
+     supabase/patch-2026-11-29.sql). The customer is told "around 10:30 AM, between 10:00 and 11:00 AM": half an hour
+     each side (EXACT_LEEWAY).
+   Until the patch is run nobody has an exact time, so every time is a slot (exactOn).
+   Do not tell a customer a clock time for a slot, and do not make the leeway smaller, without Joe. */
+const SLOTS = { am: { from: 8, to: 12, time: '08:00', name: 'Morning' }, pm: { from: 13, to: 16, time: '13:00', name: 'Afternoon' } };
+const EXACT_LEEWAY = 30;
+const hourSay = (n) => (n % 12 || 12) + (n % 24 < 12 ? ' AM' : ' PM');
+// The slot a time falls in, as hours. A time before 8 AM, in the noon hour or after 4 PM stretches the slot to hold
+// it, so what we tell the customer is always true: 12:30 is told 12 PM to 4 PM, and 4:40 is told 4 PM to 6 PM.
+function slotOf(t) {
+  const m = toMin(t), hr = Math.floor(m / 60);
+  if (m < 12 * 60) return { from: Math.min(SLOTS.am.from, hr), to: SLOTS.am.to };
+  if (m < 16 * 60) return { from: Math.min(SLOTS.pm.from, hr), to: SLOTS.pm.to };
+  return { from: 16, to: Math.min(24, Math.max(18, hr + 2)) };
+}
+// "10:00 and 11:00 AM": the leeway around an exact time.
+function leewayText(t) {
+  const m = toMin(t), a = clock12(Math.max(0, m - EXACT_LEEWAY)), b = clock12(Math.min(1439, m + EXACT_LEEWAY));
   return a.t + (a.ap === b.ap ? '' : ' ' + a.ap) + ' and ' + b.t + ' ' + b.ap;
 }
+// In a sentence: "between 8 AM and 12 PM", or for an exact time "around 10:30 AM, between 10:00 and 11:00 AM".
+function whenText(t, exact) {
+  if (exact) return 'around ' + timeSay(t) + ', between ' + leewayText(t);
+  const w = slotOf(t); return 'between ' + hourSay(w.from) + ' and ' + hourSay(w.to);
+}
+// Short, for a subject line or a label: "8 AM to 12 PM", or "around 10:30 AM".
+function whenSay(t, exact) {
+  if (exact) return 'around ' + timeSay(t);
+  const w = slotOf(t); return hourSay(w.from) + ' to ' + hourSay(w.to);
+}
+// Is the time on this weekday an exact one? Follows timeOn: the second day has its own mark only when it has its own time.
+const exactOnDay = (c, wd) => !!(c && (c.service_day2 === wd && c.service_day !== wd && isTime(c.service_time2) ? c.time_exact2 : c.time_exact));
 // The time a customer is served on a weekday. A one time move to another weekday keeps their usual time.
 const timeOn = (c, wd) => (c && c.service_day2 === wd && c.service_day !== wd && isTime(c.service_time2) ? c.service_time2 : (c && isTime(c.service_time) ? c.service_time : null));
 const schedSet = (c) => !!(c && c.service_day != null && isTime(c.service_time));
-const schedSay = (c) => DAYS[c.service_day] + ' around ' + timeSay(c.service_time) +
-  (c.plan === 'twice' && c.service_day2 != null ? ' and ' + DAYS[c.service_day2] + ' around ' + timeSay(timeOn(c, c.service_day2)) : '');
+const schedSay = (c) => DAYS[c.service_day] + ', ' + whenSay(c.service_time, exactOnDay(c, c.service_day)) +
+  (c.plan === 'twice' && c.service_day2 != null ? ' and ' + DAYS[c.service_day2] + ', ' + whenSay(timeOn(c, c.service_day2), exactOnDay(c, c.service_day2)) : '');
 const dateSay = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // The next visit on a schedule, as a date. Today counts while the set time is still ahead.
 function nextVisit(c) {
@@ -2383,19 +2417,45 @@ async function schedOn(env) {
   } catch (e) { SCHED_ON = false; }
   return SCHED_ON;
 }
+// Are the exact time marks in the database yet (supabase/patch-2026-11-29.sql)? Asked once and remembered, like schedOn.
+// Never read time_exact, time_exact2 or visit_exact by name before this says yes.
+let EXACT_ON = false, EXACT_AT = 0;
+async function exactOn(env) {
+  if (EXACT_ON) return true;
+  if (Date.now() - EXACT_AT < 60e3) return false;
+  EXACT_AT = Date.now();
+  try {
+    await db(env, 'GET', 'customers?select=time_exact,time_exact2&limit=1');
+    await db(env, 'GET', 'stops?select=visit_exact&limit=1');
+    EXACT_ON = true;
+  } catch (e) { EXACT_ON = false; }
+  return EXACT_ON;
+}
+const EXACT_C = async (env) => ((await exactOn(env)) ? ',time_exact,time_exact2' : '');
+// Was this visit's time set as an exact time? `times` is what timesOf answered.
+const isExact = (times, id) => !!(times && times._exact && times._exact[id]);
 // The time of each visit in a list of stops ({ id, day, customer_id or customer.id }): { stop id: "10:30" or null }.
-// A time set for that one visit wins over the customer's usual time.
+// A time set for that one visit wins over the customer's usual time. Which of them are exact times rides along in
+// `_exact` (read it with isExact). It is hidden, so a screen that is sent the times never gets it by accident.
 async function timesOf(env, stops) {
-  const out = {};
+  const out = {}, exact = {};
+  Object.defineProperty(out, '_exact', { value: exact, enumerable: false });
   if (!stops || !stops.length || !(await schedOn(env))) return out;
+  const ex = await exactOn(env);
   const cid = (st) => st.customer_id || (st.customer && st.customer.id);
   const ids = [...new Set(stops.map(cid).filter(Boolean))], sids = stops.map((st) => st.id).filter(Boolean);
   const cust = {}, own = {};
-  for (let i = 0; i < ids.length; i += 100) for (const r of await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=id,service_day,service_day2,service_time,service_time2')) cust[r.id] = r;
-  for (let i = 0; i < sids.length; i += 200) for (const r of await db(env, 'GET', 'stops?id=in.(' + sids.slice(i, i + 200).join(',') + ')&select=id,visit_time')) own[r.id] = r.visit_time;
-  for (const st of stops) out[st.id] = isTime(own[st.id]) ? own[st.id] : timeOn(cust[cid(st)], weekday(st.day));
+  for (let i = 0; i < ids.length; i += 100) for (const r of await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=id,service_day,service_day2,service_time,service_time2' + (ex ? ',time_exact,time_exact2' : ''))) cust[r.id] = r;
+  for (let i = 0; i < sids.length; i += 200) for (const r of await db(env, 'GET', 'stops?id=in.(' + sids.slice(i, i + 200).join(',') + ')&select=id,visit_time' + (ex ? ',visit_exact' : ''))) own[r.id] = r;
+  for (const st of stops) {
+    const o = own[st.id], mine = !!(o && isTime(o.visit_time));
+    out[st.id] = mine ? o.visit_time : timeOn(cust[cid(st)], weekday(st.day));
+    exact[st.id] = !!out[st.id] && (mine ? !!o.visit_exact : exactOnDay(cust[cid(st)], weekday(st.day)));
+  }
   return out;
 }
+// What each customer was told for a visit, for the crew and the office screens: { stop id: "8 AM to 12 PM" }.
+const toldOf = (times) => Object.fromEntries(Object.keys(times || {}).filter((id) => times[id]).map((id) => [id, whenSay(times[id], isExact(times, id))]));
 // Who may be told about a schedule right now. Nobody until texts are on (Twilio settings in Cloudflare). While test
 // mode is on, only a customer whose mobile number is on the test list. So no real customer hears a thing until Joe
 // takes test mode off.
@@ -2405,12 +2465,12 @@ function textBody(env, kind, code, reason, opt) {
   const link = siteHost(env) + '/t/' + code;
   if (kind === 'night_before') {
     const t = opt && isTime(opt.time) ? opt.time : null, when = opt && opt.day ? (opt.day === addDays(azToday(), 1) ? 'tomorrow (' + DAYS[weekday(opt.day)] + ')' : 'on ' + dateSay(opt.day)) : 'tomorrow';
-    return 'Arizona Pet Waste: We will be there ' + when + (t ? ' around ' + timeSay(t) + ', between ' + windowText(t) : '') + '. Please unlock the gate and keep your dogs inside. Watch the truck on the way: ' + link + ' Reply STOP to opt out.';
+    return 'Arizona Pet Waste: We will be there ' + when + (t ? ' ' + whenText(t, opt.exact) + '. We text you when we are on our way' : '') + '. Please unlock the gate and keep your dogs inside. Watch the truck on the way: ' + link + ' Reply STOP to opt out.';
   }
   if (kind === 'on_the_way') return 'Arizona Pet Waste: We are on our way! Here is the truck: ' + link;
   if (kind === 'done') return 'Arizona Pet Waste: Your yard is done. See your latched gate: ' + link + ' Missed a pile? Reply and we come back within 24 hours.';
   if (kind === 'cant') return 'Arizona Pet Waste: We could not service your yard today because ' + (REASONS[reason] || REASONS.other) + '. Reply and we will set a time.';
-  if (kind === 'visit_change') return 'Arizona Pet Waste: Your visit is now ' + dateSay(opt.day) + ' around ' + timeSay(opt.time) + '. This change is for that visit only. Reply STOP to opt out.';
+  if (kind === 'visit_change') return 'Arizona Pet Waste: Your visit is now ' + dateSay(opt.day) + ', ' + whenText(opt.time, opt.exact) + '. This change is for that visit only. Reply STOP to opt out.';
   return '';
 }
 // The words of "your day and time are set". c is a customer row with a full schedule.
@@ -2541,8 +2601,8 @@ async function schedNotice(env, c, moved, again) {
 async function schedNoticeMany(env, ids, movedIds, noNight) {
   const out = { emailed: 0, texted: 0 };
   if (!ids.length || !(await schedOn(env)) || !smsOn(env)) return out;
-  const moved = new Set(movedIds || []), who = [];
-  for (let i = 0; i < ids.length; i += 100) who.push(...await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=' + SCHED_FIELDS + ',service_time,service_time2'));
+  const moved = new Set(movedIds || []), who = [], exC = await EXACT_C(env);
+  for (let i = 0; i < ids.length; i += 100) who.push(...await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=' + SCHED_FIELDS + ',service_time,service_time2' + exC));
   const tell = who.filter((c) => schedSet(c) && !tellGate(env, c) && (PAYING.includes(c.status) || c.status === 'paused'));
   out.emailed = await mailMany(env, tell.filter((c) => c.email).map((c) => ({ to: c.email, subject: (moved.has(c.id) ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), text: dayMail(c, moved.has(c.id)) })));
   try {
@@ -2554,12 +2614,13 @@ async function schedNoticeMany(env, ids, movedIds, noNight) {
 }
 // One visit was moved or given another time, for that visit only: tell the customer, by email and by text.
 // A night before text for that visit that has not gone out yet gets the new words.
-async function visitNotice(env, st, c, time) {
+async function visitNotice(env, st, c, time, exact) {
   await nightFix(env, [st]).catch((e) => console.error('night fix', e));
   if (!c || !isTime(time) || tellGate(env, c)) return false;
-  const opt = { day: st.day, time };
-  if (c.email) await mail(env, c.email, 'Your visit is now ' + dateSay(st.day) + ' around ' + timeSay(time), [hi(c.name), '',
-    'We changed one visit. It is now ' + dateSay(st.day) + ' around ' + timeSay(time) + '.',
+  const opt = { day: st.day, time, exact: !!exact };
+  if (c.email) await mail(env, c.email, 'Your visit is now ' + dateSay(st.day) + ', ' + whenSay(time, exact), [hi(c.name), '',
+    'We changed one visit. It is now ' + dateSay(st.day) + ', ' + whenText(time, exact) + '.',
+    'We cannot promise the exact minute. We tell you when we are on our way.',
     'This change is for that visit only. Your usual day and time stay the same.', '',
     'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n'));
   if (!c.texts_visit || digits(c.phone).length !== 10) return true;
@@ -2577,7 +2638,7 @@ async function nightFix(env, stops) {
   const times = await timesOf(env, stops), by = Object.fromEntries(stops.map((x) => [x.id, x]));
   for (const m of wait) {
     const st = by[m.stop_id];
-    if (times[st.id]) await db(env, 'PATCH', 'messages?id=eq.' + m.id + '&status=eq.queued', { body: textBody(env, 'night_before', st.code, null, { day: st.day, time: times[st.id] }) }, 'return=minimal');
+    if (times[st.id]) await db(env, 'PATCH', 'messages?id=eq.' + m.id + '&status=eq.queued', { body: textBody(env, 'night_before', st.code, null, { day: st.day, time: times[st.id], exact: isExact(times, st.id) }) }, 'return=minimal');
     else await db(env, 'PATCH', 'messages?id=eq.' + m.id + '&status=eq.queued', { status: 'skipped', sent_at: new Date().toISOString() }, 'return=minimal');
   }
 }
@@ -2859,7 +2920,7 @@ async function officeNightNow(s, env, b) {
   if (!uuid(b.id)) return fail(400, 'Bad customer.');
   if (!smsOn(env)) return fail(400, 'Texts are not on yet.');
   if (!(await schedOn(env))) return fail(409, 'Times are not switched on yet. The database patch has to be run first.');
-  const c = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + ',service_time,service_time2'))[0];
+  const c = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + ',service_time,service_time2' + (await EXACT_C(env))))[0];
   if (!c) return fail(404, 'Customer not found.');
   if (!schedSet(c)) return fail(400, 'Set their day and time first.');
   if (!c.texts_visit || digits(c.phone).length !== 10) return fail(400, 'This customer said no to texts, or has no mobile number.');
@@ -2870,8 +2931,8 @@ async function officeNightNow(s, env, b) {
   await planDay(await withSettings(env), day);
   const st = (await db(env, 'GET', 'stops?customer_id=eq.' + c.id + '&day=eq.' + day + '&select=id,day,code,status,customer_id'))[0];
   if (!st || st.status !== 'scheduled') return fail(400, 'Their next visit, ' + dateSay(day) + ', is not on a route. Check that they have a scooper and are not paused.');
-  const time = (await timesOf(env, [st]))[st.id];
-  const rows = await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: c.phone, body: textBody(env, 'night_before', st.code, null, { day, time }) }], 'return=representation');
+  const tms = await timesOf(env, [st]), time = tms[st.id];
+  const rows = await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: c.phone, body: textBody(env, 'night_before', st.code, null, { day, time, exact: isExact(tms, st.id) }) }], 'return=representation');
   const state = rows && rows[0] ? await sendText(env, rows[0], s.id, true) : 'failed';
   const out = JSON.parse(await (await officeCustomer(env, c.id)).text());
   return ok(Object.assign(out, { night: { state, day, dayName: dateSay(day), linkOpens: day <= addDays(azToday(), 1) } }));
@@ -2982,9 +3043,10 @@ async function crewToday(s, env) {
   const ids = stops.map((x) => x.id);
   const texts = ids.length ? await db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [];
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
+  const told = toldOf(times);
   // The yard that waits for its tap ("Start next house"): the next one, when the route is live and no yard is open.
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
-  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
+  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 async function myStop(s, env, stopId) {
   const id = parseInt(stopId, 10);
@@ -3422,7 +3484,7 @@ function dayMail(c, moved) {
   const next = nextVisit(c);
   return [hi(c.name), '',
     (moved ? 'We changed your schedule. Your new service day is ' : 'Your service day is ') + schedSay(c) + '.' + (next ? ' Your next visit is ' + dateSay(next) + '.' : ''),
-    'The night before each visit we send you a reminder with a 30 minute window and a link to watch our truck.',
+    'We cannot promise the exact minute we get to you. The night before each visit we send you a reminder with a link to watch our truck, and on your day we tell you when we are on our way.',
     'You can see your next visits any time in My Yard: https://arizonapetwaste.com/account/', '',
     'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n');
 }
@@ -3818,9 +3880,10 @@ async function officePrePlan(env, b) {
   if (!b.apply) return ok(view);
   if (!placed.length) return fail(400, 'There is no house on this plan.');
   // Confirmed. Save each house's day and time, build those days, then tell the customers.
-  const now = new Date().toISOString();
+  // A time Preplan worked out is never an exact time: the customer is told the slot it falls in.
+  const now = new Date().toISOString(), preEx = await exactOn(env);
   for (const x of placed) {
-    const c = x.c, wd = weekday(x.date), p = { service_day: wd, service_time: x.time, updated_at: now };
+    const c = x.c, wd = weekday(x.date), p = Object.assign({ service_day: wd, service_time: x.time, updated_at: now }, preEx ? { time_exact: false } : {});
     if (c.plan === 'eow') p.eow_week = weekParity(x.date);
     if (c.service_day2 === wd) p.service_day2 = null;
     if (!c.first_visit || c.first_visit > x.date) p.first_visit = x.date;
@@ -3866,7 +3929,7 @@ async function officeDay(env, date, build) {
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const queued = await db(env, 'GET', 'messages?status=eq.queued&select=id');
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
-  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
+  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
 }
 async function renumber(env, routeId) {
   const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,position&order=position,id');
@@ -3971,8 +4034,9 @@ async function officeMoveDay(env, b) {
         const st = made.find((m) => m.customer_id === x.customer_id), t = wasTimes[x.id];
         if (!st || !t) continue;
         try {
-          await db(env, 'PATCH', 'stops?id=eq.' + st.id, { visit_time: t }, 'return=minimal');
-          await visitNotice(env, st, x.customer, t);
+          const ex = isExact(wasTimes, x.id);
+          await db(env, 'PATCH', 'stops?id=eq.' + st.id, Object.assign({ visit_time: t }, (await exactOn(env)) ? { visit_exact: ex } : {}), 'return=minimal');
+          await visitNotice(env, st, x.customer, t, ex);
         } catch (e) { console.error('move notice', e); }
       }
       for (const id of staffIds) await reorderRoute(env, routeOf[id]).catch(() => {});
@@ -4019,13 +4083,16 @@ async function officeStop(env, b) {
     if (!(await schedOn(env))) return fail(409, 'Times are not switched on yet. The database patch has to be run first.');
     const t = b.time === '' || b.time == null ? null : (isTime(b.time) ? String(b.time) : undefined);
     if (t === undefined) return fail(400, 'Pick a time.');
-    const before = (await timesOf(env, [st]))[st.id] || null;
-    await db(env, 'PATCH', 'stops?id=eq.' + st.id, { visit_time: t }, 'return=minimal');
-    const now = (await timesOf(env, [st]))[st.id] || null;
+    const exOn = await exactOn(env), wantEx = !!(t && b.exact);
+    if (wantEx && !exOn) return fail(409, 'Exact times are not switched on yet. Pick Morning or Afternoon.');
+    const t0 = await timesOf(env, [st]), before = t0[st.id] ? whenSay(t0[st.id], isExact(t0, st.id)) : null;
+    await db(env, 'PATCH', 'stops?id=eq.' + st.id, Object.assign({ visit_time: t }, exOn ? { visit_exact: wantEx } : {}), 'return=minimal');
+    const t1 = await timesOf(env, [st]), now = t1[st.id] || null, after = now ? whenSay(now, isExact(t1, st.id)) : null;
     if (!st.route.status || st.route.status === 'planned') await reorderRoute(env, st.route_id).catch((e) => console.error('reorder', e));
-    if (now !== before) {
+    // The customer only hears about it when what they were told changes: 9:00 to 9:30 inside the morning slot is not news.
+    if (after !== before) {
       const c = (await db(env, 'GET', 'customers?id=eq.' + st.customer_id + '&select=id,name,email,phone,texts_visit'))[0];
-      await visitNotice(env, st, c, now).catch((e) => console.error('visit notice', e));
+      await visitNotice(env, st, c, now, isExact(t1, st.id)).catch((e) => console.error('visit notice', e));
     }
   } else if (a === 'done') {
     // Joe, Nov 23, 2026: "Is there a way we can mark it done". The office finishes a visit that has its gate photo:
@@ -4079,7 +4146,7 @@ async function officeCustomer(env, id, told) {
   let texts;
   try { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,error,sent_at,delivered_at,created_at&order=created_at.desc&limit=30'); }
   catch (e) { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,sent_at,created_at&order=created_at.desc&limit=30'); }
-  return ok(Object.assign({ customer: c, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env) }, told ? { told } : {}));
+  return ok(Object.assign({ customer: c, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
 }
 // The office fixes the dog count when the yard has more or fewer dogs than the plan says. The Stripe plan changes
 // to match, with no charge today: the new price starts on the next bill. The customer gets an email.
@@ -4116,8 +4183,8 @@ async function setDogs(env, c, n) {
 async function officeCustomerSave(env, b, s) {
   if (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) return fail(400, 'Bad customer.');
   const p = {};
-  const timesOn = await schedOn(env);
-  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + (timesOn ? ',service_time,service_time2' : '')))[0];
+  const timesOn = await schedOn(env), exOn = timesOn && await exactOn(env);
+  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + (timesOn ? ',service_time,service_time2' : '') + (exOn ? ',time_exact,time_exact2' : '')))[0];
   if (!was) return fail(404, 'Customer not found.');
   // The office can fix a name, for one typed last name first or misspelled. Emails greet people by their first name.
   if ('name' in b && clean(b.name, 120) !== (was.name || '')) { if (clean(b.name, 120).length < 2) return fail(400, 'Type the customer\'s name.'); p.name = clean(b.name, 120); }
@@ -4134,6 +4201,14 @@ async function officeCustomerSave(env, b, s) {
     if (t === (was[k] ?? null)) continue;
     if (!timesOn) return fail(409, 'Times are not switched on yet. The database patch has to be run first.');
     p[k] = t;
+  }
+  // Slot or exact time (Joe, Nov 29, 2026). The mark only means something next to a time.
+  for (const [k, tk] of [['time_exact', 'service_time'], ['time_exact2', 'service_time2']]) {
+    const t = tk in p ? p[tk] : (was[tk] ?? null);
+    const want = k in b ? !!b[k] && !!t : (t ? !!was[k] : false);
+    if (want === !!was[k]) continue;
+    if (!exOn) { if (want) return fail(409, 'Exact times are not switched on yet. Pick Morning or Afternoon.'); continue; }
+    p[k] = want;
   }
   if ('eow_week' in b) set('eow_week', b.eow_week === '' || b.eow_week == null ? null : (Number(b.eow_week) ? 1 : 0));
   if ('stop_order' in b) set('stop_order', b.stop_order === '' || b.stop_order == null ? null : Math.max(0, Math.round(Number(b.stop_order)) || 0));
@@ -4176,7 +4251,10 @@ async function officeCustomerSave(env, b, s) {
   // no time, nothing goes out. Only for a booked house (a customer with a plan), and only when something really changed.
   let told = null;
   const now = Object.assign({}, was, p), keys = ['service_day', 'service_day2', 'service_time', 'service_time2'];
-  const changed = keys.some((k) => (now[k] ?? null) !== (was[k] ?? null));
+  const changed = keys.some((k) => (now[k] ?? null) !== (was[k] ?? null)) || !!now.time_exact !== !!was.time_exact || !!now.time_exact2 !== !!was.time_exact2;
+  // What the customer was told and would be told now. A time moved inside the same slot (9:00 to 9:30, both Morning) is
+  // not news: the route is put back in order and nobody gets a second "your day is set".
+  const sameWords = schedSet(was) && schedSet(now) && schedSay(was) === schedSay(now);
   const booked = PAYING.includes(was.status) || was.status === 'paused';
   if (booked && (changed || b.tell)) {
     if (changed) {
@@ -4192,7 +4270,8 @@ async function officeCustomerSave(env, b, s) {
         }
       } catch (e) { console.error('schedule cleanup', e); }
     }
-    if (now.service_day != null || b.tell) {
+    if (changed && sameWords && !b.tell) told = { mailed: false, text: 'none', same: true, say: schedSay(now) };
+    else if (now.service_day != null || b.tell) {
       try { told = await schedNotice(env, now, schedSet(was) && changed, !!b.tell && !changed); }
       catch (e) { console.error('day notice', e); told = { mailed: false, text: 'none', error: true }; }
     }
@@ -4234,7 +4313,7 @@ async function officeTexts(env) {
   return ok({ texts, log, twilio: smsOn(env), test: allow ? allow.size : null, auto: AUTO_KINDS });
 }
 // Builds tomorrow's routes and sends the night before texts (Joe, Nov 21, 2026: every evening, on its own). Each text
-// has the time the office set for the visit, the 30 minute window around it, and the customer's truck link. A visit
+// has the slot for the visit (or, for an exact time, the time with its leeway: whenText) and the customer's truck link. A visit
 // with no time set gets no text. The evening run also sends any day or change text that was held overnight. Also clears GPS points older than 30 days.
 // `cron` is true when the scheduler called it. Safe to run twice: a visit only ever gets one night before text.
 const NIGHT_BATCH = 10;
@@ -4245,10 +4324,11 @@ const nightRunMin = (env) => (isTime(env && env.NIGHT_RUN_AT) ? toMin(env.NIGHT_
 // message at nightfall saying, 'Hey, we'll be there in the morning.'"). The same words as the text. One for each visit,
 // ever: the row in `messages` is written first and a second run finds it. It follows the same gate as every schedule
 // notice, so in test mode only a customer on the test list gets one.
-function nightMail(env, c, st, time) {
+function nightMail(env, c, st, time, exact) {
   const tomorrow = st.day === addDays(azToday(), 1), when = tomorrow ? 'tomorrow (' + DAYS[weekday(st.day)] + ')' : 'on ' + dateSay(st.day);
-  return { subject: 'We will be there ' + (tomorrow ? 'tomorrow' : dateSay(st.day)) + ' around ' + timeSay(time),
-    text: [hi(c.name), '', 'We will be there ' + when + ' around ' + timeSay(time) + ', between ' + windowText(time) + '.',
+  return { subject: 'We will be there ' + (tomorrow ? 'tomorrow' : dateSay(st.day)) + ', ' + whenSay(time, exact),
+    text: [hi(c.name), '', 'We will be there ' + when + ' ' + whenText(time, exact) + '.',
+      'We cannot promise the exact minute. You can watch our truck on your day.',
       'Please unlock the gate and keep your dogs inside.', '', 'Watch the truck on the way: https://' + siteHost(env) + '/t/' + st.code, '',
       'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n') };
 }
@@ -4262,8 +4342,8 @@ async function nightMails(env, stops, times) {
   for (let i = 0; i < fresh.length; i += 100) {
     const part = fresh.slice(i, i + 100), now = new Date().toISOString();
     const rows = await db(env, 'POST', 'messages', part.map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'email', to_addr: st.customer.email,
-      body: nightMail(env, st.customer, st, times[st.id]).text, status: 'sent', sent_at: now })), 'return=representation');
-    const n = await mailMany(env, part.map((st) => { const m = nightMail(env, st.customer, st, times[st.id]); return { to: st.customer.email, subject: m.subject, text: m.text }; }));
+      body: nightMail(env, st.customer, st, times[st.id], isExact(times, st.id)).text, status: 'sent', sent_at: now })), 'return=representation');
+    const n = await mailMany(env, part.map((st) => { const m = nightMail(env, st.customer, st, times[st.id], isExact(times, st.id)); return { to: st.customer.email, subject: m.subject, text: m.text }; }));
     if (n) sent += n;
     else if (rows && rows.length) await db(env, 'PATCH', 'messages?id=in.(' + rows.map((x) => x.id).join(',') + ')', { status: 'failed' }, 'return=minimal').catch(() => {});
   }
@@ -4280,7 +4360,7 @@ async function nightRun(env, date, cron) {
   // each call sends up to NIGHT_BATCH texts and says how many are left, and the scheduler calls again until none are.
   const had = new Set((ids.length ? await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.sms&stop_id=in.(' + ids.join(',') + ')&select=stop_id') : []).map((x) => x.stop_id));
   const fresh = stops.filter((st) => !had.has(st.id) && times[st.id] && st.customer && st.customer.texts_visit && st.customer.phone)
-    .map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: st.customer.phone, body: textBody(env, 'night_before', st.code, null, { day, time: times[st.id] }) }));
+    .map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: st.customer.phone, body: textBody(env, 'night_before', st.code, null, { day, time: times[st.id], exact: isExact(times, st.id) }) }));
   if (fresh.length) await db(env, 'POST', 'messages', fresh, 'return=minimal');
   let sent = 0, left = 0, emailed = 0;
   try { emailed = await nightMails(env, stops, times); } catch (e) { console.error('night mails', e); }
@@ -4414,8 +4494,8 @@ async function track(raw, env) {
   if (st.status === 'scheduled') {
     // Before the worker taps for this house the customer sees their own visit and nothing about the route: no truck,
     // no count of houses before theirs, no arrival guess worked out from where the truck is.
-    const tm = (await timesOf(env, [{ id: st.id, day: st.day, customer_id: st.customer_id }]).catch(() => ({})))[st.id];
-    if (tm) out.around = timeSay(tm);
+    const tmAll = await timesOf(env, [{ id: st.id, day: st.day, customer_id: st.customer_id }]).catch(() => ({})), tm = tmAll[st.id];
+    if (tm) out.around = whenSay(tm, isExact(tmAll, st.id));
   }
   if (st.status === 'on_the_way') {
     out.stopsAway = 1;

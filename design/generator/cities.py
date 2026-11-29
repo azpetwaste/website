@@ -24,7 +24,7 @@ def faqs(town, local, disposal=None):
     if disposal:
         common = [(q, disposal if q.startswith('Where should I throw away') else a) for q, a in common]
     return faq(local + common + [('What day do you come to %s?' % town, 'We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. '
-                                                         'Then you get a text the night before each visit with a 30 minute window.')])
+                                                         'Then you get a text the night before each visit with your arrival window.')])
 
 
 BUCKEYE_TRASH = ('Bag it, tie the bag, and put it in your trash cart. Buckeye wants all trash bagged and tied, '

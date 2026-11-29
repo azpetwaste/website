@@ -435,8 +435,8 @@ const monthly = (name, item, price, desc) => ({
 // The prices come from src/prices.json. On the weekly plan one dog costs less than two, so each has its own offer.
 const addDog = (plan) => mo(plan, 3) - mo(plan, 2);
 const OFFERS = [
-  monthly('Weekly pickup, 1 dog', 'Weekly dog poop pickup', mo('week', 1), 'About ' + usd(wk('week', 1)) + ' a week, billed ' + usd(mo('week', 1)) + ' once a month. Includes haul away, deodorizing free every visit, a 30 minute window, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
-  monthly('Weekly pickup, 2 dogs', 'Weekly dog poop pickup', mo('week', 2), 'About ' + usd(wk('week', 2)) + ' a week, billed ' + usd(mo('week', 2)) + ' once a month. Three dogs are ' + usd(mo('week', 3)) + ' a month. Includes haul away, deodorizing free every visit, a 30 minute window, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
+  monthly('Weekly pickup, 1 dog', 'Weekly dog poop pickup', mo('week', 1), 'About ' + usd(wk('week', 1)) + ' a week, billed ' + usd(mo('week', 1)) + ' once a month. Includes haul away, deodorizing free every visit, an arrival window the night before, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
+  monthly('Weekly pickup, 2 dogs', 'Weekly dog poop pickup', mo('week', 2), 'About ' + usd(wk('week', 2)) + ' a week, billed ' + usd(mo('week', 2)) + ' once a month. Three dogs are ' + usd(mo('week', 3)) + ' a month. Includes haul away, deodorizing free every visit, an arrival window the night before, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
   monthly('Twice a week pickup, 1 or 2 dogs', 'Twice a week dog poop pickup', mo('twice', 2), 'About ' + usd(wk('twice', 2)) + ' a week, billed ' + usd(mo('twice', 2)) + ' once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('twice')) + ' a month. ' + SALE),
   monthly('Every other week pickup, 1 or 2 dogs', 'Every other week dog poop pickup', mo('eow', 2), 'About ' + usd(wk('eow', 2)) + ' a week, billed ' + usd(mo('eow', 2)) + ' once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('eow')) + ' a month. ' + SALE),
   { '@type': 'Offer', name: 'One time pickup', description: 'One visit to pick up every pile, rake rock yards, deodorize for free, haul the waste away, and send a gate photo. From ' + usd(PRICES.once) + '. A big job gets a quote first. Same day when we have a spot. No plan required.',
@@ -952,7 +952,7 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 
 ## How a visit works
 - Customers do not pick a day. We set each yard's day for them. We run set routes, and that keeps prices down. After sign up, our team reaches out to set the day and time. A weekend sign up hears from us on Monday. The customer gets a text and an email when the time is set.
-- We text the night before with a 30 minute window.
+- We text the night before with an arrival window: morning (8 AM to 12 PM) or afternoon (1 PM to 4 PM). We do not promise a clock time. We text when we are on our way.
 - We shut the gate, pick up every pile front to back, and spray deodorizer where dogs go most. We bag the waste and haul it away.
 - We latch the gate, pull on it, and send a photo.
 - Something off? Tap "Something's off" in My Yard and we come back free within 24 hours.
