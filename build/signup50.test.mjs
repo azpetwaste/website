@@ -27,6 +27,9 @@ pg.types.setTypeParser(20, (v) => Number(v)); // bigint ids as numbers, like Pos
 pg.types.setTypeParser(1184, (v) => { let t = v.replace(' ', 'T'); if (/[+-]\d\d$/.test(t)) t += ':00'; return t; }); // timestamps like PostgREST: 2026-11-09T19:08:46.01592+00:00
 const db = new pg.Client({ connectionString: url });
 await db.connect();
+// The office sets a time for every booked house before a day is built: a house with a day and no time is not put on a
+// route (Joe, Nov 30, 2026). Every house gets Morning here, so the route is the shortest drive, as before.
+const timeAll = () => db.query(`update public.customers set service_time = '08:00' where service_time is null and service_day is not null`);
 await db.query("set timezone = 'UTC'");
 await db.query('drop schema if exists public cascade; create schema public; drop schema if exists auth cascade; drop schema if exists storage cascade;');
 await db.query(`create schema auth; create schema storage;
@@ -338,7 +341,7 @@ let totalNew = 0, totalOld = 0, stopsToday = [];
 for (const w of [...new Set(Object.values(AREA_DAY))]) {
   const day = dayFor(w), areas = Object.keys(AREA_DAY).filter((a) => AREA_DAY[a] === w);
   const t1 = Date.now();
-  r = await call('/api/office/plan', 'POST', { date: day }, owner);
+  await timeAll(); r = await call('/api/office/plan', 'POST', { date: day }, owner);
   const added = r.d.added, took = Date.now() - t1;
   r = await call('/api/office/day?date=' + day, 'GET', null, owner);
   const order = r.d.stops.map((s) => s.customer.id);
@@ -348,7 +351,7 @@ for (const w of [...new Set(Object.values(AREA_DAY))]) {
   for (let k = 0; k < (N > 100 ? 300 : 3000); k++) { const o = order.slice().sort(() => rnd() - 0.5); bestRand = Math.min(bestRand, len(o)); }
   totalNew += len(order); totalOld += len(abc);
   ok(areas.join(' + ') + ': ' + added + ' stops, ' + len(order).toFixed(1) + ' miles (A to Z was ' + len(abc).toFixed(1) + ', best of many random orders ' + bestRand.toFixed(1) + '), planned in ' + took + ' ms', added > 0 && len(order) < len(abc) && len(order) <= bestRand * 1.03);
-  r = await call('/api/office/plan', 'POST', { date: day }, owner);
+  await timeAll(); r = await call('/api/office/plan', 'POST', { date: day }, owner);
   ok('planning the same day twice adds no double stops', r.d.added === 0, r.d.added);
   ok('every truck link code is different', new Set((await db.query('select code from stops where day = $1', [day])).rows.map((x) => x.code)).size === order.length);
 }
@@ -464,7 +467,7 @@ ok('the same failed try reported again, and the plan going past due, tell nobody
   await hook({ type: 'invoice.payment_failed', data: { object: failedInv } });
   await Promise.all(waits.splice(0));
   ok('a second failed try: the office is told it is try 2, the customer gets no second email yet', mails.filter((x) => /^Card failed again: .*try 2\)$/.test(x.subject)).length === 1 && mails.filter((x) => /card (still )?did not go through/i.test(x.subject)).length === 1, mails.map((x) => x.subject)); }
-r = await call('/api/office/plan', 'POST', { date: d12 }, owner);
+await timeAll(); r = await call('/api/office/plan', 'POST', { date: d12 }, owner);
 ok('a customer on hold is left off a new route and counted for the office', r.d.unpaid >= 1 && (d12 === today || (await count("select count(*)::int n from stops where day = '" + d12 + "' and customer_id = '" + ids[12].uid + "'")) === 0), r.d);
 r = await call('/api/me/plan', 'GET', null, ids[12].token);
 ok('My Yard shows the hold and no next visits', r.d.plan.hold === true && r.d.plan.next.length === 0, r.d);
@@ -491,7 +494,7 @@ ok('card fixed: thanked once, office told once, the unsent text leaves the list'
   await Promise.all(waits.splice(0));
   ok('a late "payment failed" or "past due" for a bill that has since been paid does not put the customer back on hold', (await db.query('select status from customers where id = $1', [ids[12].uid])).rows[0].status === 'active' && mails.length === n
     && (await count("select count(*)::int n from messages where kind = 'card_failed' and status = 'queued'")) === 0, mails.slice(n).map((x) => x.subject)); }
-r = await call('/api/office/plan', 'POST', { date: d12 }, owner);
+await timeAll(); r = await call('/api/office/plan', 'POST', { date: d12 }, owner);
 ok('back on the next route for their day', d12 === today || (await count("select count(*)::int n from stops where day = '" + d12 + "' and customer_id = '" + ids[12].uid + "'")) === 1 || HOMES[12][3] === 'eow', r.d);
 // Pause (Joe, Nov 16, 2026): no part month charges anywhere. A pause that ends before the bill day changes no bill.
 // A pause that runs past the bill day skips that bill, and Stripe charges the full month on the day they come back.
@@ -579,7 +582,7 @@ console.log('  Week: ' + wk.routes + ' routes, ' + wk.weekMiles + ' miles, bigge
 let most = 0, dayMiles = 0, routesBuilt = 0;
 for (let i = 1; i <= 7; i++) {
   const d = new Date(Date.parse(today + 'T19:00:00Z') + (7 + i) * 86400e3).toISOString().slice(0, 10);
-  r = await call('/api/office/plan', 'POST', { date: d }, owner);
+  await timeAll(); r = await call('/api/office/plan', 'POST', { date: d }, owner);
   dayMiles += r.d.routeMiles || 0;
   const per = (await db.query('select count(*)::int n from stops where day = $1 group by route_id', [d])).rows.map((x) => x.n);
   routesBuilt += per.length; most = Math.max(most, ...per, 0);

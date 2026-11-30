@@ -806,7 +806,9 @@ else {
   Object.assign(env, { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'twilio_token_test', TWILIO_MESSAGING_SERVICE_SID: 'MGtest', RESEND_API_KEY: 're_test', CRON_SECRET: 'cron-secret-for-tests-1234', SMS_HOURS: '0-24', ONE_TEXT: 'off' }); // ONE_TEXT off: these checks are about the day text itself. The one text rule has its own checks at the end.
   const settle = async () => { while (waits.length) await Promise.all(waits.splice(0)); };
   const mailsTo = (to) => mailBodies.map((b) => { try { return JSON.parse(b); } catch (e) { return null; } }).flat().filter((m) => m && [].concat(m.to).includes(to));
-  const msgs = async (cidX) => (await db.query('select * from public.messages where customer_id = $1 order by id', [cidX])).rows;
+  // The log rows of a customer, without the two email log kinds (day_mail, done_mail): those have their own checks.
+  const msgs = async (cidX) => (await db.query(`select * from public.messages where customer_id = $1 and kind not in ('day_mail', 'done_mail') order by id`, [cidX])).rows;
+  const mailLog = async (cidX, kind) => (await db.query('select * from public.messages where customer_id = $1 and kind = $2 order by id', [cidX, kind])).rows;
   const twSign = (url, params) => crypto.createHmac('sha1', env.TWILIO_AUTH_TOKEN).update(url + Object.keys(params).sort().map((k) => k + params[k]).join('')).digest('base64');
   const tw = async (pathname, params, sig) => {
     const url = 'https://arizonapetwaste.com' + pathname;
@@ -850,6 +852,8 @@ else {
   ok('the office is told who was told, and what', r.d.told && r.d.told.mailed === true && r.d.told.text === 'sent' && r.d.told.say === DAYN[wd2] + ', 8 AM to 12 PM', r.d.told);
   let rows = await msgs(joe);
   ok('the text is in the log as sent, with Twilio\'s id', rows.length === 1 && rows[0].kind === 'day_set' && rows[0].status === 'sent' && rows[0].provider_id === dayTxt.sid && rows[0].sent_at, rows.map((x) => [x.kind, x.status]));
+  rows = await mailLog(joe, 'day_mail');
+  ok('the "your day is set" email is in the log too, as an email, with its subject line', rows.length === 1 && rows[0].channel === 'email' && rows[0].status === 'sent' && rows[0].to_addr === 'joe-test@example.com' && rows[0].body === 'Your service day is ' + DAYN[wd2] + ', 8 AM to 12 PM', rows.map((x) => [x.kind, x.channel, x.status, x.body]));
   r = await call('/api/office/customer', 'POST', { id: joe, service_day: wd2, service_time: '10:30', gate_code: '1234' }, owner);
   ok('saving the card again with the same day and time sends nothing', TW.sent.length === t0 + 1 && mailsTo('joe-test@example.com').length === 1 && !r.d.told);
 
@@ -957,7 +961,8 @@ else {
   await db.query(`update public.customers set service_time = '09:15' where id = $1`, [real]);
   await db.query(`update public.customers set service_time = '12:00' where id = $1`, [quiet]);
   await db.query('delete from public.stops where day = $1 and customer_id = any($2)', [tomorrow, [joe, real, quiet]]);
-  // A booked house whose time the office has not set yet: it is on the route and gets no text.
+  // A booked house whose time the office has not set yet: it is NOT put on a route and gets no text (Joe, Nov 30, 2026:
+  // a house that signed up at 7:29 AM was on that morning's route and was scooped before anything was set).
   const noTime = await mk('notime@example.com', 'Nia Notime', '6235550206', true);
   await db.query('update public.customers set service_day = $1 where id = $2', [wd2, noTime]);
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': 'wrong-secret-wrong-secret' });
@@ -965,7 +970,7 @@ else {
   await db.query(`update public.messages set status = 'skipped' where status = 'queued'`); // texts the older tests left waiting
   env.SMS_BATCH = '1'; t0 = TW.sent.length;
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
-  ok('the evening run builds tomorrow, writes a text for each customer with texts on and a time set, and sends them a few at a time', r.status === 200 && r.d.day === tomorrow && r.d.stops === 4 && r.d.timed === 3 && r.d.queued === 2 && r.d.sent === 1 && r.d.left === 1, r.d);
+  ok('the evening run builds tomorrow, writes a text for each customer with texts on and a time set, and sends them a few at a time', r.status === 200 && r.d.day === tomorrow && r.d.stops === 3 && r.d.timed === 3 && r.d.queued === 2 && r.d.sent === 1 && r.d.left === 1, r.d);
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
   ok('the next call sends the rest and writes no second text', r.d.queued === 0 && r.d.sent === 1 && r.d.left === 0 && TW.sent.length === t0 + 2, r.d);
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
@@ -979,10 +984,18 @@ else {
     && nReal.body.includes('between 8 AM and 12 PM') && !/9:15/.test(nReal.body) && nReal.body.includes('/t/' + await codeOf(real)), night.map((x) => x.body));
   ok('a house with a day and no time gets no night before text', !night.some((x) => x.to === '+16235550206') && (await msgs(noTime)).length === 0);
   const posOf = async (id) => (await db.query('select position from public.stops where customer_id = $1 and day = $2', [id, tomorrow])).rows[0].position;
-  ok('the route is in time order: 9:15, then 10:30, then 12:00, then the house with no time', (await posOf(real)) < (await posOf(joe)) && (await posOf(joe)) < (await posOf(quiet)) && (await posOf(quiet)) < (await posOf(noTime)), [await posOf(real), await posOf(joe), await posOf(quiet), await posOf(noTime)]);
-  r = await call('/api/office/day?date=' + tomorrow, 'GET', null, owner);
+  ok('the route is in time order: 9:15, then 10:30, then 12:00', (await posOf(real)) < (await posOf(joe)) && (await posOf(joe)) < (await posOf(quiet)), [await posOf(real), await posOf(joe), await posOf(quiet)]);
+  ok('a house with a day and no time is not put on the route', (await db.query('select count(*) n from public.stops where customer_id = $1', [noTime])).rows[0].n == 0);
+  r = await call('/api/office/day?date=' + tomorrow + '&build=1', 'GET', null, owner);
   const sJoe = r.d.stops.find((x) => x.customer.id === joe), sNo = r.d.stops.find((x) => x.customer.id === noTime);
-  ok('the Schedule shows each visit\'s time', r.d.times[sJoe.id] === '10:30' && r.d.times[sNo.id] === null, r.d.times);
+  ok('the Schedule shows each visit\'s time, and opening the day does not put the house with no time on it', r.d.times[sJoe.id] === '10:30' && !sNo, r.d.times);
+  ok('that house waits in one place: the list of booked houses with no day and time yet', r.d.needDay.some((c) => c.id === noTime), r.d.needDay.map((c) => c.name));
+  // Its day and time are set: the next look at the day puts it on the route, after the timed yards before it.
+  await db.query(`update public.customers set service_time = '13:00' where id = $1`, [noTime]);
+  r = await call('/api/office/day?date=' + tomorrow + '&build=1', 'GET', null, owner);
+  ok('once it has a day and a time it shows on that day on its own', r.d.stops.some((x) => x.customer.id === noTime) && !r.d.needDay.some((c) => c.id === noTime));
+  await db.query('delete from public.stops where customer_id = $1', [noTime]);
+  await db.query('update public.customers set service_time = null where id = $1', [noTime]);
 
   // The owner sends one customer the night before text now, to test without waiting for the evening run.
   t0 = TW.sent.length;
@@ -1041,6 +1054,27 @@ else {
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
   ok('the evening run sends the day text that waited', TW.sent.slice(t0).some((x) => x.to === '+16235550201' && /Your new service day is /.test(x.body)), TW.sent.slice(t0).map((x) => x.body.slice(0, 50)));
 
+  // A day text set after the text hours goes the next morning, when the office opens the Schedule (Joe, Nov 30, 2026:
+  // one set at 9 PM used to wait for the next evening run, twenty hours).
+  const heldC = await mk('held@example.com', 'Hal Held', '6235550290', true);
+  const oneWas = env.ONE_TEXT; delete env.ONE_TEXT;
+  env.SMS_HOURS = '0-0'; env.HELD_EVERY = '0'; t0 = TW.sent.length;
+  r = await call('/api/office/customer', 'POST', { id: heldC, service_day: otherDay, service_time: '08:00' }, owner);
+  await call('/api/office/day', 'GET', null, owner);
+  ok('a day text set outside the text hours waits, and opening the Schedule outside the hours sends nothing', r.d.told.text === 'queued' && TW.sent.length === t0 && (await msgs(heldC)).filter((x) => x.kind === 'day_set')[0].status === 'queued', r.d.told);
+  env.SMS_HOURS = '0-24';
+  await db.query(`insert into public.stops (route_id, customer_id, day, code, position) select id, $1, $2, 'HD0001', 98 from public.routes where day = $2 order by id limit 1`, [heldC, tomorrow]);
+  await call('/api/office/day', 'GET', null, owner);
+  ok('with a visit tomorrow it is left for the evening run: one text, not two', TW.sent.length === t0 && (await msgs(heldC)).filter((x) => x.kind === 'day_set')[0].status === 'queued', [TW.sent.length - t0, (await db.query('select day, status from public.stops where customer_id = $1', [heldC])).rows, tomorrow]);
+  await db.query('delete from public.stops where customer_id = $1', [heldC]);
+  await call('/api/office/day', 'GET', null, owner);
+  ok('inside the text hours, opening the Schedule sends the day text that waited', TW.sent.length === t0 + 1 && TW.sent[t0].to === '+16235550290' && /Your service day is /.test(TW.sent[t0].body) && (await msgs(heldC)).filter((x) => x.kind === 'day_set')[0].status === 'sent', TW.sent.slice(t0).map((x) => x.to));
+  await call('/api/office/day', 'GET', null, owner);
+  await call('/api/crew/today', 'GET', null, owner);
+  ok('and it is sent once', TW.sent.length === t0 + 1);
+  delete env.HELD_EVERY; if (oneWas != null) env.ONE_TEXT = oneWas;
+  await db.query('update public.customers set service_day = null, service_time = null where id = $1', [heldC]);
+
   // Visit day: on the way and done go out right away.
   const todayC = await mk('today@example.com', 'Tia Today', '6235550204', true, wd);
   // The next yard on the same route has no time set: it is served, and it gets no "on our way" text.
@@ -1052,6 +1086,9 @@ else {
   const tt = r.d.session.access_token;
   r = await call('/api/crew/today', 'GET', null, tt);
   const stop = r.d.stops.find((x) => x.customer.id === todayC);
+  ok('a house with a day and no time is not on the crew\'s route', !r.d.stops.some((x) => x.customer.id === laterC), r.d.stops.length);
+  // A stop from before November 30, 2026 can still have no time. It is put on the route by hand here, to keep the checks below.
+  await db.query(`insert into public.stops (route_id, customer_id, day, code, position) select route_id, $1, day, 'LT0001', 99 from public.stops where id = $2`, [laterC, stop.id]);
   t0 = TW.sent.length;
   r = await call('/api/crew/start', 'POST', { locationOk: true }, tt);
   await call('/api/crew/start', 'POST', { locationOk: true }, tt);
@@ -1113,7 +1150,9 @@ else {
   ok('a visit moved for good: the customer gets "Your new service day" with the day and the time', r.status === 200 && mv.service_day === (wd2 + 2) % 7 && mv.service_time === '08:00' && TW.sent.length === t0 + 1
     && TW.sent[t0].body.startsWith('Arizona Pet Waste: Your new service day is ' + DAYN[(wd2 + 2) % 7] + ', 8 AM to 12 PM.'), TW.sent.slice(t0));
   // The same move for a house with no time set: the day moves and nobody is told.
+  // (A stop like this can only be one from before November 30, 2026: a house with no time is no longer put on a route.)
   await call('/api/office/plan', 'POST', { date: tomorrow }, owner);
+  await db.query(`insert into public.stops (route_id, customer_id, day, code, position) select id, $1, $2, 'NT0001', 99 from public.routes where day = $2 order by id limit 1`, [noTime, tomorrow]);
   const ns = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [noTime, tomorrow])).rows[0];
   t0 = TW.sent.length; m0 = mailsTo('notime@example.com').length;
   r = await call('/api/office/move-day', 'POST', { ids: [ns.id], to: day3, forever: true }, owner);
@@ -1166,7 +1205,7 @@ else {
   ok('a day in the past or far off is not a day to plan', r.status === 400, r.d);
   r = await call('/api/office/preplan', 'POST', { dates: [tomorrow] }, owner);
   let yards = r.d.days[0].yards, got = mine4.map((id) => yards.find((y) => y.id === id));
-  ok('the plan for one day has every waiting house on it, with a time for each', r.status === 200 && r.d.days.length === 1 && got.every(Boolean) && yards.every((y, i) => /^\d\d:\d\d$/.test(y.time) && (i === 0 || mins(y.time) > mins(yards[i - 1].time))), yards.map((y) => y.time + ' ' + y.name));
+  ok('the plan for one day has every waiting house on it, with a time for each', r.status === 200 && r.d.days.length === 1 && got.every(Boolean) && yards.every((y, i) => /^\d\d:\d\d$/.test(y.time) && (i === 0 || mins(y.time) >= mins(yards[i - 1].time))), yards.map((y) => y.time + ' ' + y.name)); // >=: each scooper's day is timed on its own, so two trucks can both start at 8:00. This check failed on main before November 30, 2026 for that reason.
   ok('with nothing on that day yet the first house is at 8:00 AM', r.d.days[0].had > 0 || yards[0].time === '08:00', [r.d.days[0].had, yards[0].time]);
   ok('the house with no map pin is listed apart and not planned', r.d.noPin.some((y) => y.id === pN) && !yards.some((y) => y.id === pN));
   ok('it says who would be told: an email for each, and a text for the ones who said yes', r.d.tell.gate === '' && r.d.tell.email >= 4 && r.d.tell.text >= 3 && r.d.tell.tomorrow >= 4 && r.d.tell.nightNow === true, r.d.tell);
@@ -1383,6 +1422,9 @@ else {
     let cp = await cRow(pinC);
     ok('finishing the visit saves where the truck was parked as the confirmed pin', r.status === 200 && cp.pin_at && Math.abs(cp.lat - 33.4425) < 0.0001 && Math.abs(cp.lng + 112.3625) < 0.0001, cp);
     ok('from then on Directions drives to the pin, not to words', /^33\.4425\d*,-112\.3625\d*$/.test(await navOf(pinC)), await navOf(pinC));
+    // She said no to texts: the done notice is an email, and the log says so (Joe, Nov 30, 2026).
+    const dm = (await db.query(`select kind, channel, status, to_addr, stop_id, body from public.messages where customer_id = $1 and kind = 'done_mail'`, [pinC])).rows;
+    ok('a customer with no texts gets the done email, once, and it is in the log with the visit', mailsTo('pin@example.com').filter((x) => /Your yard is done/.test(x.subject)).length === 1 && dm.length === 1 && dm[0].channel === 'email' && dm[0].status === 'sent' && dm[0].stop_id === sPin && dm[0].to_addr === 'pin@example.com', dm);
 
     // The worker tapped "I'm here" down the road and then drove on: that confirms nothing.
     const farC = await mk('far@example.com', 'Fern Far', '6235550217', false);
