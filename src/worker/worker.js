@@ -2255,7 +2255,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/staff/me' && m === 'GET') return ok({ staff: { id: s.id, name: s.name, role: s.role, email: s.email, scoops: runsRoute(s) } });
 
   // Crew: any signed in staff member, on their own route for today.
-  if (path === '/api/crew/today' && m === 'GET') return crewToday(s, env);
+  if (path === '/api/crew/today' && m === 'GET') { await heldFlush(env).catch((e) => console.error('held texts', e)); return crewToday(s, env); }
   if (path === '/api/crew/start' && m === 'POST') return crewStart(s, env, b);
   if (path === '/api/crew/ping' && m === 'POST') return crewPing(s, env, b);
   if (path === '/api/crew/onway' && m === 'POST') return crewOnWay(s, env, b);
@@ -2270,7 +2270,7 @@ async function desk(path, request, env, ctx) {
 
   // Office: owner and office only.
   if (s.role === 'scooper') return fail(403, 'Only the office can open this.');
-  if (path === '/api/office/day' && m === 'GET') return officeDay(env, q.get('date'), q.get('build') === '1');
+  if (path === '/api/office/day' && m === 'GET') { await heldFlush(env).catch((e) => console.error('held texts', e)); return officeDay(env, q.get('date'), q.get('build') === '1'); }
   if (path === '/api/office/preplan' && m === 'POST') return officePrePlan(env, b);
   if (path === '/api/office/week' && m === 'POST') return officeWeek(env, b);
   if (path === '/api/office/settings' && m === 'GET') return officeSettings(env, null);
@@ -2556,7 +2556,7 @@ async function dayTexts(env, list) {
   // The same words as the last day text to that customer, inside ten minutes: one text is enough (a double tap on Save).
   const since = new Date(Date.now() - 10 * 60e3).toISOString();
   let recent = [];
-  try { recent = await db(env, 'GET', 'messages?kind=eq.day_set&created_at=gte.' + enc(since) + '&select=customer_id,body&order=id.desc'); } catch (e) { recent = []; }
+  try { recent = await db(env, 'GET', 'messages?kind=eq.day_set&channel=eq.sms&created_at=gte.' + enc(since) + '&select=customer_id,body&order=id.desc'); } catch (e) { recent = []; }
   // Only the newest day text for a customer counts: a day moved away and back again is real news both times.
   const newest = new Map();
   for (const r of recent) if (!newest.has(r.customer_id)) newest.set(r.customer_id, r.body);
@@ -2573,6 +2573,29 @@ async function dayTexts(env, list) {
   for (const msg of made.slice(0, DAY_TEXTS_NOW)) { try { if (await sendText(env, msg) === 'sent') sent++; } catch (e) { console.error('day text', e); } }
   return { queued: made.length, sent, night: covered.size };
 }
+// A day text or a change text set after the text hours waits overnight. It used to wait for the next evening run, so a
+// day set at 9 PM was texted at 5:30 PM the next day, twenty hours later (Taylor Means, November 29 and 30, 2026). Now
+// it goes the next morning: the first time the office opens the Schedule or a worker opens My route inside the text
+// hours, the waiting ones are sent. At most once every ten minutes, a few at a time. One text, not two: a customer
+// whose next visit is tomorrow is left for the evening run, which sends the night before text in its place.
+// `HELD_FLUSH=off` in Cloudflare turns this off.
+let HELD_AT = 0;
+async function heldFlush(env) {
+  if (String((env && env.HELD_FLUSH) || '').trim().toLowerCase() === 'off' || !smsOn(env) || quietNow(env)) return 0;
+  if (Date.now() - HELD_AT < (env.HELD_EVERY == null || env.HELD_EVERY === '' ? 600 : Number(env.HELD_EVERY) || 0) * 1e3) return 0;
+  HELD_AT = Date.now();
+  let wait = await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(day_set,visit_change)&created_at=gte.' + enc(new Date(Date.now() - 36 * 3600e3).toISOString()) + '&select=*&order=id&limit=20');
+  wait = (wait || []).filter((m) => smsMay(env, m.to_addr));
+  if (!wait.length) return 0;
+  if (oneText(env)) {
+    const tomorrow = addDays(azToday(), 1), ids = [...new Set(wait.map((m) => m.customer_id).filter(Boolean))];
+    const soon = new Set(ids.length ? (await db(env, 'GET', 'stops?day=eq.' + tomorrow + '&status=eq.scheduled&customer_id=in.(' + ids.join(',') + ')&select=customer_id')).map((x) => x.customer_id) : []);
+    wait = wait.filter((m) => !soon.has(m.customer_id));
+  }
+  let sent = 0;
+  for (const msg of wait) { try { if (await sendText(env, msg) === 'sent') sent++; } catch (e) { console.error('held text', e); } }
+  return sent;
+}
 // A day text was left to the night before text, and tonight's evening run has already started: run it now, so the
 // customer is not left with no text. Before the evening run this does nothing, because that run sends it.
 async function nightCatchUp(env) {
@@ -2580,13 +2603,25 @@ async function nightCatchUp(env) {
   try { return await nightRun(env, addDays(azToday(), 1)); } catch (e) { console.error('night catch up', e); return null; }
 }
 const SCHED_FIELDS = 'id,name,email,phone,texts_visit,status,plan,eow_week,first_visit,service_day,service_day2';
+// Every email a customer is sent about their day or their visit is a row in `messages` too (Joe, Nov 30, 2026: "She
+// never got a text message"). She had left the text box empty, so email was all she could get, and the log had no
+// line for an email: nobody could say what she was sent. The body is the subject line. It is written after the send,
+// with sent or failed, and it is never read to decide a send. The kinds are their own (`day_mail`, `done_mail`), so no
+// look up of a text by its kind ever finds an email. list: [{ c: { id, email }, subject, stopId }].
+async function logMails(env, kind, list, sent) {
+  const now = new Date().toISOString();
+  const rows = (list || []).filter((x) => x && x.c && x.c.id && x.c.email).map((x) => ({ customer_id: x.c.id, stop_id: x.stopId || null, kind, channel: 'email', to_addr: x.c.email, body: x.subject, status: sent ? 'sent' : 'failed', sent_at: now }));
+  for (let i = 0; i < rows.length; i += 200) await db(env, 'POST', 'messages', rows.slice(i, i + 200), 'return=minimal').catch((e) => console.error('mail log', e));
+}
 // One customer's day and time were set or changed: the confirmation, by email and by text, right away.
 // Answers what happened, for the note on the customer card.
 async function schedNotice(env, c, moved, again) {
   if (!schedSet(c)) return { mailed: false, text: 'none', needTime: true };
   const gate = tellGate(env, c);
   if (gate) return { mailed: false, text: 'none', [gate]: true };
-  const mailed = c.email ? await mail(env, c.email, (moved ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), dayMail(c, moved)) : false;
+  const subject = (moved ? 'Your new service day is ' : 'Your service day is ') + schedSay(c);
+  const mailed = c.email ? await mail(env, c.email, subject, dayMail(c, moved)) : false;
+  if (c.email) await logMails(env, 'day_mail', [{ c, subject }], mailed);
   let text = 'none';
   try {
     const r = await dayTexts(env, [{ c, moved, again }]);
@@ -2604,7 +2639,10 @@ async function schedNoticeMany(env, ids, movedIds, noNight) {
   const moved = new Set(movedIds || []), who = [], exC = await EXACT_C(env);
   for (let i = 0; i < ids.length; i += 100) who.push(...await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=' + SCHED_FIELDS + ',service_time,service_time2' + exC));
   const tell = who.filter((c) => schedSet(c) && !tellGate(env, c) && (PAYING.includes(c.status) || c.status === 'paused'));
-  out.emailed = await mailMany(env, tell.filter((c) => c.email).map((c) => ({ to: c.email, subject: (moved.has(c.id) ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), text: dayMail(c, moved.has(c.id)) })));
+  const mails = tell.filter((c) => c.email).map((c) => ({ c, to: c.email, subject: (moved.has(c.id) ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), text: dayMail(c, moved.has(c.id)) }));
+  out.emailed = await mailMany(env, mails.map((x) => ({ to: x.to, subject: x.subject, text: x.text })));
+  // Logged when the whole batch went or none of it did. A part sent batch is not guessed at.
+  if (mails.length && (out.emailed === mails.length || !out.emailed)) await logMails(env, 'day_mail', mails, !!out.emailed);
   try {
     const r = await dayTexts(env, tell.map((c) => ({ c, moved: moved.has(c.id) })));
     out.texted = r.queued; out.night = r.night;
@@ -2740,8 +2778,14 @@ async function twilioInbound(request, env, ctx) {
 // visit texts (or has no mobile number) gets the done note by email instead, with the same link to the photo of the latched gate.
 // A customer with visit texts gets the text. `force` is for a text that failed: then the email goes anyway.
 // Sent once: both callers only reach this when the visit first turns done.
-async function doneMail(env, customer, code, force) {
+async function doneMail(env, customer, code, force, stopId) {
   if (!customer || !customer.email || (!force && customer.texts_visit && customer.phone)) return false;
+  const sent = await doneMailSend(env, customer, code, force);
+  // The email after a failed text is logged by doneFallback. This one is the done notice of a customer with no texts.
+  if (!force) await logMails(env, 'done_mail', [{ c: customer, subject: 'Your yard is done. Here is your gate photo.', stopId }], sent);
+  return sent;
+}
+async function doneMailSend(env, customer, code, force) {
   return mail(env, customer.email, 'Your yard is done. Here is your gate photo.', [
     hi(customer.name),
     '',
@@ -2771,7 +2815,7 @@ async function doneNotice(env, st) {
   const t = await queueText(env, st.customer, st.id, 'done', st.code);
   if (!st.photo_path) return;
   if (t && t.state === 'failed') await doneFallback(env, st.id).catch(() => false);
-  else await doneMail(env, st.customer, st.code).catch(() => false);
+  else await doneMail(env, st.customer, st.code, false, st.id).catch(() => false);
 }
 /* ---------- the review request (Joe, Nov 24, 2026) ----------
    "We want to start scheduling text messages when we're done with the yard, maybe 2 hours later. You decide... We're
@@ -3046,7 +3090,7 @@ async function crewToday(s, env) {
   const told = toldOf(times);
   // The yard that waits for its tap ("Start next house"): the next one, when the route is live and no yard is open.
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
-  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
+  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, timesOn: await schedOn(env), tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 async function myStop(s, env, stopId) {
   const id = parseInt(stopId, 10);
@@ -3199,7 +3243,7 @@ async function finishStop(env, st, at) {
   // Finished today: the customer hears right away. For an older visit the truck link has ended, so only a customer
   // with no texts gets the email, as before.
   if (st.day === azToday()) await doneNotice(env, Object.assign({}, st, { photo_path: 'saved' })).catch((e) => console.error('done notice', e));
-  else await doneMail(env, st.customer, st.code).catch(() => false);
+  else await doneMail(env, st.customer, st.code, false, st.id).catch(() => false);
   if (st.day === azToday() && st.status !== 'cant') await reviewAsk(env, st);
   if (st.route && st.route.status === 'live') await advance(env, st.route.id);
 }
@@ -3694,6 +3738,25 @@ function shortOrder(list, start) {
   const out = tour.map((k) => pts[k]);
   return (start ? out.slice(1) : out).concat(rest);
 }
+// Yards with a set time go in time order. Yards that share a time are put in the shortest driving order, starting from
+// the yard before them (Joe, Nov 22, 2026: "make sure we are optimizing the addresses"). Since November 29, 2026 a house
+// saved by hand as Morning is 08:00 and one saved as Afternoon is 13:00, so most of a day shares two times: without
+// this they ran in the order they were saved. `timeOf(x)` is the yard's time, `pt(x)` its map pin ({ lat, lng }).
+function timeThenDrive(list, timeOf, pt, start) {
+  const sorted = list.slice().sort((a, b) => toMin(timeOf(a)) - toMin(timeOf(b)));
+  const out = [];
+  let at = start || null;
+  for (let i = 0; i < sorted.length;) {
+    let j = i;
+    while (j < sorted.length && timeOf(sorted[j]) === timeOf(sorted[i])) j++;
+    const grp = sorted.slice(i, j);
+    out.push(...(grp.length > 1 ? shortOrder(grp.map((x) => Object.assign({ _x: x }, pt(x) || {})), at).map((o) => o._x) : grp));
+    const last = pt(out[out.length - 1]);
+    if (last && pinned(last)) at = last;
+    i = j;
+  }
+  return out;
+}
 async function planDay(env, day) {
   const wd = weekday(day);
   const all = await db(env, 'GET', 'customers?status=in.(' + PAYING.join(',') + ')&or=(service_day.eq.' + wd + ',service_day2.eq.' + wd + ')' +
@@ -3711,12 +3774,20 @@ async function planDay(env, day) {
   });
   const fallback = await defaultScooper(env);
   const have = new Set((await db(env, 'GET', 'stops?day=eq.' + day + '&select=customer_id')).map((x) => x.customer_id));
-  const todo = due.filter((c) => !have.has(c.id) && (c.scooper_id || fallback));
+  let todo = due.filter((c) => !have.has(c.id) && (c.scooper_id || fallback));
+  let noTime = 0;
   if (todo.length && await schedOn(env)) {
     for (let i = 0; i < todo.length; i += 100) {
       const tm = Object.fromEntries((await db(env, 'GET', 'customers?id=in.(' + todo.slice(i, i + 100).map((c) => c.id).join(',') + ')&select=id,service_day,service_day2,service_time,service_time2')).map((r) => [r.id, r]));
       for (const c of todo.slice(i, i + 100)) c._t = timeOn(tm[c.id], wd);
     }
+    // Scheduled first (Joe, Nov 30, 2026). A sign up is given a first day for the route math, and it used to land on
+    // that day's route with no time. On November 30 a house that signed up at 7:29 AM was on that morning's route at
+    // 7:36 AM and was scooped before the office had set anything, so she was never told we were coming. A house goes
+    // on a route only once the office has set its day AND its time. Until then it waits in one place: "Booked houses
+    // with no day and time yet" on the Schedule. A stop that is already on a route stays.
+    noTime = todo.filter((c) => !c._t).length;
+    todo = todo.filter((c) => c._t);
   }
   const staffIds = [...new Set(todo.map((c) => c.scooper_id || fallback))];
   if (staffIds.length) await db(env, 'POST', 'routes?on_conflict=day,staff_id', staffIds.map((id) => ({ day, staff_id: id })), 'resolution=ignore-duplicates,return=minimal');
@@ -3729,7 +3800,7 @@ async function planDay(env, day) {
     const mine = todo.filter((c) => (c.scooper_id || fallback) === sid);
     const fixed = mine.filter((c) => c.stop_order != null).sort((a, b) => a.stop_order - b.stop_order);
     // A yard with a set time goes in time order. A yard with no time yet goes after, in the shortest driving order.
-    const timed = mine.filter((c) => c.stop_order == null && c._t).sort((a, b) => toMin(a._t) - toMin(b._t));
+    const timed = timeThenDrive(mine.filter((c) => c.stop_order == null && c._t), (c) => c._t, (c) => c, fixed.filter(pinned).pop() || routeStart(env));
     const free = mine.filter((c) => c.stop_order == null && !c._t).sort((a, b) => String(a.address).localeCompare(String(b.address)));
     const best = shortOrder(free, routeStart(env));
     milesSaved += pathMiles(free) - pathMiles(best);
@@ -3748,7 +3819,7 @@ async function planDay(env, day) {
       if (mine && have.size) await reorderRoute(env, r.id).catch((e) => console.error('reorder', e));
     }
   }
-  return { ok: true, day, added: sorted.length, due: due.length, noScooper: due.filter((c) => !have.has(c.id) && !c.scooper_id && !fallback).length,
+  return { ok: true, day, added: sorted.length, due: due.length, noTime, noScooper: due.filter((c) => !have.has(c.id) && !c.scooper_id && !fallback).length,
     routeMiles: Math.round(routeMiles * 10) / 10, milesSaved: Math.round(milesSaved * 10) / 10, unpaid,
     overCap: staffIds.filter((sid) => sorted.filter((c) => (c.scooper_id || fallback) === sid).length > dayCap(env)).length };
 }
@@ -3945,7 +4016,7 @@ async function reorderRoute(env, routeId) {
   const set = wait.filter((x) => x.customer && x.customer.stop_order != null).sort((x, y) => x.customer.stop_order - y.customer.stop_order);
   // Then the yards with a set time, in time order. Then everything else in the shortest driving order.
   const times = await timesOf(env, wait).catch(() => ({}));
-  const timed = wait.filter((x) => !(x.customer && x.customer.stop_order != null) && times[x.id]).sort((x, y) => toMin(times[x.id]) - toMin(times[y.id]) || x.id - y.id);
+  const timed = timeThenDrive(wait.filter((x) => !(x.customer && x.customer.stop_order != null) && times[x.id]).sort((x, y) => x.id - y.id), (x) => times[x.id], (x) => x.customer, routeStart(env));
   const free = wait.filter((x) => !(x.customer && x.customer.stop_order != null) && !times[x.id]);
   const order = set.concat(timed).map((x) => ({ row: x })).concat(shortOrder(free.map((x) => ({ row: x, lat: x.customer && x.customer.lat, lng: x.customer && x.customer.lng })), routeStart(env)));
   const base = fixed.reduce((n, x) => Math.max(n, x.position < 9000 ? x.position : 0), 0);

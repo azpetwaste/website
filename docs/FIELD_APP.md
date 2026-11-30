@@ -168,3 +168,13 @@ Joe: "give them a window, like, 'Hey, you're scheduled out from 8 to 12'... beca
 - Location needs the crew app open and on screen. Joe chose to wait on background tracking until about 50 houses. Then: the Traccar Client app first, a real App Store app later.
 - Joe wants to sell this tool to other companies later. It is single company today. Making it multi company is a database rebuild, planned for after launch.
 - A scooper can send the customer texts from the route screen. Those come from the scooper's own number unless they carry the business phone, 623.309.6104.
+
+## Nov 30, 2026: one Save, scheduled first, no texts said plainly
+On the branch `claude/one-save-and-schedule-first`. The full note is in `docs/HANDOFF.md` under the same date.
+- The customer card has one Save, at the bottom of the screen. It saves the whole card.
+- A booked house is on no route until the office sets its day and its time. It waits under "Booked houses with no day and time yet". Set both, tap Save, and it shows on that day and the customer is told.
+- A customer who said no to texts has a yellow box on the card and "no texts, email only" on the Schedule and on My route. They get emails only.
+- Every email about a day or a finished yard is listed on the card under "Texts and emails".
+- A text held overnight goes the next morning when the app is opened, not the next evening.
+- Yards that share a time (all the Morning houses) run in the shortest driving order.
+

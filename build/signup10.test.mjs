@@ -25,6 +25,9 @@ pg.types.setTypeParser(20, (v) => Number(v)); // bigint ids as numbers, like Pos
 pg.types.setTypeParser(1184, (v) => { let t = v.replace(' ', 'T'); if (/[+-]\d\d$/.test(t)) t += ':00'; return t; }); // timestamps like PostgREST: 2026-11-09T19:08:46.01592+00:00
 const db = new pg.Client({ connectionString: url });
 await db.connect();
+// The office sets a time for every booked house before a day is built: a house with a day and no time is not put on a
+// route (Joe, Nov 30, 2026). Every house gets Morning here, so the route is the shortest drive, as before.
+const timeAll = () => db.query(`update public.customers set service_time = '08:00' where service_time is null and service_day is not null`);
 await db.query("set timezone = 'UTC'");
 await db.query('drop schema if exists public cascade; create schema public; drop schema if exists auth cascade; drop schema if exists storage cascade;');
 await db.query(`create schema auth; create schema storage;
@@ -287,7 +290,7 @@ console.log('\nCheats are stopped');
   ok('a customer sees only their own account', r.status === 200 && r.d.customer.name === 'Ava Reed'); }
 
 console.log('\nPlan the route');
-r = await call('/api/office/plan', 'POST', { date: today }, owner);
+await timeAll(); r = await call('/api/office/plan', 'POST', { date: today }, owner);
 ok('stops planned (every other week yards alternate weeks)', r.d.added >= 9, r.d);
 const plan = r.d;
 r = await call('/api/office/day', 'GET', null, owner);
@@ -323,13 +326,13 @@ ok('pause is closed in the first 60 days', r.d.plan.canPause === false && !!r.d.
 const day2 = r.d.plan.next.find((v) => v.canSkip).day;
 r = await call('/api/me/skip', 'POST', { date: day2 }, tokens[0]);
 ok('customer skips a visit', r.status === 200 && r.d.plan.skipsLeft === 3, r.d.plan && r.d.plan.skipsLeft);
-r = await call('/api/office/plan', 'POST', { date: day2 }, owner);
+await timeAll(); r = await call('/api/office/plan', 'POST', { date: day2 }, owner);
 ok('the skipped day leaves them off the route', r.d.added === (HOMES.filter((h) => h[3] !== 'eow').length - 1) || r.d.due < 10, r.d);
 
 console.log('\nA yard added later lands in driving order, not at the end');
 {
   r = await call('/api/me/skip', 'POST', { date: day2, undo: true }, tokens[0]);
-  r = await call('/api/office/plan', 'POST', { date: day2 }, owner);
+  await timeAll(); r = await call('/api/office/plan', 'POST', { date: day2 }, owner);
   ok('the day builder adds the one missing yard', r.d.added === 1, r.d.added);
   const rows = (await db.query(`select s.position, s.customer_id, c.lat, c.lng, s.created_at from public.stops s join public.customers c on c.id = s.customer_id where s.day = $1 and s.status = 'scheduled' order by s.position, s.id`, [day2])).rows;
   const mi = (a, b) => Math.hypot((a.lat - b.lat) * 69, (a.lng - b.lng) * 57.9), len = (l) => l.slice(1).reduce((n, x, i) => n + mi(l[i], x), 0);

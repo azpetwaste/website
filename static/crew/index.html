@@ -103,6 +103,7 @@ table.t tr.click:hover td{background:var(--bg2)}
 .chip{min-height:40px;background:transparent;border:1px solid var(--line);padding:7px 12px;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 .chip.on{color:var(--ink);border-color:var(--ink)}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:30;overflow:auto;padding:20px 22px 40px}
+.cardsave{position:sticky;bottom:-40px;margin:26px -22px -40px;padding:12px 22px calc(14px + env(safe-area-inset-bottom));background:var(--bg2);border-top:1px solid var(--line);z-index:2}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fl{display:block;margin-top:14px}
 .fl .lbl{display:block;margin-bottom:6px}
@@ -599,7 +600,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     });
     if (!r || !stops.length) return out + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">No yards for you today.</p><p style="color:var(--mute)">Think that is wrong? Call the office.</p></div></div>';
     if (r.status === 'planned') {
-      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Your yards are in the best driving order. Yard 1 is first. Tap Start route when you are in the truck and driving to yard 1. That customer gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="height:260px;background:#0b0d14;border:1px solid var(--line);margin-bottom:8px"></div>' : '') + '</div>' + stopList(stops) +
+      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Your yards are in the best driving order. Yard 1 is first. Tap Start route when you are in the truck and driving to yard 1. ' + h(onWaySay(stops[0])) + '</p>' + (d.mapsKey ? '<div id="rtmap" style="height:260px;background:#0b0d14;border:1px solid var(--line);margin-bottom:8px"></div>' : '') + '</div>' + stopList(stops) +
         '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button></div>';
       return out + '</div>';
     }
@@ -621,11 +622,11 @@ table.t tr.click:hover td{background:var(--bg2)}
     // Three steps for every yard. The scooper always sees which one he is on and what to do next.
     var tapDue = cur.status === 'scheduled';
     var step = cur.status === 'on_the_way' || tapDue ? 1 : ready ? 3 : 2;
-    var todo = step === 1 ? (tapDue ? 'Next house. Tap Start next house when you drive to it. The customer gets a text and sees the truck.' : 'Drive to the yard. Tap I am here when you park.') : step === 2 ? 'Do the yard. Tap each box when it is done.' : 'Close the gate. Take a photo of the closed gate.';
+    var todo = step === 1 ? (tapDue ? 'Next house. Tap Start next house when you drive to it. ' + onWaySay(cur) : 'Drive to the yard. Tap I am here when you park.') : step === 2 ? 'Do the yard. Tap each box when it is done.' : 'Close the gate. Take a photo of the closed gate.';
     out += '<div style="padding:22px 0 0"><span class="lbl">Yard ' + idx + ' of ' + stops.length + '</span></div>' +
       '<div class="steps">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) { return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '"><b>' + (x[0] < step ? '✓' : x[0]) + '</b>' + x[1] + '</span>'; }).join('') + '</div>' +
       '<p class="todo">' + todo + '</p>' +
-      '<p class="big">' + h(c.address) + '</p><div style="color:var(--mute);margin-top:6px">' + ((route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) + ' · ' : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) + ' · ' : '') + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</div>' +
+      '<p class="big">' + h(c.address) + '</p><div style="color:var(--mute);margin-top:6px">' + ((route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) + ' · ' : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) + ' · ' : '') + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + (c.texts_visit === false ? ' · No texts, email only' : '') + '</div>' +
       '<div class="row2" style="margin-top:16px"><a class="btn ghost sm" style="width:100%" href="' + h(maps(c)) + '" target="_blank" rel="noopener">Directions</a>' +
       '<a class="btn ghost sm" style="width:100%" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '')) + '">Call</a></div>' +
       '<dl class="kv" style="margin-top:18px"><dt class="lbl">Gate code</dt><dd><div class="gate">' + (c.gate_code ? h(c.gate_code) : '<span style="color:var(--dim);font-size:22px">No code needed</span>') + '</div></dd>' +
@@ -844,7 +845,15 @@ table.t tr.click:hover td{background:var(--bg2)}
       el.remove(); if (k === 'go') fn();
     });
   }
-  var TEXT_KIND = { day_set: 'Day and time set', visit_change: 'One visit changed', night_before: 'Night before', on_the_way: 'On the way', done: 'Yard is done', cant: 'Could not service', card_failed: 'Card did not work', welcome: 'Welcome email', reply: 'They texted us', review: 'Review request' };
+  // What the customer of this house hears when the worker taps to drive there (Joe, Nov 30, 2026: a customer who had
+  // said no to texts was scooped and "never got a text message", and this screen had said she would get one).
+  function onWaySay(s) {
+    if (!s || !s.customer) return '';
+    if (s.customer.texts_visit === false) return 'This customer said no to texts. They get an email when the yard is done.';
+    if (route().timesOn && !(route().times || {})[s.id]) return 'This house has no time set, so no text goes out. Tell the office.';
+    return 'The customer gets a text and sees the truck.';
+  }
+  var TEXT_KIND = { day_mail: 'Day and time set', done_mail: 'Yard is done', day_set: 'Day and time set', visit_change: 'One visit changed', night_before: 'Night before', on_the_way: 'On the way', done: 'Yard is done', cant: 'Could not service', card_failed: 'Card did not work', welcome: 'Welcome email', reply: 'They texted us', review: 'Review request' };
   var TEXT_STATE = { queued: ['Waiting', 'warn'], sent: ['Sent', 'dim'], delivered: ['Delivered', 'ok'], failed: ['Did not send', 'bad'], skipped: ['Skipped', 'dim'], received: ['Reply', 'acc'] };
   function textState(t) { var x = TEXT_STATE[t.status] || [t.status, 'dim']; return '<span class="tag ' + x[1] + '">' + x[0] + '</span>'; }
   function bindSend(root, crew, after) {
@@ -984,7 +993,7 @@ table.t tr.click:hover td{background:var(--bg2)}
         var can = pk && s.status === 'scheduled', on = can && pk.ids[s.id];
         return '<li class="tap" ' + (pk ? (can ? 'data-pickstop="' + s.id + '"' : 'style="opacity:.4"') : 'data-menu="' + s.id + '"') + '>' +
           '<span class="n">' + (pk ? '<span style="display:inline-flex;width:24px;height:24px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--mute)') + ';background:' + (on ? 'var(--accent)' : 'transparent') + ';color:#000;align-items:center;justify-content:center;font-weight:800;font-size:14px">' + (on ? '✓' : '') + '</span>' : String(i + 1).padStart(2, '0')) + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((d.times || {})[s.id] ? '<b style="color:var(--ink,inherit)">' + h(t12(d.times[s.id])) + '</b> · ' : (d.timesOn && s.status === 'scheduled' ? 'No time set · ' : '')) + h(s.customer.name) +
-          (s.reason ? ' · ' + h(s.reason.replace(/_/g, ' ')) : '') + (s.note ? ' · ' + h(s.note) : '') + (time(s.done_at || s.arrived_at || s.on_way_at) ? ' · ' + h(time(s.done_at || s.arrived_at || s.on_way_at)) : '') + '</div></div>' +
+          (s.customer.texts_visit === false ? ' · no texts, email only' : '') + (s.reason ? ' · ' + h(s.reason.replace(/_/g, ' ')) : '') + (s.note ? ' · ' + h(s.note) : '') + (time(s.done_at || s.arrived_at || s.on_way_at) ? ' · ' + h(time(s.done_at || s.arrived_at || s.on_way_at)) : '') + '</div></div>' +
           '<div class="r">' + (s.status === 'skipped' && /^Moved to /.test(s.note || '') ? '<span class="tag">Moved</span>' : s.status === 'scheduled' ? '' : tag(s.status)) + (s.no_photo ? '<div style="margin-top:4px"><span class="tag bad">No photo</span></div>' : '') + '</div></li>';
       }).join('') + '</ul>';
       if (pk) { var np = Object.keys(pk.ids).filter(function (k) { return pk.ids[k]; }).length; out += '<div class="dock"><button class="btn" data-pickgo="' + r.id + '"' + (np ? '' : ' disabled') + '>' + (np ? 'Move ' + np + ' yard' + (np === 1 ? '' : 's') + ' to another day' : 'Pick the yards to move') + '</button></div>'; }
@@ -1412,7 +1421,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (t.same) return 'Saved. What ' + who + ' was told did not change (' + (t.say || 'the same window') + '), so no new message went out.';
     if (t.error) return 'Saved, but telling ' + who + ' did not work. Tap "Send their day and time again".';
     var how = [t.mailed ? 'email' : '', t.text === 'sent' ? 'text' : ''].filter(Boolean).join(' and ');
-    return 'Saved. ' + (how ? who + ' was told ' + (t.say || 'their day and time') + ' by ' + how + '.' : who + ' was not told: no email went out.') + (t.text === 'queued' ? ' The text is waiting in the Texts tab.' : t.text === 'night' ? ' Their visit is tomorrow, so they get one text: the night before text.' : '');
+    return 'Saved. ' + (how ? who + ' was told ' + (t.say || 'their day and time') + ' by ' + how + '.' : who + ' was not told: no email went out.') + (t.text === 'queued' ? ' The text is waiting in the Texts tab.' : t.text === 'night' ? ' Their visit is tomorrow, so they get one text: the night before text.' : '') + (c.texts_visit === false ? ' They said no to texts, so no text went.' : '');
   }
   function isoPlus(n) { var d = new Date(Date.now() - 7 * 3600e3 + n * 864e5); return d.toISOString().slice(0, 10); }
   function pauseLine(c) {
@@ -1451,19 +1460,19 @@ table.t tr.click:hover td{background:var(--bg2)}
     el.innerHTML = '<div style="display:flex;gap:14px;align-items:center"><button class="bk" id="dx">‹ Back</button><span class="lbl">Customer</span></div>' +
       '<p class="big" style="font-size:28px">' + h(c.name || c.email) + '</p>' + (S.sel.told ? '<p class="tag ok" style="display:block;margin:8px 0 0;padding:10px;line-height:1.4;text-transform:none;letter-spacing:0;font-size:14px">' + h(toldLine(S.sel.told, c)) + '</p>' : '') + '<div style="margin-top:8px">' + tag(c.status) + ' <span class="mono" style="color:var(--mute);font-size:12px;margin-left:6px">' + h(PLAN[c.plan] || '') + (c.dogs ? ' · ' + c.dogs + ' dogs' : '') + (S.sel.monthly ? ' · ' + money(S.sel.monthly) + '/mo' : '') + '</span></div>' +
       '<p style="margin:14px 0 0;line-height:1.6">' + h(c.address) + ', ' + h(c.zip) + (c.lat == null ? ' <span class="tag dim">No pin</span> <button class="ib" id="pin">Find on map</button>' : ' <span class="tag ok">Pinned</span>') + '<br><a href="tel:+1' + h(c.phone) + '">' + h(phone(c.phone)) + '</a> · ' + h(c.email) +
-      '<br><span style="color:var(--mute);font-size:14px">Visit texts: ' + (c.texts_visit ? 'yes' : c.texts_stopped_at ? 'no, they replied STOP' : 'no') + '</span>' +
+      (c.texts_visit ? '<br><span style="color:var(--mute);font-size:14px">Visit texts: yes</span>' : '') +
       '<br><span style="color:var(--mute);font-size:14px">My Yard: ' + h(yardLine(S.sel.yard)) + '</span>' +
       (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:14px">Open in Stripe ›</a>' : '') + '</p>' +
+      (c.texts_visit ? '' : '<p id="notexts" style="border:1px solid var(--warn);margin:12px 0 0;padding:10px 12px;line-height:1.45;font-size:15px"><b style="color:var(--warn)">No texts. Email only.</b> ' + (c.texts_stopped_at ? 'They replied STOP.' : 'They left the text box empty at sign up.') + ' They get an email with their day and time, an email the night before, and an email with the gate photo. They get no "on our way" notice. They can turn texts on in My Yard.</p>') +
       (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:320px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
       '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Schedule</span>' +
-      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'This is their regular day and time. Pick Morning or Afternoon: the customer is told that window, not a clock time, so the crew has room. An exact time is told with 30 minutes each side. Change it here and Save: the Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
+      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'Pick the day and the time. Then tap Save at the bottom. The house goes on that day, and the customer is told the window by email' + (c.texts_visit ? ' and text' : ' only') + '.' + (c.service_day == null || !c.service_time ? ' Until both are set, this house is on no route and nobody is told.' : '') + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
       '<div class="grid2"><label class="fl"><span class="lbl">Service day</span>' + daySel('f_sd', c.service_day) + '</label>' +
       (S.sel.timesOn ? '<label class="fl"><span class="lbl">Time</span>' + slotSel('f_st', c.service_time || '', c.time_exact, '', S.sel.exactOn) + '</label>' : '') +
       (c.plan === 'twice' ? '<label class="fl"><span class="lbl">Second day</span>' + daySel('f_sd2', c.service_day2) + '</label>' + (S.sel.timesOn ? '<label class="fl"><span class="lbl">Second day time</span>' + slotSel('f_st2', c.service_time2 || '', c.time_exact2, 'Same time', S.sel.exactOn) + '</label>' : '') : '') +
       (c.plan === 'eow' ? '<label class="fl"><span class="lbl">Every other week</span><select class="f" id="f_eow"><option value="0"' + (c.eow_week ? '' : ' selected') + '>Week A</option><option value="1"' + (c.eow_week ? ' selected' : '') + '>Week B</option></select></label>' : '') +
       '<label class="fl"><span class="lbl">Scooper</span><select class="f" id="f_sc"><option value="">Default</option>' + team.filter(function (m) { return m.active; }).map(function (m) { return '<option value="' + m.id + '"' + (c.scooper_id === m.id ? ' selected' : '') + '>' + h(m.name) + '</option>'; }).join('') + '</select></label></div>' +
-      '<div style="margin-top:16px"><button class="btn fsave">Save</button></div>' +
-      (S.sel.timesOn && S.sel.twilio && c.service_day != null && c.service_time ? '<div style="margin-top:8px"><button class="btn ghost" id="retell">Send their day and time again</button></div>' : '') +
+      (S.sel.timesOn && S.sel.twilio && c.service_day != null && c.service_time ? '<div style="margin-top:16px"><button class="btn ghost" id="retell">Send their day and time again</button></div>' : '') +
       (S.role === 'owner' && S.sel.timesOn && S.sel.twilio && c.service_day != null && c.service_time && c.texts_visit ? '<div style="margin-top:8px"><button class="btn ghost" id="nightnow">Send the night before text now</button></div>' : '') +
       '<div class="hr" style="margin:22px 0 4px"></div><span class="lbl">Pause</span>' +
       (c.pause_from || c.pause_until
@@ -1473,12 +1482,10 @@ table.t tr.click:hover td{background:var(--bg2)}
       '<label class="fl"><span class="lbl">Gate notes</span><textarea class="f" id="f_gn">' + h(c.gate_notes || '') + '</textarea></label><label class="fl"><span class="lbl">Problem spots</span><textarea class="f" id="f_ps">' + h(c.problem_spots || '') + '</textarea></label>' +
       '<label class="fl"><span class="lbl">Notes for the crew</span><textarea class="f" id="f_on">' + h(c.office_notes || '') + '</textarea></label>' +
       '<label class="fl" style="display:flex;gap:10px;align-items:center;min-height:48px"><input type="checkbox" id="f_ss" style="width:22px;height:22px"' + (c.skip_spray ? ' checked' : '') + '> <span>Skip the spray at this yard</span></label>' +
-      '<div style="margin-top:16px"><button class="btn fsave">Save</button></div>' +
       '<details style="margin-top:22px"' + (S.moreOpen ? ' open' : '') + ' id="more"><summary class="lbl" style="cursor:pointer;min-height:48px;display:flex;align-items:center">More: name, dogs on the plan, place on the route ›</summary>' +
       '<label class="fl"><span class="lbl">Customer name (emails say Hi and the first name)</span><input class="f" id="f_nm" value="' + h(c.name || '') + '"></label>' +
       '<label class="fl"><span class="lbl">Dogs on the plan (1 to 6). Changing this changes the bill and emails the customer.</span><input class="f" id="f_dg" inputmode="numeric" value="' + h(c.dogs == null ? '' : c.dogs) + '"></label>' +
-      '<label class="fl"><span class="lbl">Place on the route. 1 is the first yard of the day. Leave it empty and the time decides.</span><input class="f" id="f_so" inputmode="numeric" value="' + h(c.stop_order == null ? '' : c.stop_order) + '" placeholder="Empty"></label>' +
-      '<div style="margin-top:16px"><button class="btn fsave">Save</button></div></details>' +
+      '<label class="fl"><span class="lbl">Place on the route. 1 is the first yard of the day. Leave it empty and the time decides.</span><input class="f" id="f_so" inputmode="numeric" value="' + h(c.stop_order == null ? '' : c.stop_order) + '" placeholder="Empty"></label></details>' +
       '<div class="hr" style="margin:26px 0 4px"></div><span class="lbl">Visits</span>' + (S.sel.visits.length ? '<table class="t"><tbody>' + S.sel.visits.map(function (v) {
         return '<tr><td class="mono" style="font-size:12px">' + h(dayLabel(v.day)) + '</td><td>' + tag(v.status) + (v.no_photo ? ' <span class="tag bad">No photo</span>' : '') + (v.note ? '<div style="font-size:13px;color:var(--mute)">' + h(v.note) + '</div>' : '') + '</td><td style="text-align:right">' + (v.photo_path ? '<button class="ib" data-photo="' + v.id + '">Photo</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty">No visits yet.</p>') +
@@ -1487,7 +1494,11 @@ table.t tr.click:hover td{background:var(--bg2)}
         return '<div class="tcard"><div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div class="lbl">' + h(TEXT_KIND[t.kind] || t.kind.replace(/_/g, ' ')) + (t.channel === 'email' ? ' · email' : '') + ' · ' + h(stamp(t.delivered_at || t.sent_at || t.created_at)) + '</div>' + textState(t) + '</div>' +
           '<p style="font-size:14px;margin-bottom:6px">' + h(t.body) + '</p>' + (t.error ? '<p style="color:var(--bad);font-size:14px;margin:0 0 6px">' + h(t.error) + '</p>' : '') +
           (again ? '<button class="ib" style="min-height:44px;padding:0 14px" data-again="' + t.id + '">' + (t.status === 'queued' ? 'Send now' : 'Resend text') + '</button>' : '') + '</div>';
-      }).join('') : '<p class="empty">No texts yet.</p>');
+      }).join('') : '<p class="empty">No texts or emails yet.</p>') +
+      // One Save for the whole card (Joe, Nov 30, 2026: "there are two save buttons... That confuses people. It needs to
+      // be simplistic."). The card had three, one under Schedule, one under Yard and one under More, and every one of
+      // them saved the whole card. Now there is one, and it stays at the bottom of the screen. Do not add a second.
+      '<div class="cardsave"><button class="btn fsave" id="cardsave">Save</button></div>';
     document.body.appendChild(el);
     el.querySelector('#dx').onclick = function () { S.sel = null; el.remove(); };
     var val = function (id) { var x = el.querySelector('#' + id); return x ? x.value : undefined; };
