@@ -239,8 +239,8 @@ SAY_PRICE = 'Weekly pickup is about %s a week for 2 dogs. We bill it once a mont
     usd(week('week', 2)), usd(month('week', 2)), usd(month('week', 1)))
 
 FAQ_ITEMS = [
-    ('[[bf:What is the Black Friday sale?||Is my first cleanup free?]]', '[[bf:Sign up by November 30 and your first month is free. The sale ends at midnight on November 30.||Yes. Your first cleanup is free when you sign up.]]'),
-    ('How much does it cost?', SAY_PRICE + ' Three dogs are %s a month. [[bf:Black Friday sale: sign up by November 30 and your first month is free.||Your first cleanup is free.]]' % usd(month('week', 3))),
+    ('[[bf:What is the Black Friday sale?||Is there a contract?]]', '[[bf:Sign up by November 30 and your first month is free. The sale ends at midnight on November 30.||No. Plans are month to month, so you can cancel anytime.]]'),
+    ('How much does it cost?', SAY_PRICE + ' Three dogs are %s a month. [[bf:Black Friday sale: sign up by November 30 and your first month is free.||No contract, cancel anytime.]]' % usd(month('week', 3))),
     ('Is the spray really free?', 'Yes. Deodorizing is included free with every visit, on rock and turf yards alike. We spray the spots your dogs use most. It costs you nothing.'),
     ('Do you come in the summer heat?', 'Yes. In summer we start early, so your yard is done before the worst heat of the day.'),
     ('What if it storms?', 'Light rain is fine. If there is lightning, we wait until it is safe. We text you if your time changes.'),
@@ -351,7 +351,7 @@ PRICE_CARD = (
     '<ul class="rc-rows">' + ''.join(_rc_row(k, n) for k, n in RC_NAMES) + '</ul>'
     + DEODOR +
     '<a href="Booking.dc.html?dogs=2" class="btn btn-dot rc-go" data-rc-book>Book now</a>'
-    '<p class="rc-fine"><strong>[[bf:Black Friday sale: your first month is free.||Your first cleanup is free.]]</strong> No sign up fee. [[bf:No long term contract.||No contract.]]</p>'
+    '<p class="rc-fine"><strong>[[bf:Black Friday sale: your first month is free.||Cancel anytime.]]</strong> No sign up fee. [[bf:No long term contract.||No contract.]]</p>'
     '</div>')
 
 # The price line in the last call on the home page.
@@ -472,7 +472,7 @@ SEALS = [('Bonded', '$50,000 bond'), ('Insured', '$1,000,000 liability'), ('Back
 SEALS_ARIA = 'Bonded, insured and background checked. Family owned and operated.'
 # One plain line by every sign up button. Joe, Nov 16, 2026, night: the "keep your plan 60 days" rule is off the site.
 # It made the free month confusing. The offer is first month free, and that is all it says.
-NO_CONTRACT = '[[bf:No long term contract.||No contract.]]'
+NO_CONTRACT = '[[bf:No long term contract.||No contract, cancel anytime.]]'
 # Joe, Nov 16, 2026: the insurance is in force. The claim is in the present tense and has no start date: "Insured and bonded."
 COVERED = 'Insured and bonded.'
 _F_PHONE = ICON_PHONE.replace('stroke="#FF6B42"', 'stroke="currentColor"')
