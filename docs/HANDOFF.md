@@ -1394,3 +1394,4 @@ Joe: the route zigzags, fix it and push it live. Full write up in `docs/FIELD_AP
 - Live database, run on Joe's go: `patch-2026-11-24.sql` and `patch-2026-11-29.sql`. `route_start` saved from the truck's GPS. Ten houses got `pin_at` and their pin from past visits.
 - **For the website session:** nothing of yours changed. The settings table now holds rows named `order:...` and `road_used_...`: leave them.
 - Open: the training video (not rebuilt, see FIELD_APP.md). Atlas: nothing to set. Compute Route Matrix is part of the Routes API the server key already uses for the truck link. If the logs show "route matrix 403", that API needs switching on for the key, and until then the order uses straight lines.
+- Later the same afternoon: Plan the week has a button for each day and "Use every day I picked" (`weekPlan(list, staff, cap, days, start, every)`, `every` on `/api/office/week` and `/api/demo/week`). Rules in `CLAUDE.md` under Pick the days.

@@ -205,5 +205,19 @@ console.log('\nThe shortest drive');
   ok('a big day (13 to 80 houses) keeps every house and is never longer than driving to the closest house next', longer === 0 && missing === 0, { longer, missing });
 }
 
+// Joe, Dec 1, 2026: Juan picks the days, and every picked day gets houses.
+{
+  const fourteen = [...mk('85326', 6), ...mk('85338', 4), ...mk('85340', 2), ...mk('85355', 2)];
+  const few = W.weekPlan(fourteen, [], 20, [1, 3, 5]), all = W.weekPlan(fourteen, [], 20, [1, 3, 5], null, true);
+  const daysOf = (p) => [...new Set(p.slots.map((s) => s.day))].sort(), sizes = (p) => p.slots.map((s) => s.homes);
+  ok('14 houses, days picked Monday, Wednesday, Friday, "use every day I picked": all three days get houses, nobody is left out', daysOf(all).join() === '1,3,5' && sizes(all).reduce((a, b) => a + b, 0) === 14 && Object.keys(all.set).length === 14, { days: daysOf(all), sizes: sizes(all) });
+  ok('and no day is tiny: each has at least half an even share', Math.min(...sizes(all)) >= 2, sizes(all));
+  ok('houses only land on picked days', fourteen.every((c) => [1, 3, 5].includes(all.set[c.id].service_day)));
+  ok('without it the planner still uses the fewest days that save driving', daysOf(few).length <= daysOf(all).length && sizes(few).reduce((a, b) => a + b, 0) === 14, { days: daysOf(few), sizes: sizes(few) });
+  const two = W.weekPlan(mk('85326', 2), [], 20, [1, 2, 3, 4, 5], null, true);
+  ok('fewer houses than days: planned as before, nobody lost', Object.keys(two.set).length === 2);
+  const big = mix(120), pb = W.weekPlan(big, [], 30, [1, 2, 4, 5], null, true), Lb = look(big, pb, 30, [1, 2, 4, 5]);
+  ok('120 houses on four picked days: every day used, none over the limit', !Lb.bad && Lb.most <= 30 && [...new Set(pb.slots.map((s) => s.day))].length === 4, { most: Lb.most, days: Lb.days.length });
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

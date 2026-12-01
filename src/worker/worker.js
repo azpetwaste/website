@@ -3415,7 +3415,11 @@ function townsOf(list) {
 // 2. That drive is cut into one part of town for each scooper, each with the same amount of work.
 // 3. Inside a part of town the yards are dealt out to days, so every day is about the same size and never over `cap`.
 // Twice a week yards get two days with a gap (Monday and Thursday, Tuesday and Friday, and so on).
-function weekPlan(list, staff, cap, days, start) {
+// `every` (Joe, Dec 1, 2026: "when Juan picks routes... he needs to be able to pick certain days. He's not going to run
+// all houses on one day"): the office picked the days, so every one of them gets houses. Each day gets at least half
+// of an even share, and the cuts still land on the long hops between towns. Without it the planner uses the fewest
+// days that save driving, which with a few houses can be one day. With fewer houses than days it plans as before.
+function weekPlan(list, staff, cap, days, start, every) {
   const pins = list.filter(pinned), noPin = list.filter((c) => !pinned(c));
   const tour = shortOrder(pins, null);
   const D = days.length;
@@ -3443,7 +3447,7 @@ function weekPlan(list, staff, cap, days, start) {
   // Then the once a week yards, which sit in driving order, are cut into days. The cuts land on the long hops
   // between towns, so a day stays in one part of town when it can ("today is a Buckeye day"). No day goes over `cap`.
   // `even` is the older way: days of about the same size. It is the fallback when the cut cannot fit everyone.
-  const tryDays = (twice, single, work, n, even, pick) => {
+  const tryDays = (twice, single, work, n, even, pick, full) => {
     const use = n === 1 ? [days[0]] : Array.from({ length: n }, (_, k) => days[Math.round(k * (D - 1) / (n - 1))]);
     let pairs = [];
     for (let k = 0; k < n; k++) { const a = k, b = (k + Math.ceil(n / 2)) % n; if (a !== b && gap(use[a], use[b]) >= 2 && !pairs.some((p) => (p[0] === b && p[1] === a) || (p[0] === a && p[1] === b))) pairs.push([a, b]); }
@@ -3470,7 +3474,7 @@ function weekPlan(list, staff, cap, days, start) {
       dp[0][0] = 0;
       for (let k = 1; k <= n; k++) for (let i = 0; i <= m; i++) for (let j = i; j >= 0 && PW[i] - PW[j] <= cap - load[k - 1] + 1e-9; j--) {
         if (dp[k - 1][j] === Infinity) continue;
-        if (i > j && PW[i] - PW[j] + load[k - 1] < Math.min(DAY_MIN, work) - 1e-9) continue;
+        if (full ? PW[i] - PW[j] + load[k - 1] < full - 1e-9 : i > j && PW[i] - PW[j] + load[k - 1] < Math.min(DAY_MIN, work) - 1e-9) continue;
         const v = dp[k - 1][j] + inner(j, i) + (i > j || load[k - 1] > 0 ? DAY_COST : 0);
         if (v < dp[k][i] - 1e-9) { dp[k][i] = v; from[k][i] = j; }
       }
@@ -3491,7 +3495,11 @@ function weekPlan(list, staff, cap, days, start) {
     // The fewest days that fit the work. More days are used only when that saves real driving.
     const least = Math.min(D, Math.max(Math.ceil(work / cap), twice.length ? 2 : 1));
     let best = null;
-    for (let n = least; n <= D; n++) {
+    if (every && D > 1 && work >= D && D >= least) {
+      const r = tryDays(twice, single, work, D, false, null, Math.max(1, Math.floor(work / D / 2)));
+      if (!r.spill.length && r.cost < Infinity) best = r;
+    }
+    for (let n = least; n <= D && !(every && best && best.n === D); n++) {
       let r = tryDays(twice, single, work, n, false);
       if (r.spill.length) continue;
       if (twice.length) {
@@ -3558,7 +3566,7 @@ async function officeWeek(env, b) {
   const change = [];
   let plan;
   if (mode === 'all') {
-    plan = weekPlan(all, staff, cap, days, routeStart(env));
+    plan = weekPlan(all, staff, cap, days, routeStart(env), !!b.every);
     for (const c of all) { const a = plan.set[c.id]; if (a && (a.service_day !== c.service_day || (a.service_day2 ?? null) !== (c.service_day2 ?? null) || (a.scooper_id || null) !== (c.scooper_id || null) || (c.plan === 'eow' && a.eow_week !== c.eow_week))) change.push([c, a]); }
   } else {
     const have = placed.slice();
@@ -3617,7 +3625,7 @@ function demoWeek(env, q) {
     const k = list.length;
     list.push({ id: 'd' + k, zip, plan: ['week', 'week', 'week', 'eow', 'twice'][k % 5], lat: la0 + rnd() * (la1 - la0), lng: lo0 + rnd() * (lo1 - lo0) });
   }
-  const p = weekPlan(list, [], cap, days);
+  const p = weekPlan(list, [], cap, days, null, q.get('every') === '1');
   p.slots.forEach((x) => { x.name = 'Tech ' + x.tech; });
   const oneDay = {};
   for (const c of list) { const a = (ZIPS[c.zip] || {}).area; (oneDay[a] = oneDay[a] || []).push(c); }

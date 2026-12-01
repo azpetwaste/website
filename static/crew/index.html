@@ -413,7 +413,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (p === '/api/crew/text' || p === '/api/office/text') { D.texts.forEach(function (t) { if (String(t.id) === String(b.id)) t.status = b.status; }); return { ok: true }; }
     if (p === '/api/office/day') { if (q.get('build') === '1') demoBuild(q.get('date') || D.today); return demoDay(); }
     if (p === '/api/office/preplan') return demoPre(b);
-    if (p === '/api/office/week') { var wr = await fetch('/api/demo/week?n=' + (b.n || 100) + '&cap=' + (b.cap || 30) + '&days=' + (b.days || '1,2,3,4,5')); if (!wr.ok) throw new Error('The sample week did not load. Try again.'); return wr.json(); }
+    if (p === '/api/office/week') { var wr = await fetch('/api/demo/week?n=' + (b.n || 100) + '&cap=' + (b.cap || 30) + '&days=' + (b.days || '1,2,3,4,5') + (b.every ? '&every=1' : '')); if (!wr.ok) throw new Error('The sample week did not load. Try again.'); return wr.json(); }
     if (p === '/api/office/plan') return { added: demoBuild(b.date || D.today) };
     if (p === '/api/office/night-before') { var nb = demoNight(); return { queued: nb.queued, day: nb.day, stops: nb.stops, timed: nb.timed }; }
     if (p.indexOf('/api/office/loads') === 0) {
@@ -1315,6 +1315,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (w.start) { box.extend(w.start); new google.maps.Marker({ map: map, position: w.start, title: 'Truck start', icon: { path: 'M -6 -6 L 6 -6 L 6 6 L -6 6 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1 } }); }
     if (!box.isEmpty()) map.fitBounds(box, 28);
   }
+  function wkDays(o) { return String(o.days || '').split(',').filter(function (x) { return x !== ''; }).map(Number); }
   function officeWeek(w) {
     var o = S.wk || (S.wk = { cap: 30, days: '1,2,3,4,5', n: DEMO ? 100 : 500 });
     var caps = [20, 25, 30, 35, 40]; if (caps.indexOf(o.cap) < 0) caps.push(o.cap);
@@ -1322,7 +1323,10 @@ table.t tr.click:hover td{background:var(--bg2)}
       '<p style="color:var(--mute);font-size:14px;max-width:70ch">This picks the day and the scooper for every yard.</p>' +
       '<ol style="color:var(--mute);font-size:14px;max-width:70ch;padding-left:20px;margin:8px 0 0;line-height:1.6"><li>Pick how many yards one scooper does in a day. No day goes over that.</li><li>Tap the plan button. Yards are grouped by town, so a day stays in one area and the truck drives less.</li><li>Read the table. Each box is one scooper\'s day: yards, miles and towns.</li><li>Save. Each customer gets an email with their day.</li></ol>' +
       '<span class="lbl" style="display:block;margin-top:18px">Yards one scooper does in a day</span><div class="chips" style="margin-top:8px">' + caps.sort(function (x, y) { return x - y; }).map(function (n) { return '<button class="chip' + (o.cap === n ? ' on' : '') + '" data-cap="' + n + '" style="min-width:56px;font-size:15px">' + n + '</button>'; }).join('') + '</div>' +
-      '<span class="lbl" style="display:block;margin-top:18px">Days we scoop</span><div class="chips" style="margin-top:8px">' + [['1,2,3,4,5', 'Monday to Friday'], ['1,2,3,4,5,6', 'Monday to Saturday']].map(function (x) { return '<button class="chip' + (o.days === x[0] ? ' on' : '') + '" data-wdays="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<span class="lbl" style="display:block;margin-top:18px">Which days does the truck go out? Tap a day to turn it on or off</span><div class="chips" style="margin-top:8px">' + [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']].map(function (x) { var on = wkDays(o).indexOf(x[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-wday="' + x[0] + '" aria-pressed="' + on + '" style="min-width:56px;min-height:48px;font-size:14px">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<p style="color:var(--mute);font-size:14px;margin:8px 0 0">' + wkDays(o).length + (wkDays(o).length === 1 ? ' day is on.' : ' days are on.') + ' Houses only go on these days.</p>' +
+      '<span class="lbl" style="display:block;margin-top:18px">How to fill those days</span><div class="chips" style="margin-top:8px"><button class="chip' + (o.every !== false ? ' on' : '') + '" data-wevery="1" style="min-height:48px">Use every day I picked</button><button class="chip' + (o.every === false ? ' on' : '') + '" data-wevery="0" style="min-height:48px">Fewest days, least driving</button></div>' +
+      '<p style="color:var(--mute);font-size:14px;margin:8px 0 0">' + (o.every !== false ? 'Every day you picked gets houses. A day stays in one part of town when it can.' : 'The app may leave a day empty when one trip saves gas. With a few houses that can be one day.') + '</p>' +
       (DEMO ? '' : '<label class="fl" style="max-width:640px"><span class="lbl">Where the truck starts each day</span><input class="f" id="wk_start" autocomplete="off" placeholder="Street, city, ZIP" value="' + h(o.start || '') + '"></label><div style="max-width:320px"><button class="btn ghost" data-wkstart="1">Save the start</button></div>') +
       (DEMO ? '<label class="fl" style="max-width:310px"><span class="lbl">Sample customers (made up, across our ZIP codes)</span><select class="f" id="wk_n">' + [100, 250, 500, 1000].map(function (n) { return '<option' + (o.n === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="row2" style="max-width:640px;margin-top:14px">' + (DEMO ? '' : '<button class="btn ghost" data-wk="new">Place new yards only</button>') + '<button class="btn" data-wk="all">' + (DEMO ? 'Plan the sample week' : 'Rebuild the whole week') + '</button></div>' +
@@ -1583,14 +1587,15 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (S.plan && S.data.week && S.data.week.slots && S.data.week.mapsKey) keepMap('wkmap', [S.wk.sel, S.data.week.routes, S.data.week.weekMiles, S.data.week.cap, S.data.week.customers].join('|'), function (el) { wkMap(S.data.week, el); });
     app.querySelectorAll('[data-wkstart]').forEach(function (b) { b.onclick = function () { var v = (document.getElementById('wk_start') || {}).value || ''; api('POST', '/api/office/settings', { start: v }).then(function (r) { S.wk.start = r.start || ''; S.data.week = null; toast(r.start ? 'Start saved' : 'Start cleared'); render(); }).catch(function (e) { toast(e.message); }); }; });
     app.querySelectorAll('[data-cap]').forEach(function (b) { b.onclick = function () { S.wk.cap = +b.dataset.cap; saveSet(); }; });
-    app.querySelectorAll('[data-wdays]').forEach(function (b) { b.onclick = function () { S.wk.days = b.dataset.wdays; saveSet(); }; });
+    app.querySelectorAll('[data-wday]').forEach(function (b) { b.onclick = function () { var d = +b.dataset.wday, have = wkDays(S.wk), next = have.indexOf(d) >= 0 ? have.filter(function (x) { return x !== d; }) : have.concat([d]); if (!next.length) return toast('Keep at least one day on.'); S.wk.days = next.sort(function (x, y) { return x - y; }).join(','); saveSet(); }; });
+    app.querySelectorAll('[data-wevery]').forEach(function (b) { b.onclick = function () { S.wk.every = b.dataset.wevery === '1'; S.data.week = null; render(); }; });
     app.querySelectorAll('[data-wk]').forEach(function (b) { b.onclick = async function () {
       var o = S.wk, g = function (id) { var x = document.getElementById(id); return x ? x.value : null; };
       if (g('wk_n')) o.n = +g('wk_n');
       var save = b.dataset.wk === 'save';
       if (!save) o.mode = b.dataset.wk;
       var keep = S.data.week; S.data.week = { loading: true }; o.sel = null; render();
-      try { S.data.week = await api('POST', '/api/office/week', { mode: o.mode || 'all', cap: o.cap, days: o.days, n: o.n, apply: save }); if (save) toast('Week saved'); }
+      try { S.data.week = await api('POST', '/api/office/week', { mode: o.mode || 'all', cap: o.cap, days: o.days, n: o.n, every: o.every !== false, apply: save }); if (save) toast('Week saved'); }
       catch (e) { S.data.week = keep; toast(e.message); }
       render();
     }; });
