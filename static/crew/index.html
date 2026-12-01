@@ -317,9 +317,10 @@ table.t tr.click:hover td{background:var(--bg2)}
       if (!rt) { var who = D.team.filter(function (m) { return m.id === sid; })[0] || D.team[0]; rt = D.route && D.route.staff.id === sid ? D.route : { id: 'r' + (++D.n + 50), status: 'planned', staff: { id: who.id, name: who.name } }; D.routes.push(rt); }
       D.stops.push({ id: 'b' + (++D.n + 700), route_id: rt.id, day: day, position: 0, status: 'scheduled', code: 'DEMO01', note: null, reason: null, photo_path: null, no_photo: false, on_way_at: null, arrived_at: null, done_at: null, customer: c });
     });
-    // Like the server: the waiting yards of that day run in time order. Yards with no time go last.
+    // Like the server: Morning yards, then Afternoon, then later, then yards with no time. Inside a slot the yards keep
+    // the planner's driving order. Only an exact time holds its own place in the slot.
     var mine = D.stops.filter(function (x) { return (x.day || D.today) === day; }), rest = D.stops.filter(function (x) { return (x.day || D.today) !== day; });
-    var key = function (x) { return x.status !== 'scheduled' ? -1 : demoMin(x.visit_time || x.customer.service_time || '23:59'); };
+    var key = function (x) { if (x.status !== 'scheduled') return -1; var t = x.visit_time || x.customer.service_time; if (!t) return 4e4; var m = demoMin(t), ex = x.visit_time ? x.visit_exact : x.customer.time_exact; return (m < 720 ? 0 : m < 960 ? 1 : 2) * 1e4 + (ex ? m : 0); };
     D.stops = rest.concat(mine.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return key(a[0]) - key(b[0]) || a[1] - b[1]; }).map(function (a) { return a[0]; }));
     return add.length;
   }
@@ -398,6 +399,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     var q = new URLSearchParams(path.split('?')[1] || ''), p = path.split('?')[0], st = D.stops.filter(function (x) { return x.id === (b.stopId || b.id); })[0];
     var queued = function () { return D.texts.filter(function (t) { return t.status === 'queued'; }); };
     if (p === '/api/crew/today') return demoToday();
+    if (p === '/api/crew/drive') { var dp = mine().filter(function (x) { return x.status === 'scheduled' && x.customer.lat != null; }).map(function (x) { return { lat: +x.customer.lat, lng: +x.customer.lng }; }), dm = 0; for (var di = 1; di < dp.length; di++) dm += meters(dp[di - 1], dp[di]) / 1609.34 * 1.35; return { start: null, miles: Math.round(dm * 10) / 10, minutes: Math.round(dm * 2), road: false, line: null, yards: dp.length }; }
     if (p === '/api/crew/start') { D.route.status = 'live'; D.ping = new Date().toISOString(); if (!mine().some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; })) demoNext(); return demoToday(); }
     if (p === '/api/crew/onway') { if (st.status === 'scheduled' && !mine().some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; })) demoNext(); return demoToday(); }
     if (p === '/api/crew/arrive') { st.status = 'here'; st.arrived_at = new Date().toISOString(); D.ping = st.arrived_at; return demoToday(); }
@@ -599,7 +601,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     });
     if (!r || !stops.length) return out + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">No yards for you today.</p><p style="color:var(--mute)">Think that is wrong? Call the office.</p></div></div>';
     if (r.status === 'planned') {
-      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Your yards are in the best driving order. Yard 1 is first. Tap Start route when you are in the truck and driving to yard 1. That customer gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="height:260px;background:#0b0d14;border:1px solid var(--line);margin-bottom:8px"></div>' : '') + '</div>' + stopList(stops) +
+      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Your yards are in the best driving order. Yard 1 is first. The map shows your drive. Tap Start route when you are in the truck and driving to yard 1. That customer gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="margin-bottom:8px"><div class="rtm" style="height:300px;background:#0b0d14;border:1px solid var(--line)"></div><p class="rts" style="font-size:15px;margin:10px 0 0;min-height:22px"></p></div>' : '') + '</div>' + stopList(stops) +
         '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button></div>';
       return out + '</div>';
     }
@@ -1273,16 +1275,30 @@ table.t tr.click:hover td{background:var(--bg2)}
     { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] }
   ];
   function mapOpts() { return { center: { lat: 33.45, lng: -112.45 }, zoom: 10, disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, backgroundColor: '#0b0d14', styles: MAPDARK }; }
-  // The scooper's day on a map before they start: every yard numbered in driving order, with the line between them.
-  async function routeMap(d, el) {
-    try { await wkMapsReady(d.mapsKey); var maps = await google.maps.importLibrary('maps'); await google.maps.importLibrary('marker'); } catch (e) { el.style.display = 'none'; return; }
+  // The scooper's day on a map before they start (Joe, Dec 1, 2026: "upgrade the map"): where the truck starts, every
+  // yard numbered in driving order, the drive along the real roads, and under it how far and how long the drive is.
+  // The server answers the start, the road line and the numbers (/api/crew/drive). With none of that the yards are
+  // still drawn, joined by straight lines, as before.
+  async function routeMap(d, box0) {
+    var el = box0.querySelector('.rtm') || box0, sum = box0.querySelector('.rts');
+    try { await wkMapsReady(d.mapsKey); var maps = await google.maps.importLibrary('maps'); await google.maps.importLibrary('marker'); } catch (e) { box0.style.display = 'none'; return; }
     var pts = (d.stops || []).filter(function (x) { return x.customer && x.customer.lat != null && x.customer.lng != null; });
-    if (!pts.length) { el.style.display = 'none'; return; }
+    if (!pts.length) { box0.style.display = 'none'; return; }
     var map = new maps.Map(el, mapOpts()), box = new google.maps.LatLngBounds(), line = [];
     pts.forEach(function (x, i) { var q = { lat: +x.customer.lat, lng: +x.customer.lng }; box.extend(q); line.push(q);
-      new google.maps.Marker({ map: map, position: q, title: x.customer.address || '', label: { text: String(i + 1), color: '#0b0d14', fontSize: '10px', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1 } }); });
-    new google.maps.Polyline({ map: map, path: line, strokeColor: '#FF4A1C', strokeOpacity: 0.7, strokeWeight: 2 });
-    map.fitBounds(box, 24);
+      new google.maps.Marker({ map: map, position: q, zIndex: 100 - i, title: x.customer.address || '', label: { text: String((d.stops || []).indexOf(x) + 1), color: '#0b0d14', fontSize: '12px', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 12, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1.5 } }); });
+    map.fitBounds(box, 36);
+    var dr = null;
+    try { dr = await api('GET', '/api/crew/drive'); } catch (e) { dr = null; }
+    var path = line;
+    if (dr && dr.start) {
+      box.extend(dr.start); path = [dr.start].concat(line);
+      new google.maps.Marker({ map: map, position: dr.start, zIndex: 200, title: 'Truck start', label: { text: 'S', color: '#0b0d14', fontSize: '12px', fontWeight: '700' }, icon: { path: 'M -9 -9 L 9 -9 L 9 9 L -9 9 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1.5 } });
+      map.fitBounds(box, 36);
+    }
+    if (dr && dr.line) { try { var geo = await google.maps.importLibrary('geometry'); var road = geo.encoding.decodePath(dr.line); if (road && road.length > 1) path = road; } catch (e) { } }
+    new google.maps.Polyline({ map: map, path: path, strokeColor: '#FF4A1C', strokeOpacity: 0.85, strokeWeight: 3 });
+    if (sum && dr && dr.miles) sum.innerHTML = '<b>' + h(dr.miles) + ' miles</b> of driving · about <b>' + h(hm(dr.minutes)) + '</b> on the road' + (dr.start ? ' · <span style="color:var(--mute)">S is where the truck starts</span>' : '');
   }
   // Draws the week (every yard, colored by day) or one day (numbered in driving order with the road line).
   async function wkMap(w, el) {

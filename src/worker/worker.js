@@ -2256,6 +2256,7 @@ async function desk(path, request, env, ctx) {
 
   // Crew: any signed in staff member, on their own route for today.
   if (path === '/api/crew/today' && m === 'GET') return crewToday(s, env);
+  if (path === '/api/crew/drive' && m === 'GET') return crewDrive(s, env);
   if (path === '/api/crew/start' && m === 'POST') return crewStart(s, env, b);
   if (path === '/api/crew/ping' && m === 'POST') return crewPing(s, env, b);
   if (path === '/api/crew/onway' && m === 'POST') return crewOnWay(s, env, b);
@@ -3048,6 +3049,50 @@ async function crewToday(s, env) {
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
   return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
+/* ---------- the day's drive for the scooper's map (Joe, Dec 1, 2026: "upgrade the map") ----------
+   The Ready to roll screen draws the day on a map. This answers what it needs beyond the stops it already has: where
+   the truck starts, how far and how long the drive is, and the line along the real roads (Google Routes API, one call
+   for the day, kept in memory for ten minutes). With no key, more than 25 houses or any trouble, the page gets the
+   straight line numbers and draws straight lines, as it did before. Only yards still waiting are on the drive. */
+const DRIVE_MEM = new Map();
+async function crewDrive(s, env) {
+  env = await withSettings(env);
+  const r = await myRoute(s, env), start = routeStart(env);
+  const out = { start: start || null, startLabel: start ? (env.ROUTE_START_LABEL || '') : '', miles: 0, minutes: 0, road: false, line: null, yards: 0 };
+  if (!r) return ok(out);
+  const stops = await db(env, 'GET', 'stops?route_id=eq.' + r.id + '&status=eq.scheduled&select=id,position,customer:customers(lat,lng)&order=position,id');
+  const pts = (start ? [start] : []).concat(stops.map((x) => x.customer).filter((c) => c && pinned(c)).map((c) => ({ lat: c.lat, lng: c.lng })));
+  out.yards = pts.length - (start ? 1 : 0);
+  if (pts.length < 2) return ok(out);
+  let mi = 0;
+  for (let i = 1; i < pts.length; i++) mi += miles(pts[i - 1], pts[i]) * 1.35;
+  out.miles = Math.round(mi * 10) / 10; out.minutes = Math.round(roadMin(mi));
+  if (!env.GOOGLE_MAPS_SERVER_KEY || pts.length > 27 || String(env.ROAD_TIMES || '').toLowerCase() === 'off') return ok(out);
+  const key = pts.map((p) => (Math.round(p.lat * 1e5) / 1e5) + ',' + (Math.round(p.lng * 1e5) / 1e5)).join('|');
+  let hit = DRIVE_MEM.get(key);
+  if (!hit || Date.now() - hit.at > 600e3) {
+    hit = null;
+    try {
+      const way = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
+      const g = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GOOGLE_MAPS_SERVER_KEY, 'x-goog-fieldmask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline' },
+        body: JSON.stringify({ origin: way(pts[0]), destination: way(pts[pts.length - 1]), intermediates: pts.slice(1, -1).map(way), travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE' })
+      });
+      if (!g.ok) console.error('day drive', g.status, (await g.text()).slice(0, 200));
+      else {
+        const route = ((await g.json()).routes || [])[0], secs = route ? parseInt(String(route.duration || ''), 10) : NaN;
+        if (route && secs >= 0 && route.distanceMeters >= 0 && route.polyline && route.polyline.encodedPolyline) {
+          hit = { at: Date.now(), miles: Math.round(route.distanceMeters / 1609.34 * 10) / 10, minutes: Math.round(secs / 60), line: route.polyline.encodedPolyline };
+          DRIVE_MEM.set(key, hit);
+          if (DRIVE_MEM.size > 50) DRIVE_MEM.delete(DRIVE_MEM.keys().next().value);
+        }
+      }
+    } catch (e) { console.error('day drive', e && e.message); }
+  }
+  if (hit) Object.assign(out, { miles: hit.miles, minutes: hit.minutes, line: hit.line, road: true });
+  return ok(out);
+}
 async function myStop(s, env, stopId) {
   const id = parseInt(stopId, 10);
   if (!id) return null;
@@ -3625,7 +3670,7 @@ function exactOrder(D, n, fixed) {
   for (let set = full - 1, at = end; at >= 0;) { order.push(at); const from = back[set * n + at]; set &= ~(1 << at); at = from; }
   return order.reverse();
 }
-function shortOrder(list, start) {
+function shortOrder(list, start, dist) {
   const pins = list.filter(pinned), rest = list.filter((c) => !pinned(c));
   if (pins.length < 3 && !start) return pins.concat(rest);
   // Point 0 is where the truck starts. Every distance is worked out once, so a day with hundreds of stops still plans fast.
@@ -3636,7 +3681,7 @@ function shortOrder(list, start) {
   }
   const pts = [from].concat(pins.filter((c) => c !== from)), n = pts.length;
   const D = new Float64Array(n * n);
-  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) D[a * n + b] = D[b * n + a] = miles(pts[a], pts[b]);
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) D[a * n + b] = D[b * n + a] = dist ? dist(pts[a], pts[b]) : miles(pts[a], pts[b]);
   const tour = [0], used = new Uint8Array(n);
   used[0] = 1;
   for (let k = 1; k < n; k++) {
@@ -3728,25 +3773,28 @@ async function planDay(env, day) {
   for (const sid of staffIds) {
     const mine = todo.filter((c) => (c.scooper_id || fallback) === sid);
     const fixed = mine.filter((c) => c.stop_order != null).sort((a, b) => a.stop_order - b.stop_order);
-    // A yard with a set time goes in time order. A yard with no time yet goes after, in the shortest driving order.
-    const timed = mine.filter((c) => c.stop_order == null && c._t).sort((a, b) => toMin(a._t) - toMin(b._t));
-    const free = mine.filter((c) => c.stop_order == null && !c._t).sort((a, b) => String(a.address).localeCompare(String(b.address)));
-    const best = shortOrder(free, routeStart(env));
-    milesSaved += pathMiles(free) - pathMiles(best);
-    routeMiles += pathMiles(fixed.concat(timed, best));
-    sorted.push(...fixed, ...timed, ...best);
+    // A slot is a group: Morning, then Afternoon, then a yard with no time yet, each in the shortest driving order
+    // (dayOrder). reorderRoute then sets the final order, with real road times and exact times held in place.
+    const free = mine.filter((c) => c.stop_order == null).sort((a, b) => String(a.address).localeCompare(String(b.address)));
+    const clock = free.slice().sort((a, b) => (a._t ? toMin(a._t) : 1e9) - (b._t ? toMin(b._t) : 1e9));
+    const best = dayOrder(free.map((c) => ({ c, lat: c.lat, lng: c.lng, t: c._t || null })), routeStart(env)).map((x) => x.c);
+    milesSaved += Math.max(0, pathMiles(clock) - pathMiles(best));
+    routeMiles += pathMiles(fixed.concat(best));
+    sorted.push(...fixed, ...best);
   }
   if (sorted.length) {
     await db(env, 'POST', 'stops?on_conflict=day,customer_id', sorted.map((c, i) => ({
-      route_id: routeOf[c.scooper_id || fallback], customer_id: c.id, day, position: (c.stop_order ?? (c._t ? 5000 + toMin(c._t) : 9000 + i)), code: newCode()
+      route_id: routeOf[c.scooper_id || fallback], customer_id: c.id, day, position: (c.stop_order ?? 9000 + i), code: newCode()
     })), 'resolution=ignore-duplicates,return=minimal');
     // A new customer added to a route that already had yards: put the whole waiting route back in the best driving order,
     // so the new yard lands where it belongs and is not tacked on the end. A route that is already live is left alone.
-    for (const r of routes) {
-      if (r.status && r.status !== 'planned') continue;
-      const mine = sorted.filter((c) => routeOf[c.scooper_id || fallback] === r.id).length;
-      if (mine && have.size) await reorderRoute(env, r.id).catch((e) => console.error('reorder', e));
-    }
+  }
+  // Every route of the day that has not started is put in the best driving order. With nothing changed since the last
+  // time this costs a few reads (reorderRoute keeps what it worked from), so a day built before a rule changed, or
+  // before the truck start was saved, fixes itself the next time anyone opens it. A route that is live is left alone.
+  for (const r of routes) {
+    if (r.status && r.status !== 'planned') continue;
+    await reorderRoute(env, r.id).catch((e) => console.error('reorder', e));
   }
   return { ok: true, day, added: sorted.length, due: due.length, noScooper: due.filter((c) => !have.has(c.id) && !c.scooper_id && !fallback).length,
     routeMiles: Math.round(routeMiles * 10) / 10, milesSaved: Math.round(milesSaved * 10) / 10, unpaid,
@@ -3931,27 +3979,150 @@ async function officeDay(env, date, build) {
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
   return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
 }
+/* ---------- the day's drive order (Joe, Dec 1, 2026) ----------
+   "My tech was saying that it's zigzagging, and it's sending them to places that aren't closer... we need to be able
+   to optimize the route so we can optimize gas, optimize flow, and optimize time."
+   What went wrong: every house has a time saved on it (a slot keeps "08:00", Preplan keeps "09:25"), and the route ran
+   in clock order. The shortest drive was only worked out for a house with no time, and no house had none. On
+   December 1 the app drove 218th Lane, 256th Ave, back to Harrison, then Grove: about 5 miles more than it had to.
+   The rule now:
+   - A slot is a group, not a place in line. Morning houses come first, then Afternoon, then later than 4 PM, then a
+     house with no time. Inside a group the app picks the shortest drive. The customer was told the slot, so any order
+     inside it keeps our word.
+   - Only an exact time holds a house in place (the customer was told "around 10:30 AM"). It is set down in its group
+     where the truck is due closest to that time.
+   - A place the office set by hand (stop order) still goes first, as before.
+   - The drive starts where the truck starts (settings route_start), or at the last house already started or done.
+   - Legs are real road minutes from Google when we can get them (roadLegs), else straight lines times 1.35.
+   Do not go back to clock order for slots: that is the zigzag. */
+const slotKey = (t) => { const m = toMin(t); return m < 12 * 60 ? 0 : m < 16 * 60 ? 1 : 2; };
+const SLOT_FROM = [SLOTS.am.from * 60, SLOTS.pm.from * 60, 16 * 60, 0];
+const lineMin = (a, b) => miles(a, b) * 1.35 / MPH * 60;
+// items: [{ lat, lng, t: "09:00" or null, exact: true or false, first: true for a first visit }]. Answers them in driving order.
+function dayOrder(items, start, leg) {
+  const far = leg || lineMin, m = (a, b) => (a && b && pinned(a) && pinned(b) ? far(a, b) : 0);
+  const groups = [[], [], [], []];
+  for (const x of items) groups[isTime(x.t) ? slotKey(x.t) : 3].push(x);
+  const out = [];
+  let at = start && pinned(start) ? start : null, clock = null;
+  for (let g = 0; g < 4; g++) {
+    const here = groups[g];
+    if (!here.length) continue;
+    const held = here.filter((x) => x.exact).sort((a, b) => toMin(a.t) - toMin(b.t)), loose = here.filter((x) => !x.exact);
+    const seq = shortOrder(loose, at, leg || null);
+    const from = clock == null ? SLOT_FROM[g] : Math.max(clock, SLOT_FROM[g]);
+    // When the truck is due at each house of this group, in minutes after midnight. The first house of the day is due
+    // when its slot opens. Each yard takes Joe's 10 minutes, 20 the first time.
+    const due = (list) => { let t = from, prev = at; const d = []; list.forEach((x, i) => { t += out.length || i || clock != null ? m(prev, x) : 0; d.push(t); t += x.first ? FIRST_MIN : YARD_MIN; prev = x; }); return { d, end: t }; };
+    for (const h of held) {
+      let best = 0, miss = Infinity;
+      for (let i = 0; i <= seq.length; i++) {
+        const tryIt = seq.slice(0, i).concat([h], seq.slice(i)), off = Math.abs(due(tryIt).d[i] - toMin(h.t));
+        if (off < miss - 1e-9) { miss = off; best = i; }
+      }
+      seq.splice(best, 0, h);
+    }
+    clock = due(seq).end;
+    out.push(...seq);
+    for (let i = seq.length - 1; i >= 0; i--) if (pinned(seq[i])) { at = seq[i]; break; }
+  }
+  return out;
+}
+/* ---------- real road minutes between the day's houses (Google Routes API, Compute Route Matrix) ----------
+   One call answers every leg of a day: the truck start and up to 24 houses (625 legs is Google's limit for a call).
+   Google bills each leg: 10,000 a month are free, then $5 for each 1,000 (price list read December 1, 2026). So the
+   month's count is kept in settings (road_used_2026-12) and at ROAD_CAP legs (9,000 unless Cloudflare says more) we
+   stop asking until the next month and use straight lines. That keeps this at $0 unless Joe raises the cap.
+   ROAD_TIMES=off turns it off. Any trouble at all (no key, a refusal, a leg with no road) answers null, and the
+   caller uses straight lines as before. Nothing Google answers is saved: only the order we work out from it. */
+const ROAD_MAX = 25, ROAD_MEM = new Map();
+const roadCan = (env, n) => !!env.GOOGLE_MAPS_SERVER_KEY && String(env.ROAD_TIMES || '').toLowerCase() !== 'off' && n >= 3 && n <= ROAD_MAX;
+async function roadLegs(env, pts, why) {
+  try {
+    const n = pts.length;
+    if (!roadCan(env, n)) return null;
+    const key = pts.map((p) => (Math.round(p.lat * 1e5) / 1e5) + ',' + (Math.round(p.lng * 1e5) / 1e5)).join('|');
+    let hit = ROAD_MEM.get(key);
+    if (!hit || Date.now() - hit.at > 600e3) {
+      const cap = Math.max(0, Math.round(Number(env.ROAD_CAP)) || 9000), month = 'road_used_' + azToday().slice(0, 7);
+      const used = Number(((await db(env, 'GET', 'settings?key=eq.' + month + '&select=value'))[0] || {}).value) || 0;
+      if (used + n * n > cap) { if (why) why.cap = true; return null; }
+      await db(env, 'POST', 'settings?on_conflict=key', [{ key: month, value: String(used + n * n), updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal');
+      const way = pts.map((p) => ({ waypoint: { location: { latLng: { latitude: p.lat, longitude: p.lng } } } }));
+      const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GOOGLE_MAPS_SERVER_KEY, 'x-goog-fieldmask': 'originIndex,destinationIndex,duration,distanceMeters,condition' },
+        body: JSON.stringify({ origins: way, destinations: way, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE' })
+      });
+      if (!r.ok) { console.error('route matrix', r.status, (await r.text()).slice(0, 200)); return null; }
+      const rows = await r.json();
+      if (!Array.isArray(rows)) return null;
+      const secs = new Float64Array(n * n).fill(-1);
+      for (const e of rows) {
+        const o = e.originIndex || 0, d = e.destinationIndex || 0;
+        if (o >= n || d >= n) return null;
+        if (o === d) { secs[o * n + d] = 0; continue; }
+        if (e.condition && e.condition !== 'ROUTE_EXISTS') return null;
+        const sec = parseInt(String(e.duration || ''), 10);
+        if (!(sec >= 0)) return null;
+        secs[o * n + d] = sec;
+      }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i === j) secs[i * n + j] = 0; else if (secs[i * n + j] < 0) return null; }
+      hit = { at: Date.now(), secs };
+      ROAD_MEM.set(key, hit);
+      if (ROAD_MEM.size > 50) ROAD_MEM.delete(ROAD_MEM.keys().next().value);
+    }
+    const at = new Map(pts.map((p, i) => [p, i])), secs = hit.secs;
+    // The order math flips stretches of the route, so a leg has to weigh the same both ways: the two ways are evened out.
+    return (a, b) => { const i = at.get(a), j = at.get(b); return i == null || j == null ? lineMin(a, b) : (secs[i * n + j] + secs[j * n + i]) / 120; };
+  } catch (e) { console.error('road legs', e && e.message); return null; }
+}
 async function renumber(env, routeId) {
   const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,position&order=position,id');
   for (let i = 0; i < list.length; i++) if (list[i].position !== i + 1) await db(env, 'PATCH', 'stops?id=eq.' + list[i].id, { position: i + 1 }, 'return=minimal');
   return list.map((x, i) => ({ id: x.id, position: i + 1 }));
 }
-// Puts a route's waiting stops in the shortest driving order again. Stops already started or finished keep their place.
+// Puts a route's waiting stops in the best driving order again (dayOrder). Stops already started or finished keep
+// their place. What the order was worked out from is kept in settings (order:day:route), so asking again with
+// nothing changed costs a few reads and no Google call, and a place the office moved by hand stays where it was put.
+// An order that had to use straight lines because Google did not answer is worked out again the next time, so one
+// bad minute at Google does not stick. One made with straight lines because the month's cap was reached waits for
+// the next month.
+const ORDER_V = 'v2';
 async function reorderRoute(env, routeId) {
+  env = await withSettings(env);
   const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,route_id,customer_id,day,code,status,position,customer:customers(lat,lng,address,stop_order)&order=position,id');
   const fixed = list.filter((x) => x.status !== 'scheduled'), wait = list.filter((x) => x.status === 'scheduled');
   if (!wait.length) return;
-  // A yard the office gave a set place (stop order) keeps it and goes first. Everything else is put in the shortest order.
+  const day = wait[0].day;
+  // A yard the office gave a set place (stop order) keeps it and goes first.
   const set = wait.filter((x) => x.customer && x.customer.stop_order != null).sort((x, y) => x.customer.stop_order - y.customer.stop_order);
-  // Then the yards with a set time, in time order. Then everything else in the shortest driving order.
   const times = await timesOf(env, wait).catch(() => ({}));
-  const timed = wait.filter((x) => !(x.customer && x.customer.stop_order != null) && times[x.id]).sort((x, y) => toMin(times[x.id]) - toMin(times[y.id]) || x.id - y.id);
-  const free = wait.filter((x) => !(x.customer && x.customer.stop_order != null) && !times[x.id]);
-  const order = set.concat(timed).map((x) => ({ row: x })).concat(shortOrder(free.map((x) => ({ row: x, lat: x.customer && x.customer.lat, lng: x.customer && x.customer.lng })), routeStart(env)));
+  const rest = wait.filter((x) => !(x.customer && x.customer.stop_order != null));
+  // The drive goes on from the last house already started or done, else from where the truck starts.
+  const last = fixed.filter((x) => x.customer && pinned(x.customer)).pop();
+  const start = last ? { lat: last.customer.lat, lng: last.customer.lng } : routeStart(env);
+  const r5 = (v) => (v == null ? '' : Math.round(v * 1e5) / 1e5);
+  const sig = ORDER_V + ';' + (start ? r5(start.lat) + ',' + r5(start.lng) : '') + ';' + set.map((x) => x.customer_id + ':' + x.customer.stop_order).join(',') + ';' +
+    rest.map((x) => [x.customer_id, r5(x.customer && x.customer.lat), r5(x.customer && x.customer.lng), times[x.id] || '', isExact(times, x.id) ? 'x' : ''].join(':')).sort().join(',');
+  const sigKey = 'order:' + day + ':' + routeId;
+  let was = null;
+  try { was = ((await db(env, 'GET', 'settings?key=eq.' + enc(sigKey) + '&select=value'))[0] || {}).value || null; } catch (e) { }
+  const items = rest.map((x) => ({ row: x, lat: x.customer && x.customer.lat, lng: x.customer && x.customer.lng, t: times[x.id] || null, exact: isExact(times, x.id) }));
+  const pins = items.filter(pinned), roadPts = (start ? [start] : []).concat(pins), capTag = 'cap' + azToday().slice(0, 7) + ':' + (Math.max(0, Math.round(Number(env.ROAD_CAP)) || 9000));
+  const hash = await sha(sig), mode = was && was.split('#')[0] === hash ? was.split('#')[1] || 'line' : null;
+  if (mode && (mode === 'road' || mode === capTag || !roadCan(env, roadPts.length))) return;
+  const why = {}, leg = await roadLegs(env, roadPts, why);
+  const order = set.map((x) => ({ row: x })).concat(dayOrder(items, start, leg));
   const base = fixed.reduce((n, x) => Math.max(n, x.position < 9000 ? x.position : 0), 0);
   // One write for the whole route. A stop is found by its day and customer, which is unique.
   await db(env, 'POST', 'stops?on_conflict=day,customer_id', order.map((o, i) => ({ route_id: o.row.route_id, customer_id: o.row.customer_id, day: o.row.day, code: o.row.code, position: base + i + 1 })), 'resolution=merge-duplicates,return=minimal');
+  try {
+    await db(env, 'POST', 'settings?on_conflict=key', [{ key: sigKey, value: hash + '#' + (leg ? 'road' : why.cap ? capTag : 'line'), updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal');
+    await db(env, 'DELETE', 'settings?key=gte.' + enc('order:') + '&key=lt.' + enc('order:' + addDays(azToday(), -7)), null, 'return=minimal');
+  } catch (e) { }
 }
+const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
 // How many yards each of the next 7 days holds for one scooper, so the office can see where there is room before moving yards.
 // A day with routes built counts its stops. A day not built yet counts the yards whose service day it is.
 async function officeLoads(env, from, staffId, idList) {

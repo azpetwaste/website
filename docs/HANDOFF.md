@@ -1386,3 +1386,11 @@ Joe: "make sure all Black Friday's off, push that live... There's no more trial.
 - **Not checked, needs a person.** A real card through the live form (`CLAUDE.md`, Still open, 8): that path has still only run against a pretend Stripe. And this machine cannot open the live site's `/api/config`, so nobody here has seen that Cloudflare has no `FREE_MONTH_UNTIL` setting holding the free month on. It should read `"freeMonth":false`.
 - **Christmas lights.** `XMAS_BAR` and `XMAS_CSS` in `build/build.mjs`, three lines in `apw.js`. Off on its own as December 31 ends. `CLAUDE.md` has the note.
 - No server, crew app, price or database change.
+
+## Dec 1, 2026, afternoon (Field App chat): the drive order, road times, the map, on `main`
+Joe: the route zigzags, fix it and push it live. Full write up in `docs/FIELD_APP.md` under Dec 1, 2026, rules in `CLAUDE.md` under The driving order.
+- `worker.js`: `dayOrder` (slots are groups, the shortest drive inside, an exact time held), `roadLegs` and `roadCan` (Google Compute Route Matrix, counted in settings `road_used_YYYY-MM`, capped by `ROAD_CAP`, off with `ROAD_TIMES=off`), `reorderRoute` rewritten (keeps what it worked from in settings `order:day:route`), `planDay` puts every route that has not started in order each time it runs, `shortOrder` takes its own measure of a leg, `/api/crew/drive` (`crewDrive`).
+- `static/crew/index.html`: `routeMap` (truck start, road line, miles and minutes), the demo orders by slot and answers `/api/crew/drive`.
+- Live database, run on Joe's go: `patch-2026-11-24.sql` and `patch-2026-11-29.sql`. `route_start` saved from the truck's GPS. Ten houses got `pin_at` and their pin from past visits.
+- **For the website session:** nothing of yours changed. The settings table now holds rows named `order:...` and `road_used_...`: leave them.
+- Open: the training video (not rebuilt, see FIELD_APP.md). Atlas: nothing to set. Compute Route Matrix is part of the Routes API the server key already uses for the truck link. If the logs show "route matrix 403", that API needs switching on for the key, and until then the order uses straight lines.

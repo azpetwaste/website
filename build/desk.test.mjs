@@ -142,6 +142,8 @@ const codes = {}; // email -> code
 const files = {};
 let otpSent = [];
 let routesCalls = 0;
+// The road time table (Compute Route Matrix). MATRIX.secs(a, b) answers the seconds for one leg, MATRIX.status fakes a refusal.
+const MATRIX = { calls: 0, legs: 0, status: 200, secs: null };
 const TW = { sent: [], refused: [], fail: 0, seen: {}, later: [], canceled: [] }; const MAIL = { later: [], canceled: [] }; // later: held for a set time (the review request). canceled: called back
 // // the pretend Twilio: every text it took, the ones it refused, and a code to refuse the next one with
 async function authUser(email) {
@@ -174,6 +176,13 @@ globalThis.fetch = async (u, init = {}) => {
   if (u.startsWith(SB + '/storage/v1/object/sign/')) { const k = u.split('/object/sign/')[1]; return files[k] != null ? reply({ signedURL: '/object/sign/' + k + '?token=x' }) : reply({ error: 'Object not found' }, 404); }
   if (u.startsWith(SB + '/storage/v1/object/')) { if (failUploads > 0) { failUploads--; return reply({ error: 'storage is down' }, 500); } files[u.split('/object/')[1]] = init.body.length; return reply({ Key: 'ok' }); }
   if (u === 'https://routes.googleapis.com/directions/v2:computeRoutes') { routesCalls++; return reply({ routes: [{ duration: '420s', distanceMeters: 2500, polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC' } }] }); }
+  if (u === 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix') {
+    MATRIX.calls++;
+    if (MATRIX.status !== 200) return reply({ error: { message: 'refused' } }, MATRIX.status);
+    const b = JSON.parse(init.body), ll = (w) => w.waypoint.location.latLng, out = [];
+    b.origins.forEach((o, i) => b.destinations.forEach((d, j) => { MATRIX.legs++; const e = { duration: Math.round(MATRIX.secs(ll(o), ll(d))) + 's', distanceMeters: 1000, condition: 'ROUTE_EXISTS' }; if (i) e.originIndex = i; if (j) e.destinationIndex = j; out.push(e); }));
+    return reply(out);
+  }
   if (u.startsWith('https://geocoding.geo.census.gov/')) return reply({ result: { addressMatches: [{ coordinates: { x: -112.5501, y: 33.4801 } }] } });
   if (/^https:\/\/api\.resend\.com\/emails\/[^/]+\/cancel$/.test(u)) { MAIL.canceled.push(u.split('/emails/')[1].split('/')[0]); return reply({ object: 'email', id: 'x' }); }
   if (u === 'https://api.resend.com/emails' && /"scheduled_at"/.test(String(init.body || ''))) { const b = JSON.parse(init.body); b.id = 'mail_later_' + (MAIL.later.length + 1); MAIL.later.push(b); return reply({ id: b.id }); }
@@ -979,7 +988,7 @@ else {
     && nReal.body.includes('between 8 AM and 12 PM') && !/9:15/.test(nReal.body) && nReal.body.includes('/t/' + await codeOf(real)), night.map((x) => x.body));
   ok('a house with a day and no time gets no night before text', !night.some((x) => x.to === '+16235550206') && (await msgs(noTime)).length === 0);
   const posOf = async (id) => (await db.query('select position from public.stops where customer_id = $1 and day = $2', [id, tomorrow])).rows[0].position;
-  ok('the route is in time order: 9:15, then 10:30, then 12:00, then the house with no time', (await posOf(real)) < (await posOf(joe)) && (await posOf(joe)) < (await posOf(quiet)) && (await posOf(quiet)) < (await posOf(noTime)), [await posOf(real), await posOf(joe), await posOf(quiet), await posOf(noTime)]);
+  ok('the route runs by slot: the two morning houses, then the 12:00 house, then the house with no time', Math.max(await posOf(real), await posOf(joe)) < (await posOf(quiet)) && (await posOf(quiet)) < (await posOf(noTime)), [await posOf(real), await posOf(joe), await posOf(quiet), await posOf(noTime)]);
   r = await call('/api/office/day?date=' + tomorrow, 'GET', null, owner);
   const sJoe = r.d.stops.find((x) => x.customer.id === joe), sNo = r.d.stops.find((x) => x.customer.id === noTime);
   ok('the Schedule shows each visit\'s time', r.d.times[sJoe.id] === '10:30' && r.d.times[sNo.id] === null, r.d.times);
@@ -1530,6 +1539,107 @@ else {
     ok('REVIEW_TEXT alone does nothing: with REVIEW_ASK off again, nothing is set up', (await revs(lastC)).length === 0);
   }
   }
+}
+
+/* ---------- the day's drive order (Joe, Dec 1, 2026: "it's zigzagging") ---------- */
+if (!OLD) {
+  console.log('\nThe drive order: slots are groups, the shortest drive inside each');
+  r = await call('/api/office/team', 'POST', { name: 'Rita Route', email: 'rita@example.com', phone: '623-555-0177', role: 'scooper' }, owner);
+  const rita = r.d.team.find((x) => x.email === 'rita@example.com');
+  codes['rita@example.com'] = '123456';
+  await call('/api/staff/code', 'POST', { email: 'rita@example.com' });
+  const rt = (await call('/api/staff/verify', 'POST', { email: 'rita@example.com', code: '123456' })).d.session.access_token;
+  // The four houses of Tuesday December 1, 2026, with the times that were saved on them that day.
+  const H = { h218: [33.42248, -112.52088, '08:00'], h256: [33.41507, -112.60286, '08:00'], har: [33.43078, -112.55425, '09:45'], gro: [33.39846, -112.57412, '10:45'] }, ID = {};
+  for (const k of Object.keys(H)) {
+    ID[k] = await authUser('order-' + k + '@example.com');
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, lat, lng, scooper_id, service_day, service_time)
+      values ($1,$2,$3,'6235550300',$4,'85326','buckeye','week',1,'trialing',false,$5,$6,$7,$8,$9)`, [ID[k], 'order-' + k + '@example.com', 'Order ' + k, k + ' St', H[k][0], H[k][1], rita.id, wd, H[k][2]]);
+  }
+  const name = Object.fromEntries(Object.keys(ID).map((k) => [ID[k], k]));
+  const built = async () => { await call('/api/office/day?date=' + today + '&build=1', 'GET', null, owner); return (await db.query('select s.customer_id from public.stops s join public.routes r on r.id = s.route_id where r.staff_id = $1 and s.day = $2 order by s.position, s.id', [rita.id, today])).rows.map((x) => name[x.customer_id]).join(' '); };
+  await db.query(`delete from public.settings where key in ('route_start', 'route_start_label')`);
+  let seq = await built();
+  ok('four morning houses with four clock times drive the shortest way, not in clock order (no truck start saved: either end first)', seq === 'h218 har gro h256' || seq === 'h256 gro har h218', seq);
+  await db.query(`insert into public.settings (key, value) values ('route_start', '33.4821,-112.5063') on conflict (key) do update set value = excluded.value`);
+  seq = await built();
+  ok('saving where the truck starts puts a day that was already built in order again, from the start', seq === 'h218 har gro h256', seq);
+  await db.query(`update public.customers set service_time = '13:00' where id = $1`, [ID.h218]);
+  seq = await built();
+  ok('an Afternoon house goes after every Morning house, even when it is the closest to the start', seq === 'har gro h256 h218', seq);
+  await db.query(`update public.customers set service_time = '08:00' where id = $1`, [ID.h218]);
+  if (!NOEXACT) {
+    await db.query(`update public.customers set service_time = '08:00', time_exact = true where id = $1`, [ID.gro]);
+    seq = await built();
+    ok('an exact time holds its house in place: told around 8:00 AM, it is first', seq.startsWith('gro '), seq);
+    await db.query(`update public.customers set service_time = '11:30' where id = $1`, [ID.gro]);
+    seq = await built();
+    ok('and told around 11:30 AM, it is last of the morning', seq === 'h218 har h256 gro', seq);
+    await db.query(`update public.customers set service_time = '10:45', time_exact = false where id = $1`, [ID.gro]);
+  }
+  seq = await built();
+  ok('back to four slot times: the shortest drive again', seq === 'h218 har gro h256', seq);
+  // A place moved by hand stays until something about the day changes.
+  const ritaStops = (await db.query('select s.id, s.position from public.stops s join public.routes r on r.id = s.route_id where r.staff_id = $1 and s.day = $2 order by s.position', [rita.id, today])).rows;
+  await db.query('update public.stops set position = $1 where id = $2', [ritaStops[1].position, ritaStops[0].id]);
+  await db.query('update public.stops set position = $1 where id = $2', [ritaStops[0].position, ritaStops[1].id]);
+  seq = await built();
+  ok('with nothing changed the order is not worked out again, so a house moved by hand stays where it was put', seq === 'har h218 gro h256', seq);
+  await db.query(`update public.customers set lat = lat + 0.00002 where id = $1`, [ID.h256]);
+  seq = await built();
+  ok('and when the day changes, it is put in the best order again', seq === 'h218 har gro h256', seq);
+
+  // Real road minutes from Google.
+  const flat = (a, b) => 1609 * Math.hypot((a.latitude - b.latitude) * 69, (a.longitude - b.longitude) * 57.6) / 13.4;
+  // On the road, 218th Lane and Harrison are far apart (think of a canal with no bridge), and so are the start and 218th.
+  const near = (p, q) => Math.abs(p.latitude - q[0]) < 1e-4 && Math.abs(p.longitude - q[1]) < 1e-4;
+  MATRIX.secs = (a, b) => ((near(a, H.h218) && near(b, H.har)) || (near(a, H.har) && near(b, H.h218)) ? 9000 : flat(a, b));
+  env.GOOGLE_MAPS_SERVER_KEY = 'server_key_test';
+  const month = 'road_used_' + today.slice(0, 7);
+  await db.query('delete from public.settings where key = $1', [month]);
+  seq = await built();
+  const usedNow = async () => Number(((await db.query('select value from public.settings where key = $1', [month])).rows[0] || {}).value || 0);
+  ok('with the Google key the day is ordered by real road minutes: one call for the whole day, 25 legs counted', MATRIX.calls === 1 && MATRIX.legs === 25 && (await usedNow()) === 25 && !/h218 har|har h218/.test(seq) && seq.split(' ').length === 4, { seq, calls: MATRIX.calls, used: await usedNow() });
+  const roadSeq = seq;
+  seq = await built(); seq = await built();
+  ok('opening the day again asks Google nothing', MATRIX.calls === 1 && seq === roadSeq, { calls: MATRIX.calls, seq });
+  // Google refuses: straight lines, and the next open tries Google again.
+  MATRIX.status = 403;
+  await db.query(`update public.customers set lat = lat + 0.00002 where id = $1`, [ID.har]);
+  seq = await built();
+  ok('Google refuses: the day is still in order, by straight lines', MATRIX.calls === 2 && seq === 'h218 har gro h256', { seq, calls: MATRIX.calls });
+  MATRIX.status = 200;
+  seq = await built();
+  ok('and the next time the day is opened Google is asked again, so one bad minute does not stick', MATRIX.calls === 3 && seq === roadSeq, { seq, calls: MATRIX.calls });
+  // The month's cap.
+  await db.query(`insert into public.settings (key, value) values ($1, '8990') on conflict (key) do update set value = excluded.value`, [month]);
+  await db.query(`update public.customers set lat = lat + 0.00002 where id = $1`, [ID.gro]);
+  seq = await built(); seq = await built();
+  ok('at the month\'s cap Google is not asked (so no bill): straight lines until next month', MATRIX.calls === 3 && (await usedNow()) === 8990 && seq === 'h218 har gro h256', { seq, calls: MATRIX.calls, used: await usedNow() });
+  env.ROAD_CAP = '20000';
+  seq = await built();
+  ok('ROAD_CAP in Cloudflare raises the cap', MATRIX.calls === 4 && seq === roadSeq && (await usedNow()) === 9015, { seq, calls: MATRIX.calls, used: await usedNow() });
+  delete env.ROAD_CAP;
+  env.ROAD_TIMES = 'off';
+  await db.query(`update public.customers set lat = lat + 0.00002 where id = $1`, [ID.gro]);
+  seq = await built();
+  ok('ROAD_TIMES=off uses straight lines', MATRIX.calls === 4 && seq === 'h218 har gro h256', { seq, calls: MATRIX.calls });
+  delete env.ROAD_TIMES;
+
+  // The scooper's map.
+  const rc0 = routesCalls;
+  r = await call('/api/crew/drive', 'GET', null, rt);
+  ok('the scooper\'s map gets the truck start, the road line, the miles and the minutes of the day\'s drive', r.status === 200 && r.d.road === true && r.d.line && r.d.miles === 1.6 && r.d.minutes === 7 && r.d.yards === 4 && r.d.start && Math.abs(r.d.start.lat - 33.4821) < 1e-6 && routesCalls === rc0 + 1, r.d);
+  r = await call('/api/crew/drive', 'GET', null, rt);
+  ok('asked again within ten minutes, Google is not', r.d.road === true && routesCalls === rc0 + 1);
+  delete env.GOOGLE_MAPS_SERVER_KEY;
+  r = await call('/api/crew/drive', 'GET', null, rt);
+  ok('with no Google key the map still gets the start and straight line numbers, and draws straight lines', r.status === 200 && r.d.road === false && r.d.line === null && r.d.miles > 10 && r.d.miles < 20 && r.d.minutes > 20 && r.d.yards === 4, r.d);
+  r = await call('/api/crew/drive', 'GET', null, null);
+  ok('the day\'s drive needs a staff sign in', r.status === 401);
+  r = await call('/api/crew/today', 'GET', null, rt);
+  ok('the scooper opens the day in the same order', r.d.stops.map((x) => name[x.customer.id]).join(' ') === 'h218 har gro h256', r.d.stops.map((x) => name[x.customer.id]));
+  await db.query(`delete from public.settings where key in ('route_start', 'route_start_label')`);
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
