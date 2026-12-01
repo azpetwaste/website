@@ -433,6 +433,12 @@
   else boot();
 })();
 
+// Christmas lights: the string across the top comes off at its end time, also on a page built before it.
+(function () {
+  var el = document.querySelector('.xl[data-until]');
+  if (el && Date.now() >= Date.parse(el.getAttribute('data-until'))) document.documentElement.classList.add('xl-over');
+})();
+
 // Black Friday countdown: fills every [data-u] clock and hides the deal at the deadline.
 (function () {
   var END = Date.parse('2026-12-01T06:59:59Z');

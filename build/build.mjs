@@ -474,6 +474,24 @@ const crumbs = (url, trail) => ({ '@type': 'BreadcrumbList', '@id': url + '#brea
 const FONTS_PRE = ''; // fonts are our own files in /assets/fonts/ (preloaded by each board), nothing comes from Google Fonts
 const BF_BAR = `<a class="bf" href="/book/" data-deal-end="${DEAL_END}"><span class="bf-tag">Black Friday sale</span><span class="bf-t">First month free</span><span class="bf-d">Ends Mon, Nov 30</span><span class="bf-c" aria-hidden="true"><b data-u="d">00</b>d <b data-u="h">00</b>h <b data-u="m">00</b>m <b data-u="s">00</b>s</span><span class="bf-go">Get it</span></a>`;
 const BF_SKIP = new Set(['/book/', '/account/']);
+// Christmas lights (Joe, Dec 1, 2026: "some Christmas lights somewhere on the site... Nothing crazy, just like a little
+// gimmick at the front or the top"). One string of lights across the very top of every public page but Book now and
+// My Yard. It is a picture only: no words, no link, no script, and a screen reader skips it. The bulbs glow in two
+// groups that take turns, and stand still for anyone who asked their device for less motion. It comes off on its own:
+// a build after XMAS_END leaves it out, and apw.js hides it at that moment on a page built before (data-until).
+const XMAS_END = '2027-01-01T07:00:00Z'; // midnight in Phoenix as December 31 ends
+const XMAS_ON = process.env.XMAS_ON ? process.env.XMAS_ON === '1' : Date.now() < Date.parse(XMAS_END);
+const xsvg = (inner) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='30' viewBox='0 0 160 30'>${inner}</svg>`)}")`;
+const xbulb = (x, c) => `<circle cx='${x}' cy='18' r='10' fill='${c}' opacity='.22'/><rect x='${x - 2.5}' y='7.5' width='5' height='4.5' rx='1' fill='#8A93B8'/><ellipse cx='${x}' cy='18' rx='4.5' ry='6.5' fill='${c}'/><ellipse cx='${x - 1.5}' cy='15.5' rx='1.2' ry='2' fill='#fff' opacity='.55'/>`;
+const XMAS_BAR = XMAS_ON ? `<div class="xl" aria-hidden="true" data-until="${XMAS_END}"></div>` : '';
+const XMAS_CSS = XMAS_ON ? `.xl{position:relative;height:30px;overflow:hidden;background:#070B1B ${xsvg("<path d='M0 4Q40 16 80 4T160 4' fill='none' stroke='#5E6A96' stroke-width='1.5'/>")} repeat-x 50% 0/160px 30px;pointer-events:none}
+.xl::before,.xl::after{content:"";position:absolute;inset:0;background:repeat-x 50% 0/160px 30px;animation:xl 2.8s ease-in-out infinite}
+.xl::before{background-image:${xsvg(xbulb(20, '#FF3B30') + xbulb(100, '#34C759'))}}
+.xl::after{background-image:${xsvg(xbulb(60, '#FFC83D') + xbulb(140, '#4AA8FF'))};animation-delay:-1.4s}
+@keyframes xl{0%,100%{opacity:1}50%{opacity:.4}}
+html.xl-over .xl{display:none}
+@media (prefers-reduced-motion:reduce){.xl::before,.xl::after{animation:none}}
+@media print{.xl{display:none}}` : '';
 const BF_CSS = `.bf{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 12px;min-height:44px;padding:9px 14px;background:#FF4A1C;color:#0E1430;text-decoration:none;font-family:var(--f-text);font-stretch:104%;font-size:15px;line-height:1.3;text-align:center}
 .bf-tag{font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:17px;letter-spacing:.005em}
 .bf-t{font-weight:700}
@@ -546,7 +564,7 @@ function page(p) {
   // since our Google profile sends people to /book/.
   const graph = p.index ? [website, business, { '@type': 'WebPage', '@id': url + '#webpage', url, name: p.title, description: p.description, isPartOf: { '@id': ORIGIN + '/#website' }, about: { '@id': BIZ_ID }, inLanguage: 'en-US', dateModified: TODAY }, ...(p.ld || [])]
     : (p.ld && p.ld.length ? p.ld : null);
-  const css = p.css.join('\n') + '\n' + SITE_CSS + '\n' + BF_CSS + '\n' + DOCK_CSS + '\n.stf{display:block;width:max-content;margin:0 auto;padding:6px 10px 10px;font:11px/1 var(--f-text);letter-spacing:.08em;color:#7F88AE;text-decoration:none}.stf:hover,.stf:focus-visible{color:#fff}';
+  const css = p.css.join('\n') + '\n' + SITE_CSS + '\n' + BF_CSS + '\n' + XMAS_CSS + '\n' + DOCK_CSS + '\n.stf{display:block;width:max-content;margin:0 auto;padding:6px 10px 10px;font:11px/1 var(--f-text);letter-spacing:.08em;color:#7F88AE;text-decoration:none}.stf:hover,.stf:focus-visible{color:#fff}';
   const scripts = [assets['dc.js'], ...p.boards.map((b) => b.js), assets['apw.js']].concat(/ data-reel[ >=]/.test(p.body) ? [assets['reel.js']] : []).concat(/ data-hv[ >=]/.test(p.body) ? [assets['hv.js']] : []);
   const html = `<!doctype html>
 <html lang="en">
@@ -587,7 +605,7 @@ ${graph ? `<script type="application/ld+json">${ldjson({ '@context': 'https://sc
 </head>
 <body${(p.bodyClass || dock) ? ` class="${[p.bodyClass, dock ? 'has-dk' : ''].filter(Boolean).join(' ')}"` : ''}>
 ${gtmBody(p)}<a class="skip" href="#app">Skip to content</a>
-${BF_SKIP.has(p.route) ? '' : '[[bf:' + BF_BAR + '||]]'}
+${BF_SKIP.has(p.route) ? '' : '[[bf:' + BF_BAR + '||]]'}${BF_SKIP.has(p.route) ? '' : XMAS_BAR}
 <div id="app" data-board="${p.board}">${p.body}</div>
 <a class="stf" href="/crew/" rel="nofollow">staff</a>
 ${dock ? DOCK : ''}
