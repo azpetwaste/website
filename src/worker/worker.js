@@ -2148,6 +2148,8 @@ async function placeCustomer(env, c) {
     // Joe, Nov 21, 2026: nothing goes to the customer here. The day picked above is a first guess for the route.
     // The customer hears their day and time when the office sets both in the Field App (schedNotice).
     if (c.phone) await db(env, 'PATCH', 'leads?phone=eq.' + enc(c.phone) + '&status=in.(new,contacted,quoted)', { status: 'won', updated_at: new Date().toISOString() }, 'return=minimal');
+    // The new yard joins its day's route and the route is put in order again, with nothing sent to anyone.
+    if (patch.service_day != null) await autoRoute(env, [patch.service_day, patch.service_day2]);
   } catch (e) { console.error('place customer', e); }
 }
 
@@ -3612,6 +3614,9 @@ async function officeWeek(env, b) {
   // here has no time yet, so it hears nothing until the office sets one on the customer card.
   try { const t = await schedNoticeMany(env, change.map((x) => x[0].id), movedIds); out.emailed = t.emailed; out.texted = t.texted; }
   catch (e) { console.error('week notices', e); out.emailed = 0; out.texted = 0; }
+  // Always on: every day the plan touched (the days yards left and the days they joined) is put in order again, by itself.
+  // Order only, nothing is sent: the notices above are the existing ones and this adds none.
+  try { out.reordered = await autoRoute(env, change.flatMap(([c, a]) => [c.service_day, c.service_day2, a.service_day, a.service_day2])); } catch (e) { console.error('week order', e); }
   out.applied = true;
   return ok(out);
 }
@@ -4043,6 +4048,59 @@ function dayOrder(items, start, leg) {
   }
   return out;
 }
+/* ---------- Route order stays inside each city (Joe via Atlas, Dec 2, 2026) ----------
+   Juan runs one city on a day (Buckeye Tuesday, Litchfield Park Wednesday). So the order is worked out inside each city
+   and never mixes cities to save a mile. A day with one city is just dayOrder. A day with more than one runs each city
+   as a block (its own slots and shortest drive inside, dayOrder), and only the order of the blocks is chosen: the way
+   with the least driving, with a Morning house never behind an Afternoon house. The city comes from the ZIP code (ZIPS),
+   so Waddell and Citrus Park are one city, like their route area. This only orders stops. It never moves a house to
+   another day or another city, and it never tells a customer anything. */
+const cityOf = (c) => { const z = c && ZIPS[String(c.zip || '')]; return (z && z.area) || (c && c.area) || ''; };
+function cityDayOrder(items, start, leg) {
+  const names = [...new Set(items.map((x) => x.city || ''))];
+  if (names.length < 2) return dayOrder(items, start, leg);
+  const far = leg || lineMin, home = start && pinned(start) ? start : null;
+  const slotOf = (x) => (isTime(x.t) ? slotKey(x.t) : 3);
+  const perms = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map((q) => [x].concat(q))));
+  // Cities that have a Morning house go first when the drive does not say otherwise.
+  const first = (n) => Math.min(...items.filter((x) => (x.city || '') === n).map(slotOf));
+  names.sort((a, b) => first(a) - first(b) || String(a).localeCompare(String(b)));
+  const tryCities = (seq) => {
+    const out = [];
+    let at = home;
+    for (const n of seq) {
+      const part = dayOrder(items.filter((x) => (x.city || '') === n), at, leg);
+      out.push(...part);
+      for (let i = part.length - 1; i >= 0; i--) if (pinned(part[i])) { at = part[i]; break; }
+    }
+    let cost = 0, prev = home, behind = 0;
+    for (const x of out) { if (prev && pinned(x)) cost += far(prev, x); if (pinned(x)) prev = x; }
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) if (!out[i].exact && !out[j].exact && slotOf(out[i]) > slotOf(out[j])) behind++;
+    return { out, score: cost + behind * 600 };
+  };
+  const tries = names.length <= 4 ? perms(names) : [names];
+  let best = null;
+  for (const seq of tries) { const r = tryCities(seq); if (!best || r.score < best.score - 1e-9) best = r; }
+  return best.out;
+}
+// Always on: whenever a house is added, moved, paused or put back, or the office plans the week, the affected days put
+// their stops in order again by themselves. It looks at tomorrow and the next two weeks, only the weekdays named, and
+// only days that already have a route that has not started. A day with no route yet is built, and ordered, when it is
+// opened or at the night before run, the same way as before. On a day that has a route, planDay adds the house's visit
+// (by the usual rules: first visit date, pauses, skips) and orders the route. Nothing here texts or emails anyone:
+// planDay and reorderRoute never send, and no schedule notice is called from here.
+async function autoRoute(env, weekdays) {
+  const done = [];
+  try {
+    const want = new Set((weekdays || []).filter((d) => d != null && d !== '').map(Number));
+    if (!want.size) return done;
+    const e2 = await withSettings(env), today = azToday();
+    const have = await db(e2, 'GET', 'routes?day=gte.' + addDays(today, 1) + '&day=lte.' + addDays(today, BUILD_AHEAD) + '&select=day,status');
+    const days = [...new Set(have.filter((r) => (!r.status || r.status === 'planned') && want.has(weekday(r.day))).map((r) => r.day))].sort();
+    for (const d of days) await planDay(e2, d).then(() => done.push(d)).catch((e) => console.error('auto route', d, e && e.message));
+  } catch (e) { console.error('auto route', e && e.message); }
+  return done;
+}
 /* ---------- real road minutes between the day's houses (Google Routes API, Compute Route Matrix) ----------
    One call answers every leg of a day: the truck start and up to 24 houses (625 legs is Google's limit for a call).
    Google bills each leg: 10,000 a month are free, then $5 for each 1,000 (price list read December 1, 2026). So the
@@ -4106,7 +4164,7 @@ async function renumber(env, routeId) {
 const ORDER_V = 'v2';
 async function reorderRoute(env, routeId) {
   env = await withSettings(env);
-  const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,route_id,customer_id,day,code,status,position,customer:customers(lat,lng,address,stop_order)&order=position,id');
+  const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,route_id,customer_id,day,code,status,position,customer:customers(lat,lng,address,stop_order,zip,area)&order=position,id');
   const fixed = list.filter((x) => x.status !== 'scheduled'), wait = list.filter((x) => x.status === 'scheduled');
   if (!wait.length) return;
   const day = wait[0].day;
@@ -4118,17 +4176,20 @@ async function reorderRoute(env, routeId) {
   const last = fixed.filter((x) => x.customer && pinned(x.customer)).pop();
   const start = last ? { lat: last.customer.lat, lng: last.customer.lng } : routeStart(env);
   const r5 = (v) => (v == null ? '' : Math.round(v * 1e5) / 1e5);
+  // A day with more than one city keeps each city together (see cityDayOrder). The city only goes into what the order is
+  // worked out from on such a day, so a one city day keeps the order it already has.
+  const multi = new Set(rest.map((x) => cityOf(x.customer))).size > 1;
   const sig = ORDER_V + ';' + (start ? r5(start.lat) + ',' + r5(start.lng) : '') + ';' + set.map((x) => x.customer_id + ':' + x.customer.stop_order).join(',') + ';' +
-    rest.map((x) => [x.customer_id, r5(x.customer && x.customer.lat), r5(x.customer && x.customer.lng), times[x.id] || '', isExact(times, x.id) ? 'x' : ''].join(':')).sort().join(',');
+    rest.map((x) => [x.customer_id, r5(x.customer && x.customer.lat), r5(x.customer && x.customer.lng), times[x.id] || '', isExact(times, x.id) ? 'x' : '', multi ? 'c' + cityOf(x.customer) : ''].join(':')).sort().join(',');
   const sigKey = 'order:' + day + ':' + routeId;
   let was = null;
   try { was = ((await db(env, 'GET', 'settings?key=eq.' + enc(sigKey) + '&select=value'))[0] || {}).value || null; } catch (e) { }
-  const items = rest.map((x) => ({ row: x, lat: x.customer && x.customer.lat, lng: x.customer && x.customer.lng, t: times[x.id] || null, exact: isExact(times, x.id) }));
+  const items = rest.map((x) => ({ row: x, lat: x.customer && x.customer.lat, lng: x.customer && x.customer.lng, t: times[x.id] || null, exact: isExact(times, x.id), city: cityOf(x.customer) }));
   const pins = items.filter(pinned), roadPts = (start ? [start] : []).concat(pins), capTag = 'cap' + azToday().slice(0, 7) + ':' + (Math.max(0, Math.round(Number(env.ROAD_CAP)) || 9000));
   const hash = await sha(sig), mode = was && was.split('#')[0] === hash ? was.split('#')[1] || 'line' : null;
   if (mode && (mode === 'road' || mode === capTag || !roadCan(env, roadPts.length))) return;
   const why = {}, leg = await roadLegs(env, roadPts, why);
-  const order = set.map((x) => ({ row: x })).concat(dayOrder(items, start, leg));
+  const order = set.map((x) => ({ row: x })).concat(cityDayOrder(items, start, leg));
   const base = fixed.reduce((n, x) => Math.max(n, x.position < 9000 ? x.position : 0), 0);
   // One write for the whole route. A stop is found by its day and customer, which is unique.
   await db(env, 'POST', 'stops?on_conflict=day,customer_id', order.map((o, i) => ({ route_id: o.row.route_id, customer_id: o.row.customer_id, day: o.row.day, code: o.row.code, position: base + i + 1 })), 'resolution=merge-duplicates,return=minimal');
@@ -4370,7 +4431,7 @@ async function officeCustomerSave(env, b, s) {
   if (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) return fail(400, 'Bad customer.');
   const p = {};
   const timesOn = await schedOn(env), exOn = timesOn && await exactOn(env);
-  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + (timesOn ? ',service_time,service_time2' : '') + (exOn ? ',time_exact,time_exact2' : '')))[0];
+  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + ',pause_from,pause_until,stop_order,scooper_id,lat,lng,address' + (timesOn ? ',service_time,service_time2' : '') + (exOn ? ',time_exact,time_exact2' : '')))[0];
   if (!was) return fail(404, 'Customer not found.');
   // The office can fix a name, for one typed last name first or misspelled. Emails greet people by their first name.
   if ('name' in b && clean(b.name, 120) !== (was.name || '')) { if (clean(b.name, 120).length < 2) return fail(400, 'Type the customer\'s name.'); p.name = clean(b.name, 120); }
@@ -4462,6 +4523,17 @@ async function officeCustomerSave(env, b, s) {
       catch (e) { console.error('day notice', e); told = { mailed: false, text: 'none', error: true }; }
     }
   }
+  // Always on: a day moved, a pause, a place set by hand, a new scooper or a new map pin puts the days it touches in order
+  // again by itself. Order only: nothing is sent here. A pause also takes the house off the visits inside the pause.
+  try {
+    const route = ['service_day', 'service_day2', 'eow_week', 'stop_order', 'scooper_id', 'pause_from', 'pause_until', 'lat', 'lng', 'plan', 'status'].some((k) => k in p && (p[k] ?? null) !== (was[k] ?? null));
+    if (route && (was.status ? PAYING.includes(was.status) || was.status === 'paused' : true)) {
+      const nowP = Object.assign({}, was, p);
+      if (nowP.pause_from) await db(env, 'DELETE', 'stops?customer_id=eq.' + b.id + '&status=eq.scheduled&day=gt.' + azToday() + '&day=gte.' + nowP.pause_from + (nowP.pause_until ? '&day=lte.' + nowP.pause_until : ''), null, 'return=minimal');
+      const wd = (d) => (d == null ? [] : [d]);
+      await autoRoute(env, [].concat(wd(was.service_day), wd(was.service_day2), wd(nowP.service_day), wd(nowP.service_day2)));
+    }
+  } catch (e) { console.error('customer order', e); }
   return officeCustomer(env, b.id, told);
 }
 async function officePhoto(env, stopId) {
@@ -5461,6 +5533,8 @@ async function mePause(request, env, ctx) {
   const patch = { status: 'paused', pause_from: today, pause_until: addDays(until, -1), updated_at: new Date().toISOString() };
   await db(env, 'PATCH', 'customers?id=eq.' + x.u.id, patch, 'return=minimal');
   await db(env, 'DELETE', 'stops?customer_id=eq.' + x.u.id + '&status=eq.scheduled&day=gte.' + today + '&day=lt.' + until, null, 'return=minimal').catch((e) => console.error('pause cleanup', e));
+  // The days the pause empties are put in order again, with nothing sent.
+  await autoRoute(env, [c.service_day, c.service_day2]);
   const total = PLANS[c.plan] ? money(rowMonthly(c)) : 'the full month';
   const backDay = dateLabel(noonAZ(until)), billDay = paidTo ? dateLabel(new Date(paidTo * 1000)) : '';
   ctx.waitUntil(mail(env, owner(env), 'Paused: ' + c.name, [

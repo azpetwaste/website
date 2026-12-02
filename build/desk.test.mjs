@@ -1642,6 +1642,86 @@ if (!OLD) {
   await db.query(`delete from public.settings where key in ('route_start', 'route_start_label')`);
 }
 
+/* ---------- the route order stays inside each city and keeps itself in order (Joe via Atlas, Dec 2, 2026) ---------- */
+if (!OLD) {
+  console.log('\nAlways on route order: inside each city, nothing sent');
+  const addD = (d, n) => new Date(Date.parse(d + 'T19:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const wdOfD = (d) => new Date(d + 'T19:00:00Z').getUTCDay();
+  const D = addD(today, 4), wdD = wdOfD(D), otherWd = (wdD + 1) % 7;
+  await call('/api/office/team', 'POST', { name: 'Cora City', email: 'cora@example.com', phone: '623-555-0188', role: 'scooper' }, owner);
+  const cora = (await db.query(`select id from public.staff where email = 'cora@example.com'`)).rows[0].id;
+  await db.query(`insert into public.settings (key, value) values ('route_start', '33.4821,-112.5063') on conflict (key) do update set value = excluded.value`);
+  // Buckeye (85326) and Goodyear (85338) on one day. g_edge is a Goodyear house that sits right between the Buckeye
+  // houses, so the shortest drive by distance alone would weave it in. The route must keep each city together.
+  const C = {
+    b1: ['85326', 'buckeye', 33.4221, -112.5209], b2: ['85326', 'buckeye', 33.4308, -112.5541], b3: ['85326', 'buckeye', 33.3983, -112.5742],
+    g1: ['85338', 'goodyear', 33.4445, -112.3955], g2: ['85338', 'goodyear', 33.4112, -112.4547], g_edge: ['85338', 'goodyear', 33.4260, -112.5400]
+  }, CID = {};
+  for (const k of Object.keys(C)) {
+    CID[k] = await authUser('city-' + k + '@example.com');
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, lat, lng, scooper_id, service_day, service_time)
+      values ($1,$2,$3,'6235550400',$4,$5,$6,'week',1,'trialing',false,$7,$8,$9,$10,'08:00')`, [CID[k], 'city-' + k + '@example.com', 'City ' + k, k + ' Way', C[k][0], C[k][1], C[k][2], C[k][3], cora, wdD]);
+  }
+  const cname = Object.fromEntries(Object.keys(CID).map((k) => [CID[k], k]));
+  const area = (k) => C[k][1];
+  const seqOf = async (date) => (await db.query(`select s.customer_id from public.stops s join public.routes r on r.id = s.route_id where r.staff_id = $1 and s.day = $2 and s.status = 'scheduled' order by s.position, s.id`, [cora, date])).rows.map((x) => cname[x.customer_id]).join(' ');
+  const msgs = async () => Number((await db.query('select count(*) as n from public.messages')).rows[0].n);
+  const blocks = (seq) => { const a = seq.split(' ').map(area), runs = a.filter((x, i) => i === 0 || x !== a[i - 1]); return { runs, whole: new Set(a).size === runs.length }; };
+  const m0 = await msgs();
+  r = await call('/api/office/plan', 'POST', { date: D }, owner);
+  let seq = await seqOf(D);
+  ok('optimize on a day with two cities: all six houses are on the route', r.status === 200 && seq.split(' ').length === 6, { status: r.status, seq });
+  ok('each city is one block: the Goodyear house between the Buckeye houses is not woven in', blocks(seq).whole && blocks(seq).runs.length === 2, seq);
+  // Inside a block it is the shortest drive from where the block starts (brute force, straight lines times 1.35 like the app).
+  const R = 3958.8, rad = (x) => x * Math.PI / 180, mi = (a, b) => { const h = Math.sin(rad(b[2] - a[2]) / 2) ** 2 + Math.cos(rad(a[2])) * Math.cos(rad(b[2])) * Math.sin(rad(b[3] - a[3]) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const perm = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) => perm([...a.slice(0, i), ...a.slice(i + 1)]).map((q) => [x, ...q])));
+  const shortest = (from, keys) => { let best = null; for (const q of perm(keys)) { let t = 0, at = from; for (const k of q) { t += mi(at, C[k]); at = C[k]; } if (!best || t < best.t - 1e-9) best = { t, q }; } return best.q.join(' '); };
+  const order = seq.split(' '), firstCity = area(order[0]), part1 = order.slice(0, 3), part2 = order.slice(3);
+  const home = [0, 0, 33.4821, -112.5063];
+  ok('inside the first city the drive is the shortest from the truck start', part1.join(' ') === shortest(home, part1), { seq, want: shortest(home, part1) });
+  ok('inside the second city it is the shortest from where the first city ended', part2.join(' ') === shortest(C[part1[2]], part2), { seq, want: shortest(C[part1[2]], part2) });
+  { const orderCost = (list) => list.reduce((t, k, i) => t + (i === 0 ? mi(home, C[k]) : mi(C[list[i - 1]], C[k])), 0);
+    const bk = ['b1', 'b2', 'b3'], gk = ['g_edge', 'g2', 'g1'], bFirst = shortest(home, bk).split(' '), gFirst = shortest(home, gk).split(' ');
+    const a = bFirst.concat(shortest(C[bFirst[2]], gk).split(' ')), b = gFirst.concat(shortest(C[gFirst[2]], bk).split(' '));
+    ok('and the cities go in the order with the least driving', orderCost(seq.split(' ')) <= Math.min(orderCost(a), orderCost(b)) + 1e-6, { seq, a: a.join(' '), b: b.join(' ') }); }
+  ok('optimize sends nothing: no message of any kind was made', (await msgs()) === m0, { before: m0, after: await msgs() });
+  ok('and nobody was moved: every house still has the same weekday', (await db.query(`select count(*)::int as n from public.customers where scooper_id = $1 and service_day = $2`, [cora, wdD])).rows[0].n === 6);
+
+  // A morning house is never put behind an afternoon house, even when it would save driving.
+  r = await call('/api/office/customer', 'POST', { id: CID.b1, service_time: '13:00' }, owner);
+  seq = await seqOf(D);
+  ok('an Afternoon house goes after every Morning house, and each city is still one block', blocks(seq).whole && seq.split(' ').indexOf('b1') > Math.max(...['g_edge', 'g2', 'g1', 'b2', 'b3'].map((k) => seq.split(' ').indexOf(k))), seq);
+  await call('/api/office/customer', 'POST', { id: CID.b1, service_time: '08:00' }, owner);
+  await call('/api/office/plan', 'POST', { date: D }, owner);
+
+  // Always on: a house is moved onto the day by the office, with no button pressed.
+  const MV = await authUser('city-mv@example.com');
+  await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, lat, lng, scooper_id, service_day, service_time)
+    values ($1,'city-mv@example.com','City mv','6235550401','mv Way','85326','buckeye','week',1,'trialing',false,33.4015,-112.5600,$2,$3,null)`, [MV, cora, otherWd]);
+  cname[MV] = 'mv';
+  C.mv = ['85326', 'buckeye', 33.4015, -112.5600];
+  const m1 = await msgs();
+  r = await call('/api/office/customer', 'POST', { id: MV, service_day: wdD }, owner);
+  seq = await seqOf(D);
+  ok('moving a house to the day (no time yet, so nobody is told) puts it on the route in order by itself', r.status === 200 && seq.split(' ').includes('mv') && blocks(seq).whole, { status: r.status, seq });
+  ok('and that sent nothing', (await msgs()) === m1, { before: m1, after: await msgs() });
+  // A pause takes the house off the route, and the rest is put in order again.
+  const before = seq;
+  r = await call('/api/office/customer', 'POST', { id: MV, pause_from: addD(today, 1), pause_until: addD(D, 1) }, owner);
+  seq = await seqOf(D);
+  ok('pausing a house takes it off the days inside the pause and the rest stays in order, city by city', r.status === 200 && !seq.split(' ').includes('mv') && seq.split(' ').length === 6 && blocks(seq).whole, { before, seq });
+  ok('pausing sent nothing', (await msgs()) === m1, { before: m1, after: await msgs() });
+  // A house set by hand keeps its place first, and a new map pin puts the day in order again.
+  r = await call('/api/office/customer', 'POST', { id: CID.g2, stop_order: 1 }, owner);
+  seq = await seqOf(D);
+  ok('a place set by hand goes first and the rest is in order again, by itself', r.status === 200 && seq.startsWith('g2 '), seq);
+  r = await call('/api/office/customer', 'POST', { id: CID.g2, stop_order: '' }, owner);
+  seq = await seqOf(D);
+  ok('taking the place off puts the shortest city blocks back, by itself', r.status === 200 && blocks(seq).whole && blocks(seq).runs.length === 2, seq);
+  ok('none of that sent a message', (await msgs()) === m1, { before: m1, after: await msgs() });
+  await db.query(`delete from public.settings where key in ('route_start', 'route_start_label')`);
+}
+
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
 await db.end();
 globalThis.fetch = realFetch;
