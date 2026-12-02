@@ -44,6 +44,8 @@ const CONSENT = {
   // consent must be separate"). Joe, Nov 17, 2026: the deals box came out of My Yard too, so no screen asks for deals texts
   // and nothing turns texts_deals on. A deals box that ever comes back must be its own unchecked box, never part of the visit box.
   visit: 'Text me about my visits. Setting your day, night before reminders, on the way, and your gate photo. About 2 to 4 texts a visit.',
+  // Dec 2, 2026: the /book sign up card (pre-checked). The words the customer saw are what the log keeps.
+  signup: 'Get texts so you know when we\'re coming, get gate reminders, and see your done photo. By checking this, you agree to get service texts from Arizona Pet Waste (visit reminders, on-the-way alerts, gate photos). Msg & data rates may apply. Msg frequency varies. Reply STOP to opt out, HELP for help.',
   deals: 'Text me deals too. Up to 4 texts a month.',
   fine: 'By checking the box, you agree to get texts from Arizona Pet Waste at the number above. Message and data rates may apply. Reply STOP to stop or HELP for help. You do not have to agree to texts to book. See our Text Terms and Privacy Policy.'
 };
@@ -752,7 +754,7 @@ async function checkout(request, env, ctx) {
   const ua = clean(request.headers.get('user-agent'), 300);
   const page = clean(b.page, 120);
   await db(env, 'POST', 'consent_log', [
-    { user_id: u.id, email: u.email, phone, kind: 'texts_visit', granted: !!b.textsVisit, text_shown: CONSENT.visit + ' ' + CONSENT.fine, page, ip, user_agent: ua },
+    { user_id: u.id, email: u.email, phone, kind: 'texts_visit', granted: !!b.textsVisit, text_shown: CONSENT.signup, page, ip, user_agent: ua },
     { user_id: u.id, email: u.email, phone, kind: 'texts_deals', granted: false, text_shown: 'Not asked at sign up.', page, ip, user_agent: ua }
   ], 'return=minimal');
 
@@ -1895,7 +1897,7 @@ async function signupRequest(request, env, ctx) {
     'Plan: ' + PLANS[b.plan].name + ', ' + dogs + (dogs === 1 ? ' dog, ' : ' dogs, ') + money(total) + ' a month',
     'Billing they saw: ' + billText(bill),
     'Visit texts: ' + (b.textsVisit ? 'yes' : 'no') + '. Deals texts: ' + (b.textsDeals ? 'yes' : 'no'),
-    'Text consent shown: ' + CONSENT.visit + ' ' + CONSENT.fine,
+    'Text consent shown: ' + CONSENT.signup,
     'Page: ' + clean(b.page, 120)
   ].join('\n'));
   const kept = sbLive(env) ? await addLead(env, { kind: 'signup_request', name, email, phone, address, zip,
@@ -1936,7 +1938,7 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
     what
   ].concat(last ? [last] : [], [
     'Visit texts: ' + (b.textsVisit ? 'yes' : 'no'),
-    'Text consent shown: ' + CONSENT.visit + ' ' + CONSENT.fine,
+    'Text consent shown: ' + CONSENT.signup,
     'Page: ' + clean(b.page, 120)
   ]).join('\n'));
   const kept = sbLive(env) ? await addLead(env, { kind: 'signup_request', name, email, phone, address, zip,
