@@ -2133,6 +2133,19 @@ head('Abandoned checkout: the same email comes back later with no sign in. One c
   T.customers.length = 0; T.consent_log.length = 0; T.errors.length = 0; mails.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; reset(); }
 
 /* ---------- every Stripe request against Stripe's own field list (optional) ---------- */
+/* ---------- route order (Joe via Atlas, Dec 2, 2026) ---------- */
+head('Route order: stays inside each city, keeps itself in order, and never sends anything');
+{ const wsrc = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8');
+  const fn = (name) => { const i = wsrc.indexOf('function ' + name + '('); let d = 0, k = wsrc.indexOf('{', i); const from = k; for (; k < wsrc.length; k++) { if (wsrc[k] === '{') d++; if (wsrc[k] === '}' && --d === 0) break; } return wsrc.slice(from, k + 1); };
+  const noSend = /schedNotice|sendText|mail\(|brandMail|messages|nightRun|tellGate/;
+  ok('the city ordering has the work in it', /cityOf\(/.test(wsrc) && fn('cityDayOrder').includes('dayOrder('));
+  ok('ordering a route by city sends nothing: no notice, text or email in cityDayOrder or autoRoute', !noSend.test(fn('cityDayOrder')) && !noSend.test(fn('autoRoute')));
+  ok('ordering never changes a weekday: neither function writes to customers', !/customers/.test(fn('cityDayOrder')) && !/'(PATCH|POST)'/.test(fn('autoRoute')));
+  ok('reorderRoute uses the city order', fn('reorderRoute').includes('cityDayOrder('));
+  ok('a new sign up, the week plan, a customer save and a pause each put the days in order again', ['placeCustomer', 'officeWeek', 'officeCustomerSave', 'mePause'].every((n) => fn(n).includes('autoRoute(')));
+  ok('the pre plan builds and orders every day it plans', /await planDay\(env, d\.date\);\s*\n\s*for \(const r of await db\(env, 'GET', 'routes\?day=eq\.' \+ d\.date/.test(wsrc));
+}
+
 /* ---------- prices ---------- */
 head('Prices (Joe, Nov 18, 2026): one file, the numbers he set, new Stripe prices for new sign ups, and a plan from before keeps its price');
 { const wsrc = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8');
