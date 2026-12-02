@@ -1722,6 +1722,54 @@ if (!OLD) {
   await db.query(`delete from public.settings where key in ('route_start', 'route_start_label')`);
 }
 
+
+/* ---------- city-first sign up (Joe via Atlas, Dec 2, 2026) ---------- */
+if (!OLD) {
+  console.log('\nCity-first sign up: the city day first, nearest yards only on that day');
+  const settle = async () => { while (waits.length) await Promise.all(waits.splice(0)); };
+  const signUp = async (email, name, zip, area, plan, pin) => {
+    const id = await authUser(email);
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, lat, lng) values ($1,$2,$3,'6235550500','City First St',$4,$5,$6,1,'checkout',true,$7,$8)`, [id, email, name, zip, area, plan, pin ? pin[0] : null, pin ? pin[1] : null]);
+    const evt = JSON.stringify({ type: 'customer.subscription.created', data: { object: { id: 'sub_cf_' + email.slice(0, 8), customer: 'cus_cf_' + email.slice(0, 8), status: 'trialing', metadata: { user_id: id } } } });
+    const t = Math.floor(Date.now() / 1000);
+    env.STRIPE_WEBHOOK_SECRET = env.STRIPE_WEBHOOK_SECRET || 'whsec_test';
+    env.STRIPE_SECRET_KEY = env.STRIPE_SECRET_KEY || 'sk_test_1';
+    const sig = crypto.createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(t + '.' + evt).digest('hex');
+    await worker.fetch(new Request('https://arizonapetwaste.com/api/stripe-webhook', { method: 'POST', body: evt, headers: { 'stripe-signature': 't=' + t + ',v1=' + sig } }), env, ctx);
+    await settle();
+    return (await db.query('select * from public.customers where id = $1', [id])).rows[0];
+  };
+  const msgN = async () => Number((await db.query('select count(*) as n from public.messages')).rows[0].n);
+  // A Buckeye yard already on Tuesday, close to the Census pin the new sign ups will get (33.4801, -112.5501).
+  const bDay = await authUser('cityfirst-b@example.com');
+  await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, lat, lng, service_day, service_time, scooper_id)
+    values ($1,'cityfirst-b@example.com','Cityfirst Buckeye','6235550501','B Yard','85326','buckeye','week',1,'trialing',false,33.4780,-112.5520,2,'08:00',$2)`, [bDay, maria.id]);
+  const beforeDay = (await db.query('select service_day, service_time from public.customers where id = $1', [bDay])).rows[0];
+  // Fill area_days directly. The office area save would also give a day to houses that have none, so it is not used here.
+  await db.query(`insert into public.area_days (area, day) values ('goodyear',1),('buckeye',2),('litchfield',3),('citrus',3)
+    on conflict (area) do update set day = excluded.day`);
+  const m0 = await msgN();
+  const gy = await signUp('cityfirst-g@example.com', 'Cityfirst Goodyear', '85338', 'goodyear', 'week');
+  ok('a Goodyear sign up near a Tuesday Buckeye yard gets Monday, Goodyear\'s day, not Tuesday', gy.status === 'trialing' && gy.service_day === 1, { day: gy.service_day, lat: gy.lat, lng: gy.lng, status: gy.status });
+  ok('the existing Buckeye yard kept its Tuesday and its time', (await db.query('select service_day, service_time from public.customers where id = $1', [bDay])).rows[0].service_day === 2
+    && (await db.query('select service_time from public.customers where id = $1', [bDay])).rows[0].service_time === beforeDay.service_time);
+  const gy2 = await signUp('cityfirst-g2@example.com', 'Cityfirst Goodyear Two', '85395', 'goodyear', 'week');
+  ok('a second Goodyear sign up also lands on Monday, and can match the first Goodyear yard\'s scooper', gy2.service_day === 1, { day: gy2.service_day, scooper: gy2.scooper_id, first: gy.scooper_id });
+  const wad = await signUp('cityfirst-w@example.com', 'Cityfirst Waddell', '85355', 'citrus', 'eow');
+  ok('a Waddell sign up gets Wednesday, Citrus Park\'s day', wad.service_day === 3, { day: wad.service_day, eow: wad.eow_week });
+  const kinds = (await db.query(`select kind, channel, count(*)::int as n from public.messages where customer_id in ($1,$2,$3) group by 1,2 order by 1,2`, [gy.id, gy2.id, wad.id])).rows;
+  ok('those sign ups sent no day, change or night-before message (a welcome email from booking is the usual one, not a schedule notice)',
+    kinds.every((x) => x.kind === 'welcome' && x.channel === 'email') &&
+    (await db.query(`select count(*)::int as n from public.messages where kind in ('day_set','visit_change','night_before') and customer_id in ($1,$2,$3)`, [gy.id, gy2.id, wad.id])).rows[0].n === 0, kinds);
+  // Unmapped city: the old closest-yard rule.
+  const px = await signUp('cityfirst-x@example.com', 'Cityfirst Other', '85326', 'phoenix', 'week', [33.4779, -112.5521]);
+  ok('an unmapped city still joins the closest yard within 4 miles (the Tuesday Buckeye yard)', px.service_day === 2, { day: px.service_day, area: px.area });
+  // Empty area_days still uses the built-in city days.
+  await db.query('delete from public.area_days');
+  const lp = await signUp('cityfirst-l@example.com', 'Cityfirst Litchfield', '85340', 'litchfield', 'week');
+  ok('with no area_days row, a Litchfield Park sign up still gets Wednesday from the built-in city days', lp.service_day === 3, { day: lp.service_day });
+}
+
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
 await db.end();
 globalThis.fetch = realFetch;

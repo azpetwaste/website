@@ -2146,6 +2146,16 @@ head('Route order: stays inside each city, keeps itself in order, and never send
   ok('the pre plan builds and orders every day it plans', /await planDay\(env, d\.date\);\s*\n\s*for \(const r of await db\(env, 'GET', 'routes\?day=eq\.' \+ d\.date/.test(wsrc));
 }
 
+/* ---------- city-first sign up (Joe via Atlas, Dec 2, 2026) ---------- */
+head('City-first sign up: the city day first, nearest yards only on that day, nothing sent');
+{ const wsrc = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8');
+  const fn = (name) => { const i = wsrc.indexOf('function ' + name + '('); let d = 0, k = wsrc.indexOf('{', i); const from = k; for (; k < wsrc.length; k++) { if (wsrc[k] === '{') d++; if (wsrc[k] === '}' && --d === 0) break; } return wsrc.slice(from, k + 1); };
+  ok('the city days are in the server: Goodyear 1, Buckeye 2, Litchfield Park and Citrus 3', /goodyear:\s*1/.test(wsrc) && /buckeye:\s*2/.test(wsrc) && /litchfield:\s*3/.test(wsrc) && /citrus:\s*3/.test(wsrc));
+  ok('placeCustomer uses pickSignupDay and the city day from area_days or CITY_DAYS', fn('placeCustomer').includes('pickSignupDay(') && fn('placeCustomer').includes('areaDay(') && fn('placeCustomer').includes('areaOf('));
+  ok('pickSignupDay only matches yards already on the city day, and an unmapped city still uses nearSlot on every day', fn('pickSignupDay').includes('x.service_day === cityDay') && fn('pickSignupDay').includes('nearSlot(others,'));
+  ok('placing a sign up sends nothing: no notice, text or email is called from pickSignupDay or placeCustomer', !/schedNotice\(|sendText\(|mail\(|brandMail\(|nightRun\(|tellGate\(/.test(fn('pickSignupDay')) && !/schedNotice\(|sendText\(|mail\(|brandMail\(|nightRun\(|tellGate\(/.test(fn('placeCustomer')));
+}
+
 /* ---------- prices ---------- */
 head('Prices (Joe, Nov 18, 2026): one file, the numbers he set, new Stripe prices for new sign ups, and a plan from before keeps its price');
 { const wsrc = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8');

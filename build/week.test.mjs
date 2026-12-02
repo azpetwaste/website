@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const tmp = path.join(os.tmpdir(), 'apw-week-' + process.pid + '.mjs');
-fs.writeFileSync(tmp, fs.readFileSync(path.join(ROOT, 'src/worker/worker.js'), 'utf8') + '\nexport { weekPlan, nearSlot, shortOrder, pathMiles, miles, ZIPS, prePlan };\n');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(ROOT, 'src/worker/worker.js'), 'utf8') + '\nexport { weekPlan, nearSlot, shortOrder, pathMiles, miles, ZIPS, prePlan, pickSignupDay, CITY_DAYS, areaOf };\n');
 const W = await import(tmp);
 fs.unlinkSync(tmp);
 let pass = 0, fail = 0;
@@ -219,5 +219,40 @@ console.log('\nThe shortest drive');
   const big = mix(120), pb = W.weekPlan(big, [], 30, [1, 2, 4, 5], null, true), Lb = look(big, pb, 30, [1, 2, 4, 5]);
   ok('120 houses on four picked days: every day used, none over the limit', !Lb.bad && Lb.most <= 30 && [...new Set(pb.slots.map((s) => s.day))].length === 4, { most: Lb.most, days: Lb.days.length });
 }
+
+console.log('\nA new sign up gets its city day first (Joe via Atlas, Dec 2, 2026)');
+{
+  const DAYS = [1, 2, 3, 4, 5], cap = 20;
+  ok('the city days are Goodyear Monday, Buckeye Tuesday, Litchfield Park and Citrus/Waddell Wednesday', W.CITY_DAYS.goodyear === 1 && W.CITY_DAYS.buckeye === 2 && W.CITY_DAYS.litchfield === 3 && W.CITY_DAYS.citrus === 3);
+  ok('Waddell (85355) is the Citrus Park city', W.areaOf({ zip: '85355' }) === 'citrus' && W.areaOf({ zip: '85340' }) === 'litchfield' && W.areaOf({ zip: '85338' }) === 'goodyear');
+  ok('the city the customer picked wins over the ZIP', W.areaOf({ area: 'buckeye', zip: '85340' }) === 'buckeye');
+  ok('an unmapped ZIP has no city', W.areaOf({ zip: '85001' }) === '' && W.areaOf({}) === '');
+  // A Goodyear house sits within 4 miles of a Buckeye yard on Tuesday. City first keeps it on Monday.
+  const tue = { id: 'b1', zip: '85326', area: 'buckeye', plan: 'week', lat: 33.4308, lng: -112.5541, service_day: 2, scooper_id: 'juan' };
+  const gy = { id: 'g1', zip: '85338', area: 'goodyear', plan: 'week', lat: 33.4290, lng: -112.5400 };
+  const oldWay = W.nearSlot([tue], gy, 'week', cap, DAYS);
+  const cityFirst = W.pickSignupDay(gy, [tue], cap, DAYS, W.CITY_DAYS.goodyear);
+  ok('the old closest-yard rule would have put this Goodyear house on Tuesday', oldWay && oldWay.service_day === 2, oldWay);
+  ok('city first puts it on Monday, Goodyear\'s day, and does not follow the Buckeye yard', cityFirst && cityFirst.service_day === 1 && cityFirst.scooper_id == null, JSON.stringify(cityFirst));
+  // A second Goodyear house near the first one on Monday takes that scooper.
+  const mon = { id: 'g0', zip: '85338', area: 'goodyear', plan: 'week', lat: 33.4445, lng: -112.3955, service_day: 1, scooper_id: 'juan' };
+  const gy2 = { id: 'g2', zip: '85395', area: 'goodyear', plan: 'week', lat: 33.4460, lng: -112.3970 };
+  const match = W.pickSignupDay(gy2, [tue, mon], cap, DAYS, W.CITY_DAYS.goodyear);
+  ok('nearest-yard matching still runs, but only among yards already on Monday', match && match.service_day === 1 && match.scooper_id === 'juan', JSON.stringify(match));
+  // Cap: Monday is full, Tuesday has room and a close yard. The new Goodyear house waits; it does not jump to Tuesday.
+  const fullMon = Array.from({ length: 20 }, (_, i) => ({ id: 'm' + i, zip: '85338', plan: 'week', lat: 33.44, lng: -112.39, service_day: 1, scooper_id: 'juan' }));
+  const wait = W.pickSignupDay(gy2, fullMon.concat([tue]), 20, DAYS, W.CITY_DAYS.goodyear);
+  ok('a full city day is not offered, even when another city\'s day has a close yard with room', wait === null, wait);
+  // Unmapped city: the old closest-yard rule, any day.
+  const other = { id: 'x1', zip: '85001', area: 'phoenix', plan: 'week', lat: 33.4308, lng: -112.5540 };
+  const unmapped = W.pickSignupDay(other, [tue], cap, DAYS, null);
+  ok('an unmapped city still joins the closest yard within 4 miles, on that yard\'s day', unmapped && unmapped.service_day === 2 && unmapped.scooper_id === 'juan', JSON.stringify(unmapped));
+  const lp = { id: 'l1', zip: '85340', area: 'litchfield', plan: 'week', lat: 33.5022, lng: -112.3307 };
+  ok('a Litchfield Park house with no nearby yard on Wednesday still gets Wednesday', W.pickSignupDay(lp, [tue], cap, DAYS, 3).service_day === 3);
+  const wad = { id: 'w1', zip: '85355', area: 'citrus', plan: 'eow', lat: 33.5600, lng: -112.4262 };
+  const wday = W.pickSignupDay(wad, [], cap, DAYS, 3);
+  ok('a Waddell house gets Wednesday, Citrus Park\'s day, and an every-other-week house gets week 0', wday && wday.service_day === 3 && wday.eow_week === 0, JSON.stringify(wday));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -13,7 +13,7 @@ Read this before you change `src/worker/worker.js`, `static/crew/index.html` or 
   One scooper gets one part of town, days are even, twice a week yards get two days with a gap, every other week yards alternate weeks (`eow_week`).
 - **Limit per scooper per day**: `STOPS_PER_DAY` (default 30, Joe said 20 to 40). **Days we scoop**: `WORK_DAYS` (default `1,2,3,4,5`). Both are optional Cloudflare settings and can be typed in the Week tab.
 - **Daily route order**: `planDay` now puts each scooper's stops in the shortest driving order (`shortOrder`: closest next, then 2-opt on a distance table). A `stop_order` set by the office still wins. `ROUTE_START` = `lat,lng` is where the truck starts.
-- **New sign ups**: `placeCustomer` first tries the day and scooper of the closest yards (within 4 miles) that have room (`nearSlot`), then the area day. The customer gets an email with the day.
+- **New sign ups**: `placeCustomer` picks the city's day first (Goodyear Mon, Buckeye Tue, Litchfield Park and Citrus/Waddell Wed; `CITY_DAYS` and `area_days`). Nearest-yard matching (within 4 miles, `nearSlot`) only runs among yards already on that city's day. An unmapped ZIP or city still uses the closest yard on any day that has room. Nothing is sent here. The customer hears their day when the office sets day and time.
 - **Sample week with no sign in**: `/crew/?demo`, Week tab, calls `GET /api/demo/week?n=500&cap=30`. Made up yards, same code, nothing saved.
 - **Dog count**: the customer screen in the office has "Dogs on the plan". Saving it changes the extra dog line in Stripe (`setDogs`, no charge that day) and emails the customer.
 - **Unpaid customers** (`past_due`) stay off new routes. `planDay` returns `unpaid` and `overCap`.
