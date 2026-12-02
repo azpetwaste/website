@@ -2115,20 +2115,14 @@ async function placeCustomer(env, c) {
     const patch = {};
     if (c.lat == null) { const g = await geocode(c.address, c.zip); if (g) Object.assign(patch, g); }
     if (c.service_day == null) {
-      // First choice: the day and scooper of the closest yards that still have room. Then the area's day.
+      // City first (Joe, Dec 2, 2026): the city's day, then nearest yards already on that day. An unmapped city
+      // still uses the closest yard within 4 miles on any day. A full day stays full: the yard waits in
+      // "New sign ups with no day yet" on the Schedule tab and the office picks the day. Nothing is sent here.
       const pin = patch.lat != null ? patch : (c.lat != null ? c : null);
-      const near = pin ? nearSlot(await weekRows(env, '&service_day=not.is.null&lat=not.is.null&id=neq.' + c.id), pin, c.plan, dayCap(env), workDays(env)) : null;
-      if (near) Object.assign(patch, near);
-      else if (c.area) {
-        const a = (await db(env, 'GET', 'area_days?area=eq.' + enc(c.area) + '&select=day'))[0];
-        if (a) {
-          // The area's day is only used while it has room. A full day stays full: the yard waits in
-          // "New sign ups with no day yet" on the Schedule tab and the office picks the day.
-          const sid = await defaultScooper(env);
-          const there = (await weekRows(env, '&or=(service_day.eq.' + a.day + ',service_day2.eq.' + a.day + ')&id=neq.' + c.id)).filter((x) => !x.scooper_id || x.scooper_id === sid);
-          if (weekYards(there.concat([{ plan: c.plan, eow_week: 0 }])) <= dayCap(env)) { patch.service_day = a.day; if (c.plan === 'eow') patch.eow_week = 0; }
-        }
-      }
+      const here = Object.assign({}, c, pin && pin.lat != null ? { lat: pin.lat, lng: pin.lng } : {});
+      const others = await weekRows(env, '&service_day=not.is.null&lat=not.is.null&id=neq.' + c.id);
+      const picked = pickSignupDay(here, others, dayCap(env), workDays(env), await areaDay(env, areaOf(here)));
+      if (picked) Object.assign(patch, picked);
     }
     if (Object.keys(patch).length) await db(env, 'PATCH', 'customers?id=eq.' + c.id, patch, 'return=minimal');
     // Look again after saving. Two sign ups in the same instant can both see the last open spot. The one that finds the
@@ -3367,6 +3361,37 @@ const visitLoad = (c) => (c.plan === 'eow' ? 0.5 : 1);
 // Yards a scooper really visits on one day: every other week yards only come up on their own week.
 const weekYards = (mine) => { const e = mine.filter((c) => c.plan === 'eow'); const odd = e.filter((c) => c.eow_week === 1).length; return mine.length - e.length + Math.max(odd, e.length - odd); };
 const pairDay = (days, i) => days[(i + Math.ceil(days.length / 2)) % days.length];
+
+// Joe via Atlas, Dec 2, 2026: a new sign up gets its city's day first. Goodyear is Monday, Buckeye is Tuesday,
+// Litchfield Park and Citrus Park / Waddell are Wednesday. The office table (area_days) can change a city, and these
+// are the days when that table has no row. Nearest-yard matching (within 4 miles) only runs among yards already on
+// that city's day, to pick a scooper and the every-other-week side. An unmapped ZIP or city still uses the old rule:
+// the closest yard within 4 miles, on any day that has room.
+const CITY_DAYS = { goodyear: 1, buckeye: 2, litchfield: 3, citrus: 3 };
+const areaOf = (c) => (c && c.area) || (ZIPS[String((c && c.zip) || '')] || {}).area || '';
+async function areaDay(env, area) {
+  if (!area) return null;
+  const a = (await db(env, 'GET', 'area_days?area=eq.' + enc(area) + '&select=day'))[0];
+  if (a && a.day != null) return Number(a.day);
+  return CITY_DAYS[area] != null ? CITY_DAYS[area] : null;
+}
+// Picks the day (and scooper) for a new sign up. cityDay is the city's weekday, or null when the city is not mapped.
+// others are booked yards that already have a day and a map pin. Answers a patch, or null if the city's day is full.
+function pickSignupDay(c, others, cap, days, cityDay) {
+  const pin = c && c.lat != null && c.lng != null ? c : null;
+  if (cityDay != null) {
+    const near = pin ? nearSlot(others.filter((x) => x.service_day === cityDay), pin, c.plan, cap, days) : null;
+    if (near && near.service_day === cityDay) return near;
+    const there = others.filter((x) => x.service_day === cityDay || x.service_day2 === cityDay);
+    if (weekYards(there.concat([{ plan: c.plan, eow_week: 0 }])) <= cap) {
+      const out = { service_day: cityDay };
+      if (c.plan === 'eow') out.eow_week = 0;
+      return out;
+    }
+    return null;
+  }
+  return pin ? nearSlot(others, pin, c.plan, cap, days) : null;
+}
 
 // A new yard joins the closest yards (within 4 miles) whose day still has room.
 function nearSlot(others, pin, plan, cap, days) {
