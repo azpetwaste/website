@@ -1029,12 +1029,11 @@ class Component extends DCLogic {
       }),
       dogsMore: s.dogs >= 4,
       dogMoreOpts: [4, 5, 6].map((n) => ({ label: n + ' dogs', on: yes(s.dogs === n), pick: () => this.setState({ dogs: n }) })),
-      // How often: four rows. A plan shows its week price big, with what we bill a month. Just once shows where it
-      // starts. Weekly is the one we point people to.
+      // How often: four rows. A plan shows its month price. Just once shows where it starts. Weekly is the one we point people to.
       plans: ['twice', 'week', 'eow', 'once'].map((id) => {
         const row = { name: names[id], on: yes(s.plan === id), pick: () => this.setState({ plan: id }), tag: id === 'week' ? 'block' : 'none' };
         if (id === 'once') return Object.assign(row, { month: 'No plan. Price depends on job size.', week: '$' + this._price('once'), unit: 'starts at' });
-        return Object.assign(row, { month: '$' + this._price(id, s.dogs) + ' a month', week: '$' + this._week(id, s.dogs), unit: 'a week' });
+        return Object.assign(row, { month: 'Billed once a month', week: '$' + this._price(id, s.dogs), unit: 'a month' });
       }),
       isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once'),
       hasTown: !!cityNow, townLine: cityNow ? 'Good news. We scoop in ' + cityNow.label + '.' : '',

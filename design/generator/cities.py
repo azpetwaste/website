@@ -30,7 +30,7 @@ def faqs(town, local, disposal=None):
 BUCKEYE_TRASH = ('Bag it, tie the bag, and put it in your trash cart. Buckeye wants all trash bagged and tied, '
                  'and dog poop never goes in the recycle cart. On our visits, we bag it and haul it away for you.')
 
-INTRO = 'Arizona Pet Waste picks up dog poop in %s every week and hauls it away. We text you the night before, let you watch our truck on a live map, and send you a photo of your latched gate when we leave.'
+INTRO = 'Arizona Pet Waste picks up dog poop in %s every week and hauls it away. We text you the night before and send you a photo of your latched gate when we leave.'
 
 B = ('CityBuckeye.dc.html', 'Buckeye')
 V = ('CityVerrado.dc.html', 'Verrado')
@@ -154,7 +154,7 @@ CITIES = [
         # Waddell, AZ 85355. Every fact here was checked on November 16, 2026. The sources are in research/waddell-sources.md.
         file=W[0], id='w', area='waddell', name='Waddell', eyebrow='Waddell, AZ · ZIP 85355', h='12600',
         intro='Arizona Pet Waste scoops dog poop at homes all over Waddell, AZ every week and hauls it away. '
-              'You get a text the night before, a live map of our truck, and a photo of your latched gate when we leave.',
+              'You get a text the night before and a photo of your latched gate when we leave.',
         map_h2='We cover all of Waddell, AZ',
         where='Every home. Every street. Waddell is ZIP 85355, and we scoop all of it.',
         why_h2='Why Waddell yards need weekly pickup',

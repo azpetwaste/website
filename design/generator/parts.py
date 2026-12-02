@@ -104,12 +104,12 @@ PRICE_METHODS = r"""  _price(id, dogs) {
         id: id,
         name: names[id],
         price: '$' + this._price(id, s.dogs),
-        per: 'About $' + this._per(id, s.dogs) + ' a visit',
-        week: '$' + this._week(id, s.dogs),
+        per: '$' + this._price(id, s.dogs) + ' a month',
+        week: '$' + this._price(id, s.dogs),
         month: '$' + this._price(id, s.dogs) + ' a month',
         on: on,
         pick: () => this.setState({ plan: id }),
-        aria: names[id] + ', about $' + this._week(id, s.dogs) + ' a week, billed $' + this._price(id, s.dogs) + ' a month',
+        aria: names[id] + ', $' + this._price(id, s.dogs) + ' a month',
         cal: this._cal(id, onBand),
         border: on ? '#FF4A1C' : (onBand ? 'rgba(255,255,255,.18)' : 'var(--field)'),
         bg: on ? 'rgba(255,74,28,.12)' : 'transparent',
@@ -235,8 +235,8 @@ MAP_CHIPS = '''  <div class="mchips" role="group" aria-label="Towns we scoop">
 from scene import saguaro, agave, barrel  # noqa: E402
 
 # The price in one breath. Used wherever a page says what weekly pickup costs, so the words and the numbers never drift.
-SAY_PRICE = 'Weekly pickup is about %s a week for 2 dogs. We bill it once a month: %s. One dog is %s a month.' % (
-    usd(week('week', 2)), usd(month('week', 2)), usd(month('week', 1)))
+SAY_PRICE = 'Weekly pickup is %s a month for 2 dogs. One dog is %s a month. We bill once a month.' % (
+    usd(month('week', 2)), usd(month('week', 1)))
 
 FAQ_ITEMS = [
     ('[[bf:What is the Black Friday sale?||Is there a contract?]]', '[[bf:Sign up by November 30 and your first month is free. The sale ends at midnight on November 30.||No. Plans are month to month, so you can cancel anytime.]]'),
@@ -258,7 +258,7 @@ FAQ_ITEMS = [
     ('Can I pause while we are away?', 'Yes. After your first 60 days, you can pause for up to 120 days in My Yard. You don’t pay while you are paused. Before then, use a free skip.'),
     ('How do I cancel?', '[[self:Tap cancel in My Yard. There is no long term contract and no phone call.||Call or text 623.309.6104 and we cancel it for you. There is no long term contract and no fee to cancel.]]'),
     ('What if I get another dog?', 'Text us, or we will see on our next visit. We update your plan to match and email you the new price. It starts with your next bill. On the weekly plan, 3 dogs are %s a month. Every price is on our pricing page.' % usd(month('week', 3))),
-    ('What is My Yard?', 'My Yard is your account on our site. Sign in with your email and a 6 digit code. No password. [[self:You can see your next visits, skip a visit, pause, see your bills and gate photos, change your card, or cancel.||You can see your next visits and gate photos, skip a visit, or pause. On your visit day, tap See our truck. To change your card or cancel, call or text 623.309.6104.]]'),
+    ('What is My Yard?', 'My Yard is your account on our site. Sign in with your email and a 6 digit code. No password. [[self:You can see your next visits, skip a visit, pause, see your bills and gate photos, change your card, or cancel.||You can see your next visits and gate photos, skip a visit, or pause. To change your card or cancel, call or text 623.309.6104.]]'),
     ('Is my card safe?', 'Yes. You pay through Stripe, the same checkout big stores use. Stripe keeps your card. We never see or store your card number.'),
     ('How do I see my bills?', '[[self:Sign in to My Yard. Every bill is there, and you can open or save each one.||Call or text 623.309.6104 and we send you any bill.]]'),
     ('My yard is rock, not grass.', 'Rock can hide poop. So we rake rock yards with a wide metal rake.'),
@@ -317,25 +317,24 @@ SKYLINE = ('<svg viewBox="0 0 1170 130" preserveAspectRatio="xMidYMax slice" ari
 # prices, the free deodorizing line and one Book now button. The home page, every town page and /pricing/ show the same
 # card. It is plain HTML with the prices for 2 dogs. The whole price table rides along in data-rc, and a few lines in
 # src/runtime/apw.js (priceCard) move the prices, the dog pictures and the Book now link when a dog is added or taken off.
-# The week price is the big number and the month price sits right next to it, as always.
+# The month price is the big number. We do not show a per-week breakdown (Joe, Dec 1, 2026).
 
-# The deodorizing line (Joe, Nov 18, 2026): shown wherever prices show. The crossed out price, the $0, the FREE tag and
-# the words under it are his, and they live in src/prices.json ("deodorizing"). The slash through the old price is red.
+# The deodorizing line (Joe, Dec 1, 2026): plain "Free deodorizing every visit", no crossed-out price and no limited-time wording.
+# The FREE tag and the words under it live in src/prices.json ("deodorizing").
 _DZ = PRICES['deodorizing']
 # Before the tag: a thin space, then a normal space. On one line the tag keeps its gap. When the tag drops to the next
 # line, the line breaks at the normal space, so the tag starts flush with the words above it.
 DEODOR = ('<div class="dz"><p class="dz-n">Deodorizing treatment&#8201; <span class="dz-tag">%s</span></p>'
-          '<p class="dz-p"><del class="dz-was"><span class="vh">Crossed out price: </span>%s</del> <ins class="dz-now">%s</ins></p>'
-          '<p class="dz-l">%s</p></div>' % (_DZ['tag'], usd(float(_DZ['was'])), usd(float(_DZ['now'])), _DZ['label']))
+          '<p class="dz-l">%s</p></div>' % (_DZ['tag'], _DZ['label']))
 
 RC_NAMES = (('week', 'Weekly pickup'), ('twice', 'Twice a week pickup'), ('eow', 'Every other week pickup'))
 RC_FURS = ('#C98A45', '#5B3F2C', '#D9B98A', '#2A2422', '#B5652A', '#8C8F98')
 
 
 def _rc_row(plan, name, dogs=2):
-    return ('<li class="rc-r"><div class="rc-l"><h3 class="rc-name">%s</h3><p class="rc-bill" data-rc-mo="%s">We bill %s once a month.</p></div>'
-            '<p class="rc-p"><small>About</small><span><b data-rc-wk="%s">%s</b> <small>a week</small></span></p></li>' % (
-                name, plan, usd(month(plan, dogs)), plan, usd(week(plan, dogs))))
+    return ('<li class="rc-r"><div class="rc-l"><h3 class="rc-name">%s</h3><p class="rc-bill">Billed once a month.</p></div>'
+            '<p class="rc-p"><span><b data-rc-mo="%s">%s</b> <small>a month</small></span></p></li>' % (
+                name, plan, usd(month(plan, dogs))))
 
 
 PRICE_CARD = (
@@ -355,7 +354,7 @@ PRICE_CARD = (
     '</div>')
 
 # The price line in the last call on the home page.
-CTA_PRICE = 'About <b>%s</b> a week for 2 dogs. <span>We bill %s once a month.</span>' % (usd(week('week', 2)), usd(month('week', 2)))
+CTA_PRICE = '<b>%s</b> a month for 2 dogs. <span>Billed once a month.</span>' % usd(month('week', 2))
 # The same line sits on the first screen of the home page, one step down in size (class hero-pr): what it is, where,
 # how much, one button. Joe, Nov 18, 2026: "as soon as you land on it, you know exactly what it is... easy to click, easy to join."
 
@@ -565,7 +564,7 @@ TICKER = ('<div class="seals" role="region" aria-label="' + SEALS_ARIA + '">\n'
 # ---------- what every plan comes with (was "Every visit, by the numbers") ----------
 CK_SVG = '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l6 6L23 8"></path></svg>'
 CK_ITEMS = [('An arrival window', 'We text it to you the night before.'),
-            ('A photo of your latched gate', 'After every visit. No photo? That visit is free.'),
+            ('A photo of your latched gate', 'After every visit.'),
             ('We haul the poop away', 'We bag it and take it with us. Nothing goes in your trash can.'),
             ('Deodorizing included free', 'With every visit, on rock and turf yards alike.'),
             ('A free return within 24 hours', 'If we miss a pile.'),
@@ -639,7 +638,7 @@ _RL_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"></path>'
 _REEL = [
     ('dog-poop-pickup', 'We pick it up', 'Your dog poops every day. We scoop it all up.', '0:10', '0:07',
      'Our scooper walks up to a wood side gate to start a visit', False),
-    ('gate-photo', 'Gate photo', 'No photo? That visit is free.', '0:15', '0:10',
+    ('gate-photo', 'Gate photo', 'Gate photo after every visit.', '0:15', '0:10',
      'Our scooper picks up dog poop on a turf yard with a rake and a lined bin', False),
     ('free-spray', 'Free spray', 'Yard smells like a kennel? We spray it for free.', '0:15', '0:10',
      'Our scooper shuts a wood side gate with a gloved hand', False),
