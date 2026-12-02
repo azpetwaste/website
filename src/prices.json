@@ -7,11 +7,11 @@
   },
   "once": 99,
   "deodorizing": {
-    "about": "The deodorizing line shown next to prices: the crossed out price, what the customer pays, and the words under it.",
+    "about": "The deodorizing line shown next to prices: the FREE tag and the words under it. No crossed-out price and no limited-time wording (Joe, Dec 1, 2026).",
     "was": "39.99",
     "now": "0",
     "tag": "FREE",
-    "label": "$0 when you sign up for service. Limited time only."
+    "label": "Free deodorizing every visit"
   },
   "kept": {
     "about": "Plans that were running before the prices changed on November 18, 2026 keep the prices they signed up at. They are named here by their Stripe plan id. The office and the emails use this table for them. Never add a plan here to give a discount.",

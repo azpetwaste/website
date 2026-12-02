@@ -21,8 +21,8 @@ UPDATED = 'November 7, 2026'
 
 # ---------- shared copy ----------
 
-PRICES = ('Every week is about $%d a week for 2 dogs. We bill it once a month: $%d. One dog is $%d a month. Every other week is $%d a month, '
-          'and twice a week is $%d a month, for 1 or 2 dogs.' % (_wk('week'), _P['week'][1], _P['week'][0], _P['eow'][1], _P['twice'][1]))
+PRICES = ('Every week is $%d a month for 2 dogs. One dog is $%d a month. Every other week is $%d a month, '
+          'and twice a week is $%d a month, for 1 or 2 dogs. We bill once a month.' % (_P['week'][1], _P['week'][0], _P['eow'][1], _P['twice'][1]))
 
 
 def ask(town, zips):
@@ -33,12 +33,11 @@ def ask(town, zips):
         ('Is there a sign up fee?', 'Not with us. [[bf:You pay $0 today. Black Friday sale: sign up by November 30 and your first month is free.||There is no sign up fee. Weekly plans start at [[price:week:1]]/mo, with no contract.]]'),
         ('How much is each visit?', PRICES),
         ('Is the spray extra?', 'No. Deodorizing is included free with every visit, on rock and turf yards alike. We spray the spots your dogs use most.'),
-        ('How will I know you came?', 'You get a text the night before with your arrival window. On your day, you can watch our truck on a live map. '
+        ('How will I know you came?', 'You get a text the night before with your arrival window. '
                                       'When we leave, we send you a photo of your latched gate.'),
         ('What do you do with the poop?', 'We haul it away. We bag it and take it with us. It does not go in your trash can.'),
         ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),
-        ('What if you miss a pile or forget the photo?', 'Tap “Something’s off” in My Yard, and we come back for free within 24 hours. '
-                                                       'If a visit has no gate photo, you pay $0 for that visit.'),
+        ('What if you miss a pile?', 'Tap “Something’s off” in My Yard, and we come back for free within 24 hours.'),
         ('Do I have to sign a contract?', 'No. You pay month to month. [[self:You can pause or cancel any time in My Yard.||You can pause in My Yard. To cancel, call or text 623.309.6104. There is no fee.]]'),
     ]
 
@@ -62,7 +61,7 @@ def faq_common(town):
     """Questions every town page answers. Town pages add their own on top."""
     return [
         ('How much does a pooper scooper cost in %s?' % town,
-         'With us, weekly pickup is about $%d a week for 2 dogs. We bill it once a month: $%d. One dog is $%d a month. Every other week is $%d a month. ' % (_wk('week'), _P['week'][1], _P['week'][0], _P['eow'][1]) +
+         'With us, weekly pickup is $%d a month for 2 dogs. One dog is $%d a month. Every other week is $%d a month. We bill once a month. ' % (_P['week'][1], _P['week'][0], _P['eow'][1]) +
          'There is no sign up fee, the spray is free, and [[bf:with the Black Friday sale your first month is free||there is no contract]]. When you compare, ask if a price is per visit or per month, '
          'if there is a first cleanup fee, and if spray costs extra.'),
         ('Where should I throw away dog poop?',

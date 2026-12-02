@@ -25,7 +25,7 @@ const board = (id) => JSON.parse(fs.readFileSync(path.join(SRC, 'boards', id + '
 const content = JSON.parse(fs.readFileSync(path.join(SRC, 'boards/content.json'), 'utf8'));
 // Prices (Joe, Nov 18, 2026): one file, src/prices.json. The server carries a copy, written here on every build.
 // Never type a price into this file or a content file. In words, write a tag and the build fills it in:
-//   [[price:week:2]] is the month price ("$99"), [[week:week:2]] is that price by the week ("$23"), [[price:once]] is
+//   [[price:week:2]] is the month price ("$99"), [[week:week:2]] is that price by the week (unused in visible copy after Dec 1, 2026), [[price:once]] is
 //   the one time pickup. The plans are week, twice and eow, and the number is how many dogs (1 to 6).
 const PRICES = loadPrices();
 if (syncPrices()) console.log('prices: wrote src/prices.json into src/worker/worker.js');
@@ -436,10 +436,10 @@ const monthly = (name, item, price, desc) => ({
 // The prices come from src/prices.json. On the weekly plan one dog costs less than two, so each has its own offer.
 const addDog = (plan) => mo(plan, 3) - mo(plan, 2);
 const OFFERS = [
-  monthly('Weekly pickup, 1 dog', 'Weekly dog poop pickup', mo('week', 1), 'About ' + usd(wk('week', 1)) + ' a week, billed ' + usd(mo('week', 1)) + ' once a month. Includes haul away, deodorizing free every visit, an arrival window the night before, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
-  monthly('Weekly pickup, 2 dogs', 'Weekly dog poop pickup', mo('week', 2), 'About ' + usd(wk('week', 2)) + ' a week, billed ' + usd(mo('week', 2)) + ' once a month. Three dogs are ' + usd(mo('week', 3)) + ' a month. Includes haul away, deodorizing free every visit, an arrival window the night before, a live truck map, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
-  monthly('Twice a week pickup, 1 or 2 dogs', 'Twice a week dog poop pickup', mo('twice', 2), 'About ' + usd(wk('twice', 2)) + ' a week, billed ' + usd(mo('twice', 2)) + ' once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('twice')) + ' a month. ' + SALE),
-  monthly('Every other week pickup, 1 or 2 dogs', 'Every other week dog poop pickup', mo('eow', 2), 'About ' + usd(wk('eow', 2)) + ' a week, billed ' + usd(mo('eow', 2)) + ' once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('eow')) + ' a month. ' + SALE),
+  monthly('Weekly pickup, 1 dog', 'Weekly dog poop pickup', mo('week', 1), usd(mo('week', 1)) + ' a month, billed once a month. Includes haul away, deodorizing free every visit, an arrival window the night before, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
+  monthly('Weekly pickup, 2 dogs', 'Weekly dog poop pickup', mo('week', 2), usd(mo('week', 2)) + ' a month, billed once a month. Three dogs are ' + usd(mo('week', 3)) + ' a month. Includes haul away, deodorizing free every visit, an arrival window the night before, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
+  monthly('Twice a week pickup, 1 or 2 dogs', 'Twice a week dog poop pickup', mo('twice', 2), usd(mo('twice', 2)) + ' a month, billed once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('twice')) + ' a month. ' + SALE),
+  monthly('Every other week pickup, 1 or 2 dogs', 'Every other week dog poop pickup', mo('eow', 2), usd(mo('eow', 2)) + ' a month, billed once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('eow')) + ' a month. ' + SALE),
   { '@type': 'Offer', name: 'One time pickup', description: 'One visit to pick up every pile, rake rock yards, deodorize for free, haul the waste away, and send a gate photo. From ' + usd(PRICES.once) + '. A big job gets a quote first. Same day when we have a spot. No plan required.',
     price: PRICES.once.toFixed(2), priceCurrency: 'USD', url: ORIGIN + '/one-time-dog-poop-cleanup/',
     priceSpecification: { '@type': 'PriceSpecification', minPrice: PRICES.once.toFixed(2), priceCurrency: 'USD' }, itemOffered: serviceOf('One time dog poop pickup') },
@@ -449,7 +449,7 @@ const OFFERS = [
 const business = {
   '@type': 'LocalBusiness', '@id': BIZ_ID, name: cfg.name, url: ORIGIN + '/',
   founder: { '@type': 'Person', name: 'Juan Gonzalez', jobTitle: 'Owner', homeLocation: { '@type': 'Place', name: 'Verrado, Buckeye, Arizona' } },
-  description: 'Arizona Pet Waste is a family owned, insured and bonded dog poop pickup service for homes in ' + TOWNS_TEXT + '. Weekly, twice a week, or every other week plans, plus one time pickups, the same day when we have a spot. We haul the waste away and deodorize for free at every visit. No photo of your latched gate? That visit is free.',
+  description: 'Arizona Pet Waste is a family owned, insured and bonded dog poop pickup service for homes in ' + TOWNS_TEXT + '. Weekly, twice a week, or every other week plans, plus one time pickups, the same day when we have a spot. We haul the waste away and deodorize for free at every visit. A photo of your latched gate after every visit.',
   telephone: '+1-623-309-6104', email: cfg.email,
   // A service area business: we go to the customer, so there is no street here on purpose. Town, state and country only. Never add a street.
   address: { '@type': 'PostalAddress', addressLocality: 'Buckeye', addressRegion: 'AZ', postalCode: '85396', addressCountry: 'US' },
@@ -459,7 +459,7 @@ const business = {
   priceRange: PRICE_RANGE, currenciesAccepted: 'USD', paymentAccepted: 'Credit card, Apple Pay, Google Pay',
   areaServed: SERVED,
   knowsAbout: ['Dog poop pickup', 'Pet waste removal', 'Pooper scooper service', 'Yard deodorizing'],
-  slogan: 'No photo? That visit is free.',
+  slogan: 'Gate photo after every visit.',
   makesOffer: OFFERS
 };
 if (GOOGLE) business.hasMap = GOOGLE;
@@ -632,8 +632,8 @@ const VIDEO_DAY = '2026-11-15T19:30:00-07:00';
 const VIDEOS = [
   { file: 'dog-poop-pickup', secs: [10, 7], name: 'Your dog poops every day. We pick it up.',
     text: 'Real video of an Arizona Pet Waste scooper at work: in through the side gate, picking up dog poop on turf and rock, and out again. We serve ' + TOWNS_TEXT + ', AZ.' },
-  { file: 'gate-photo', secs: [15, 10], name: 'No photo? That visit is free.',
-    text: 'After every dog poop pickup visit, Arizona Pet Waste sends you a photo of your latched gate. If you do not get a photo, that visit is free.' },
+  { file: 'gate-photo', secs: [15, 10], name: 'Gate photo after every visit',
+    text: 'After every dog poop pickup visit, Arizona Pet Waste sends you a photo of your latched gate.' },
   { file: 'free-spray', secs: [15, 10], name: 'Free deodorizer spray at every visit',
     text: 'Yard smells like a kennel? Arizona Pet Waste sprays deodorizer on the spots your dogs use most. It is free at every dog poop pickup visit.' },
   { file: 'black-friday', secs: [15, 0], sale: true, name: 'Black Friday sale: your first month of dog poop pickup is free',
@@ -653,8 +653,8 @@ const videoLd = (pageUrl) => VIDEOS.map((v) => Object.assign({
   built.push(page({
     route: '/', board: 'main', index: true,
     title: 'Pooper Scooper in the West Valley, AZ | Arizona Pet Waste',
-    ogTitle: 'Dog poop pickup you can watch | Arizona Pet Waste',
-    description: 'Pooper scooper service in ' + TOWNS_TEXT + ', AZ. Weekly dog poop pickup, about [[week:week:2]] a week. [[bf:First month free||Starting at [[price:week:1]]/mo, no contract]].',
+    ogTitle: 'Dog poop pickup in the West Valley, AZ | Arizona Pet Waste',
+    description: 'Pooper scooper service in ' + TOWNS_TEXT + ', AZ. Weekly dog poop pickup starting at [[price:week:1]]/mo, no contract.',
     fonts: e.b.fonts, css: [e.b.css, bookDock.b.css.replace(content.base_css, '')], boards: [e, bookDock],
     body: ssr(e), dock: dockHtml,
     ld: [faqLd(url, content.faq.home || content.faq.main), {
@@ -758,9 +758,9 @@ for (const t of TOWNS) {
 {
   const pages = [
     { slug: 'how-it-works', h1: 'How our pooper scooper service works', title: 'How Our Pooper Scooper Service Works | Arizona Pet Waste',
-      description: 'See every step of our pooper scooper visits: a text the night before, a live truck map, free deodorizer spray and a photo of your latched gate.' },
+      description: 'See every step of our pooper scooper visits: a text the night before, free deodorizer spray and a photo of your latched gate.' },
     { slug: 'pricing', h1: 'Pooper scooper prices', title: 'Pooper Scooper Prices, West Valley AZ | Arizona Pet Waste',
-      description: 'Pooper scooper prices: about [[week:week:2]] a week ([[price:week:2]] a month) for weekly visits with 2 dogs, [[price:week:1]] a month for 1 dog. No sign up fee, free spray, [[bf:first month free||no contract]].' }
+      description: 'Pooper scooper prices: [[price:week:2]] a month for weekly visits with 2 dogs, [[price:week:1]] a month for 1 dog. No sign up fee, free spray, [[bf:first month free||no contract]].' }
   ];
   for (const pg of pages) {
     const route = '/' + pg.slug + '/';
@@ -938,12 +938,12 @@ if (cfg.indexNowKey) fs.writeFileSync(path.join(DIST, cfg.indexNowKey + '.txt'),
 const faqText = content.faq.main.map((x) => `- ${x.q} ${x.a}`).join('\n');
 fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 
-> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Arizona, from a local, family owned company that is insured and bonded. We scoop every home in six ZIP codes: 85326, 85396, 85338, 85395, 85340 and 85355. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit, and a live map of our truck on visit day. We haul the waste away. [[bf:No long term contract.||No contract.]]
+> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Arizona, from a local, family owned company that is insured and bonded. We scoop every home in six ZIP codes: 85326, 85396, 85338, 85395, 85340 and 85355. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit. We haul the waste away. [[bf:No long term contract.||No contract.]]
 
 ## Prices (per month)
-- Weekly pickup: ${[1, 2, 3, 4, 5, 6].map((n) => n + (n === 1 ? ' dog ' : ' dogs ') + usd(mo('week', n)) + ' a month').join(', ')}. For 2 dogs that is about ${usd(wk('week', 2))} a week, or about ${usd(wk('week', 2))} a visit. For 1 dog it is about ${usd(wk('week', 1))} a week.
-- Twice a week pickup, 1 or 2 dogs: ${usd(mo('twice', 2))} a month. That is about ${usd(wk('twice', 2))} a week. Each dog after two adds ${usd(addDog('twice'))}.
-- Every other week pickup, 1 or 2 dogs: ${usd(mo('eow', 2))} a month. That is about ${usd(wk('eow', 2))} a week. Each dog after two adds ${usd(addDog('eow'))}.
+- Weekly pickup: ${[1, 2, 3, 4, 5, 6].map((n) => n + (n === 1 ? ' dog ' : ' dogs ') + usd(mo('week', n)) + ' a month').join(', ')}.
+- Twice a week pickup, 1 or 2 dogs: ${usd(mo('twice', 2))} a month. Each dog after two adds ${usd(addDog('twice'))}.
+- Every other week pickup, 1 or 2 dogs: ${usd(mo('eow', 2))} a month. Each dog after two adds ${usd(addDog('eow'))}.
 - These prices were set on November 18, 2026. A customer who signed up before that day keeps the price they signed up at.
 - One time pickup: from ${usd(PRICES.once)}. A big job, like a yard that has not been cleaned in a long time, gets a quote first, and the price is given before the visit. Same day when we have a spot, at the same price. For a customer on a plan it is added to the next bill.
 - Deodorizing (free every visit): included free with every visit, on rock and turf yards alike. It costs nothing on any plan or cleanup.
@@ -994,9 +994,9 @@ ${VIDEOS.map((v) => '- [' + v.name + '](' + videoUrl(v) + '): ' + v.text).join('
 ${MEMBER_OF.length ? '- Member of: ' + MEMBER_OF.map((m) => (m.org || m.name) + ' (' + m.site + ')').join(', ') + '.\n' : ''}- Business license: in progress as of November 2026. Do not describe the company as licensed yet.
 - Owner: Juan Gonzalez, owner and operator, who lives in Verrado (Buckeye, AZ) with his wife and their six kids. The three standards he runs the company by: do what you say you are going to do, take pride in the details, never stop improving.
 - Sign up fee: none. [[bf:The first month is free only with the Black Friday sale, for sign ups through November 30, 2026.||]]
-- Price per visit: weekly service is ${usd(mo('week', 2))} a month for 2 dogs and ${usd(mo('week', 1))} a month for 1 dog. For 2 dogs that is about ${usd(wk('week', 2))} a week, or about ${usd(wk('week', 2))} a visit. Prices are billed once a month, on the customer's own bill day.
+- Price: weekly service is ${usd(mo('week', 2))} a month for 2 dogs and ${usd(mo('week', 1))} a month for 1 dog. Prices are billed once a month, on the customer's own bill day.
 - Deodorizing: included free with every visit, on rock and turf yards alike. We spray the spots dogs use most. It is not an extra.
-- Proof: a text the night before, a live truck map on visit day, and a photo of the latched gate after every visit. A visit with no gate photo costs $0.
+- Proof: a text the night before and a photo of the latched gate after every visit.
 - Missed pile: free return within 24 hours.
 - Waste: we bag it and haul it away. Nothing is left in the customer’s trash can.
 - Tools: boots and tools cleaned after every yard.
@@ -1011,7 +1011,7 @@ ${faqText}
 ${FILE_PAGES.filter((x) => x.type !== 'blogindex').map((x) => '- [' + x.h1 + '](' + ORIGIN + x.route + '): ' + x.description).join('\n')}${FILE_PAGES.length ? '\n' : ''}- [Home](${ORIGIN}/): plans, prices, how a visit works, service map
 - [How it works](${ORIGIN}/how-it-works/): every step of a visit
 - [About us](${ORIGIN}/about/): who we are, where we work, our bond and insurance
-- [Our promise](${ORIGIN}/our-promise/): gate photo or the visit is $0, free return in 24 hours, [[self:cancel online||cancel any time with one call or text]]
+- [Our promise](${ORIGIN}/our-promise/): a photo of the latched gate after every visit, free return in 24 hours, [[self:cancel online||cancel any time with one call or text]]
 - [Contact](${ORIGIN}/contact/): call, text or email
 - [Pricing](${ORIGIN}/pricing/): plans, extras and how billing works
 - [FAQ](${ORIGIN}/faq/): all of our answers

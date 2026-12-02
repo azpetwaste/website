@@ -352,7 +352,7 @@
   /* ---------- the price card: pick how many dogs, and the prices follow ---------- */
   // The card (PRICE_CARD in design/generator/parts.py) is plain HTML with the prices for 2 dogs. Its whole price
   // table rides along in data-rc: the numbers from src/prices.json. The two round buttons change the dog count, and
-  // the week prices, the month prices, the dog pictures and the Book now link follow. The count lives on the card
+  // the month prices, the dog pictures and the Book now link follow. The count lives on the card
   // itself (data-rc-n), so a page with two cards, or a page that is drawn again, never gets it wrong.
   function drawCard(card, n) {
     var t;
@@ -361,10 +361,8 @@
     ['week', 'twice', 'eow'].forEach(function (k) {
       var m = t[k] && t[k][n - 1];
       if (!m) return;
-      var wk = card.querySelector('[data-rc-wk="' + k + '"]'), mo = card.querySelector('[data-rc-mo="' + k + '"]');
-      // the month price spread over the year, to the nearest dollar: the same sum as _week in the sign up form
-      if (wk) wk.textContent = '$' + Math.round(m * 12 / 52);
-      if (mo) mo.textContent = 'We bill $' + m + ' once a month.';
+      var mo = card.querySelector('[data-rc-mo="' + k + '"]');
+      if (mo) mo.textContent = '$' + m;
     });
     var label = card.querySelector('[data-rc-label]');
     if (label) label.textContent = n === 1 ? '1 dog' : n + ' dogs';
