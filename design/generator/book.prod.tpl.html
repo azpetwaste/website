@@ -476,7 +476,7 @@ class Component extends DCLogic {
       if (s.step === 4) this._startPay();
       // Ad tracking (APW.track): sign up started, then the card step. Once each per visit. No personal details.
       if (s.step === 1 && !this._tStart) { this._tStart = 1; this._t('start', this._tPlan()); }
-      if (s.step === 4 && !this._tCard && !this._demo()) { this._tCard = 1; this._t('card', this._tPlan()); }
+      if (s.step === 4 && !this._tCard && !this._demo()) { this._tCard = 1; this._t('card', Object.assign({ id: this._cardEid || '' }, this._tPlan())); }
     }
     // The first step has two faces (who is this for, then the city): moving between them is a new screen too.
     if (prev.step !== s.step || prev.who !== s.who) this._focusStep();
@@ -807,6 +807,8 @@ class Component extends DCLogic {
   async _startPay() {
     if (this._demo()) return;
     const a = this._apw();
+    // One event id for the card step: the page's AddPaymentInfo and the server's copy share it, so Meta counts it once.
+    if (!this._cardEid && a.eventId) this._cardEid = a.eventId('ap');
     const s = this.state;
     const tok = this._payTok = (this._payTok || 0) + 1;
     this.setState({ payState: 'loading', payErr: '', payLineSrv: '' });
@@ -817,7 +819,7 @@ class Component extends DCLogic {
       const r = await a.post('/api/checkout', {
         zip: s.zip, plan: s.plan, dogs: s.dogs, last: s.last,
         name: s.name.trim(), phone: this._phone10(), email: s.email.trim(), address: s.addr.trim(),
-        textsVisit: !!s.txtVisit, textsDeals: false, page: location.pathname, bot: bot, ad: this._adIds(), noFree: this._noFree()
+        textsVisit: !!s.txtVisit, textsDeals: false, page: location.pathname, bot: bot, ad: this._adIds(), eid: this._cardEid || '', noFree: this._noFree()
       }, signed);
       if (tok !== this._payTok) return;
       if (r && r.already) { this.setState({ payState: 'already' }); return; }

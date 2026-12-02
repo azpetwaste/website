@@ -67,7 +67,14 @@ fs.writeFileSync = (p, data, ...rest) => _write(p, typeof data === 'string' ? me
 // Tags are left off My Yard (/account/), where a signed in customer's own details are on screen.
 const GTM_ID = 'GTM-KPDVN8FQ';
 const gtmOn = (p) => !!(GTM_ID || META_PIXEL) && !/^\/account\//.test(p.route || '');
-const gtmHead = (p) => (gtmOn(p) ? (GTM_ID ? `<!-- Google Tag Manager -->
+// Meta domain verification (Evie audit F4, Dec 1, 2026). Waiting on Joe: Business Settings > Brand safety > Domains >
+// arizonapetwaste.com gives a code. Put only the code (the part after "facebook-domain-verification=") in
+// src/site.config.json "metaDomainVerification", push, then click Verify. Empty: no tag. (A Cloudflare DNS TXT record
+// with the full value works too, instead of this.)
+const META_DOMAIN = /^[a-z0-9]{10,64}$/i.test(String(cfg.metaDomainVerification || '')) ? String(cfg.metaDomainVerification) : '';
+const domainTag = META_DOMAIN ? `<meta name="facebook-domain-verification" content="${META_DOMAIN}" />
+` : '';
+const gtmHead = (p) => domainTag + (gtmOn(p) ? (GTM_ID ? `<!-- Google Tag Manager -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
