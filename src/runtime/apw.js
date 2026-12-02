@@ -65,6 +65,7 @@
   var TRACK_ON = !/^\/account\//.test(location.pathname);
   var STEPS = {
     start: ['begin_checkout', 'InitiateCheckout'], // picked a city on the sign up form
+    view: ['view_item', 'ViewContent'], // opened the pricing page or a city page (Evie audit, Dec 1, 2026)
     card: ['add_payment_info', 'AddPaymentInfo'], // the card step opened
     booked: ['sign_up', 'StartTrial'], // card saved, plan started: the booking
     request: ['generate_lead', 'Lead'], // sign up sent to us to call back (online checkout off)
@@ -100,6 +101,9 @@
       if (d.plan) m.content_name = d.plan;
       if (d.dogs) m.num_items = d.dogs;
       try { window.fbq('track', ev[1], m, { eventID: id }); } catch (e) { }
+      // The booking is also Meta's Subscribe, worth the same month price, with the same event id. The server sends
+      // its own Subscribe with that id (metaBooked), so Meta counts it once. The ads still optimize on StartTrial.
+      if (step === 'booked') { try { window.fbq('track', 'Subscribe', m, { eventID: id }); } catch (e) { } }
     }
   };
   if (TRACK_ON) {
@@ -109,6 +113,14 @@
       var fbclid = new URLSearchParams(location.search).get('fbclid');
       if (APW.cfg.metaPixel && fbclid && /^[\w-]{10,500}$/.test(fbclid) && !cookie('_fbc')) {
         document.cookie = '_fbc=' + encodeURIComponent('fb.1.' + Date.now() + '.' + fbclid) + '; max-age=7776000; path=/; SameSite=Lax; Secure';
+      }
+    } catch (e) { }
+    // One ViewContent per page view on the pages that show the price (Evie audit, Dec 1, 2026). Browser only, with
+    // its own event id like every other event. 89 is the "starting at" month price those pages show.
+    try {
+      var vp = location.pathname;
+      if (/^\/pricing\/?$/.test(vp) || /^\/pooper-scooper\/[a-z-]+-az\/(verrado\/)?$/.test(vp)) {
+        APW.track('view', { plan: /^\/pricing/.test(vp) ? 'pricing' : vp.split('/')[2] + (/verrado/.test(vp) ? '-verrado' : ''), value: 89 });
       }
     } catch (e) { }
     document.addEventListener('click', function (e) {

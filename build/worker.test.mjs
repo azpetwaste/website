@@ -725,6 +725,33 @@ head('Meta: the booking and the leads reach Meta once, scrambled, with no phone 
     && e.user_data.em[0] === sha('test@example.com') && e.user_data.zp[0] === sha('85396') && e.user_data.ct[0] === sha('buckeye') && e.user_data.fbc === fbc && e.user_data.fbp === fbp
     // The time of the event is left out of the look: a clock time such as 1795555154 has 555 in it and failed this check for no reason.
     && !/623|555|Test Person|Test St/.test(JSON.stringify(Object.assign({}, e, { event_time: 0 }))), e);
+  // Evie audit, Dec 1, 2026: the booking is also a Subscribe (same event id), the card step an AddPaymentInfo with the
+  // page's id, and the first paid bill a Purchase, sent once per plan. Never a phone, name or street.
+  const sb = META.filter((x) => x.body.data[0].event_name === 'Subscribe');
+  const sbe = sb[0] && sb[0].body.data[0];
+  ok('the booking also sends one Subscribe, same event id and value, no phone or name', sb.length === 1 && sbe.event_id === 'bk_' + s.id && sbe.custom_data.value === 99 && sbe.custom_data.currency === 'USD'
+    && !sbe.user_data.ph && !sbe.user_data.fn && !sbe.user_data.ln && !/623|555|Test Person|Test St/.test(JSON.stringify(Object.assign({}, sbe, { event_time: 0 }))), META);
+  META.length = 0;
+  const r3 = await call('/api/checkout', 'POST', Object.assign({}, good, { phone: '6235550133', address: '33 W Card St', plan: 'week', dogs: 2, eid: 'ap_abc123def456', ad: { fbp, fbc } }), 'two'); await settle();
+  const ap = META.filter((x) => x.body.data[0].event_name === 'AddPaymentInfo');
+  const ape = ap[0] && ap[0].body.data[0];
+  ok('the card step sends one AddPaymentInfo with the page\'s event id, value and no phone, name or street', r3.status === 200 && ap.length === 1 && ape.event_id === 'ap_abc123def456' && ape.custom_data.value === 99
+    && ape.user_data.fbp === fbp && !ape.user_data.ph && !ape.user_data.fn && !/6235550133|Test Person|Card St/.test(JSON.stringify(ape)), META);
+  META.length = 0;
+  await call('/api/checkout', 'POST', Object.assign({}, good, { phone: '6235550144', address: '44 W Card St', plan: 'week', dogs: 2, eid: '"><img>' }), 'two'); await settle();
+  ok('a card step with no good event id sends no AddPaymentInfo', !META.some((x) => x.body.data[0].event_name === 'AddPaymentInfo'), META);
+  META.length = 0;
+  const subId = row(U1) && row(U1).stripe_subscription_id, cusId = row(U1) && row(U1).stripe_customer_id;
+  const paidInv = { id: 'in_meta1', customer: cusId, status: 'paid', currency: 'usd', amount_paid: 9900, parent: { subscription_details: { subscription: subId } } };
+  await hook({ type: 'invoice.paid', data: { object: paidInv } }); await settle();
+  const pu = META.filter((x) => x.body.data[0].event_name === 'Purchase');
+  const pue = pu[0] && pu[0].body.data[0];
+  ok('the first paid bill sends one Purchase worth what was paid, event id = plan id', !!subId && pu.length === 1 && pue.event_id === 'pu_' + subId && pue.custom_data.value === 99 && pue.custom_data.currency === 'USD'
+    && !pue.user_data.ph && !/623|555|Test Person|Test St/.test(JSON.stringify(Object.assign({}, pue, { event_time: 0 }))), { subId, META });
+  META.length = 0;
+  await hook({ type: 'invoice.paid', data: { object: Object.assign({}, paidInv, { id: 'in_meta2' }) } }); await settle();
+  await hook({ type: 'invoice.paid', data: { object: Object.assign({}, paidInv, { id: 'in_meta0', amount_paid: 0 }) } }); await settle();
+  ok('a later paid month or a $0 bill sends no second Purchase', !META.some((x) => x.body.data[0].event_name === 'Purchase'), META);
   META.length = 0;
   const w = await call('/api/waitlist', 'POST', { name: 'Wait Person', phone: '6235550199', address: '9 N Far St, Surprise', email: 'wait@example.com', zip: '', texts: false, website: '', eid: 'wl_abc123def', ad: { fbc } }); await settle();
   const l = META[0] && META[0].body.data[0];

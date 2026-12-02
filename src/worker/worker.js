@@ -869,6 +869,12 @@ async function checkout(request, env, ctx) {
   }
   // `free` tells the page which of the two it got, and `line` is the price line itself, word for word what Stripe's
   // note says. The page shows it, so its price line can never say something else.
+  // The card step opened: Meta's AddPaymentInfo from here too, with the event id the page used for its own copy, so a
+  // browser that blocks the pixel still counts and Meta counts it once (Evie audit F3, Dec 1, 2026). No name or phone.
+  if (metaOn(env) && eventIdOk(b.eid)) {
+    ctx.waitUntil(metaEvent(env, 'AddPaymentInfo', eventIdOk(b.eid), Object.assign({ email: u.email, city: z.city, zip, uid: u.id, ip, ua }, adIds(b.ad)),
+      { value: monthly(b.plan, dogs) / 100, currency: 'USD', content_name: b.plan, num_items: dogs }));
+  }
   return ok({ clientSecret: ck.client_secret, session: ck.id, free, line: billText(bill) });
 }
 
@@ -1442,6 +1448,7 @@ async function webhook(request, env, ctx) {
     if (cust && o.id) await cardFailed(env, ctx, cust, o.id);
   } else if (evt.type === 'invoice.paid') {
     if (cust) await billPaid(env, ctx, cust, o);
+    if (cust && metaOn(env) && o.amount_paid > 0 && o.currency === 'usd' && invoiceSub(o)) ctx.waitUntil(metaFirstPaid(env, cust, o));
   } else if (evt.type === 'customer.updated') {
     await newCard(env, o, was);
   }
@@ -4837,9 +4844,37 @@ async function metaBooked(env, c, totalCents, session, md, subId) {
   if (!session) return false;
   if (!md && /^cs_/.test(session)) { try { md = (await stripe(env, 'GET', 'checkout/sessions/' + session)).metadata; } catch (e) { md = null; } }
   md = md || {};
-  return metaEvent(env, 'StartTrial', 'bk_' + session,
-    { email: c.email, city: (ZIPS[c.zip] || {}).city, zip: c.zip, uid: c.id, ip: md.ad_ip, ua: md.ad_ua, fbp: md.ad_fbp, fbc: md.ad_fbc },
-    { value: totalCents / 100, currency: 'USD', content_name: c.plan, num_items: c.dogs });
+  const user = { email: c.email, city: (ZIPS[c.zip] || {}).city, zip: c.zip, uid: c.id, ip: md.ad_ip, ua: md.ad_ua, fbp: md.ad_fbp, fbc: md.ad_fbc };
+  const custom = { value: totalCents / 100, currency: 'USD', content_name: c.plan, num_items: c.dogs };
+  // The same booking is also Meta's Subscribe (Joe via Atlas, Dec 1, 2026: "Subscribe with value on completed sign
+  // up"). Same event id as the page's Subscribe, so Meta counts it once. The ads keep optimizing on StartTrial.
+  const [trial] = await Promise.all([metaEvent(env, 'StartTrial', 'bk_' + session, user, custom), metaEvent(env, 'Subscribe', 'bk_' + session, user, custom)]);
+  return trial;
+}
+// The first real charge of a plan: Meta's Purchase, worth what was paid (Evie audit F2, Dec 1, 2026). Server only,
+// once per plan: the event id is the plan id, and the plan's metadata remembers it was sent (apw_meta_paid), so a
+// later month never sends it again. A free month's $0 bill never gets here. No name or phone, as everywhere.
+function invoiceSub(inv) {
+  const s = inv && (inv.subscription || (inv.parent && inv.parent.subscription_details && inv.parent.subscription_details.subscription));
+  return typeof s === 'string' ? s : (s && s.id) || '';
+}
+async function metaFirstPaid(env, cust, inv) {
+  try {
+    const subId = invoiceSub(inv);
+    if (!subId) return false;
+    const sub = await stripe(env, 'GET', 'subscriptions/' + encodeURIComponent(subId));
+    if (!sub || (sub.metadata && sub.metadata.apw_meta_paid)) return false;
+    const c = ((await db(env, 'GET', 'customers?stripe_customer_id=eq.' + encodeURIComponent(cust) + '&select=id,email,zip,plan,dogs&limit=1')) || [])[0];
+    if (!c) return false;
+    // The browser and click ids the card form carried, so the charge still names the ad.
+    let md = {};
+    try { const x = ((await stripe(env, 'GET', 'checkout/sessions', { subscription: sub.id, limit: 1 })).data || [])[0]; md = (x && x.metadata) || {}; } catch (e) { md = {}; }
+    const done = await metaEvent(env, 'Purchase', 'pu_' + sub.id,
+      { email: c.email, city: (ZIPS[c.zip] || {}).city, zip: c.zip, uid: c.id, ip: md.ad_ip, ua: md.ad_ua, fbp: md.ad_fbp, fbc: md.ad_fbc },
+      { value: inv.amount_paid / 100, currency: 'USD', content_name: c.plan, num_items: c.dogs });
+    if (done) await stripe(env, 'POST', 'subscriptions/' + encodeURIComponent(sub.id), { metadata: { apw_meta_paid: '1' } });
+    return done;
+  } catch (e) { await logError(env, 'server', 'meta', 'Meta Purchase event failed', e && e.message); return false; }
 }
 
 // ---------- Facebook and Instagram lead ads (Meta Instant Forms) ----------
