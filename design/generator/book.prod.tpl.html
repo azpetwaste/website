@@ -1066,7 +1066,7 @@ class Component extends DCLogic {
       // The pay step says the money in one plain line, the same words as the note Stripe shows by its button.
       payFree: free,
       payTitle: free ? 'Start your free month.' : 'Start your plan.',
-      payLine: s.payLineSrv || (free ? '$0 today. Then $' + price + ' a month starting ' + bill.freeShort + '.' : '$' + price + ' today. Then $' + price + ' a month starting ' + bill.nextShort + '.'),
+      payLine: s.payLineSrv || (free ? '$0 today. Then $' + price + ' a month starting ' + bill.freeShort + '.' : '$' + price + ' today. Then $' + price + ' a month. Next bill ' + bill.nextShort + '.'),
       planLine: names[s.plan] + ', ' + dogsLabel + '.',
       payAgree: free ? 'By starting your free month, you agree to our' : 'By starting your plan, you agree to our',
       payDemo: demo,

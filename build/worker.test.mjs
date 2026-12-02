@@ -1582,7 +1582,7 @@ head('No free month: the first month is paid in the card form, and that day is t
     && f.get('subscription_data[metadata][dogs]') === '3' && day(Number(f.get('subscription_data[metadata][pause_from]'))) === '2027-05-09T19:00' && f.get('subscription_data[metadata][pause_from]') === s.metadata.pause_from
     && !f.has('subscription_data[metadata][free_end]') && !f.has('subscription_data[metadata][min_end]') && /Every week, 3 dogs, Buckeye/.test(f.get('subscription_data[description]')), String(f));
   const note = f.get('custom_text[submit][message]');
-  ok('the note by the button says the price today, the price each month, and cancel anytime', [before, nextDay()].some((d) => note === '$115 today. Then $115 a month starting ' + d + '. Cancel anytime. Call or text 623.309.6104.'), note);
+  ok('the note by the button says the price today, the price each month, and cancel anytime', [before, nextDay()].some((d) => note === '$115 today. Then $115 a month. Next bill ' + d + '. Cancel anytime. Call or text 623.309.6104.'), note);
   ok('the session is tied to the signed in person and the row waits at the card step', f.get('client_reference_id') === U1 && f.get('customer') === row(U1).stripe_customer_id && row(U1).status === 'checkout');
 
   // The card is refused: Stripe has a plan, but its first payment has not gone through.
@@ -1603,8 +1603,8 @@ head('No free month: the first month is paid in the card form, and that day is t
     const offPlan = S.calls.findIndex((c) => c.m === 'POST' && c.p === 'subscriptions/' + sub.id && c.f.has('default_payment_method') && c.f.get('default_payment_method') === '');
     ok('the card moves onto the customer and off the plan, the customer first (so a card changed in My Yard later is the card that pays)', cust.invoice_settings.default_payment_method === s.card && sub.default_payment_method === null && toCust >= 0 && offPlan > toCust, [toCust, offPlan]); }
   { const o = sent(/^New booking: Test Person/), hi = sent(/^You are booked/)[0];
-    ok('the office gets one new booking email that says they paid today', o.length === 1 && [before, nextDay()].some((d) => o[0].text.includes('Billing: $115 today. Then $115 a month starting ' + d + '.\n')), o.map((m) => m.text));
-    ok('the welcome says the card was charged, when the next bill comes, and cancel anytime', sent(/^You are booked/).length === 1 && [before, nextDay()].some((d) => hi.text.includes('Your card was charged. $115 today. Then $115 a month starting ' + d + '.\n'))
+    ok('the office gets one new booking email that says they paid today', o.length === 1 && [before, nextDay()].some((d) => o[0].text.includes('Billing: $115 today. Then $115 a month. Next bill ' + d + '.\n')), o.map((m) => m.text));
+    ok('the welcome says the card was charged, when the next bill comes, and cancel anytime', sent(/^You are booked/).length === 1 && [before, nextDay()].some((d) => hi.text.includes('Your card was charged. $115 today. Then $115 a month. Next bill ' + d + '.\n'))
       && hi.text.includes('You can cancel anytime. Call or text 623.309.6104.\n') && !/you pay for one month|free month|\$0 today|did not charge/.test(hi.text), hi && hi.text); }
   ok('the first bill is already paid, so there is no first bill to look at', !S.calls.some((c) => c.p === 'invoices/create_preview') && sent(/^CHECK BILLING/).length === 0);
   { const n = mails.length; S.calls.length = 0;
@@ -1640,7 +1640,7 @@ head('No free month: the first month is paid in the card form, and that day is t
     const c = T.customers.find((x) => x.id === nid), hi = sent(/^You are booked/)[0];
     ok('the page finishes it with the card form id and no sign in: booked, card on the customer', d.status === 200 && d.d.booked === true && c.status === 'active' && c.stripe_subscription_id === sub.id
       && S.customers[c.stripe_customer_id].invoice_settings.default_payment_method === s.card && sub.default_payment_method === null, [d, c && c.status]);
-    ok('their welcome email has the My Yard link and says the card was charged', !!hi && hi.to[0] === 'paid@example.com' && /\/account\/\?k=/.test(hi.text) && /Your card was charged\. \$189 today\. Then \$189 a month starting /.test(hi.text), hi && hi.text); }
+    ok('their welcome email has the My Yard link and says the card was charged', !!hi && hi.to[0] === 'paid@example.com' && /\/account\/\?k=/.test(hi.text) && /Your card was charged\. \$189 today\. Then \$189 a month\. Next bill /.test(hi.text), hi && hi.text); }
 
   // One plan for one customer.
   wipe();
@@ -1700,7 +1700,7 @@ head('No free month: the first month is paid in the card form, and that day is t
   // A sign up request while checkout is closed says what they would pay.
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' }); reset();
   { const b4 = nextDay(); await call('/api/request', 'POST', Object.assign({}, good, { email: 'req2@example.com' })); const m = sent(/^New sign up request: Test Person/)[0];
-    ok('a sign up request after the sale tells the office the pay today words', !!m && [b4, nextDay()].some((d) => m.text.includes('Billing they saw: $115 today. Then $115 a month starting ' + d + '.\n')), m && m.text); }
+    ok('a sign up request after the sale tells the office the pay today words', !!m && [b4, nextDay()].some((d) => m.text.includes('Billing they saw: $115 today. Then $115 a month. Next bill ' + d + '.\n')), m && m.text); }
   env = Object.assign({}, baseEnv); wipe();
 }
 

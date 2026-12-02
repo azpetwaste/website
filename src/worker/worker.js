@@ -523,7 +523,7 @@ function dayShort(d) { return d.toLocaleDateString('en-US', { month: 'short', da
 // One plain line, the same words the pay step shows: "$0 today. Then $99 a month starting Dec 16."
 function billText(b) {
   if (b.free) return '$0 today. Then ' + money(b.total) + ' a month starting ' + b.freeShort + '.';
-  return money(b.total) + ' today. Then ' + money(b.total) + ' a month' + (b.nextShort ? ' starting ' + b.nextShort : '') + '.';
+  return money(b.total) + ' today. Then ' + money(b.total) + ' a month.' + (b.nextShort ? ' Next bill ' + b.nextShort + '.' : '');
 }
 // The same line from what was saved on the Stripe plan at sign up. `sub` is the plan itself, for the day its next bill
 // comes when there was no free month.
