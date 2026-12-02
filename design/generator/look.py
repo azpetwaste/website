@@ -391,7 +391,7 @@ PAGE_CSS = HDR_CSS + _min(r"""
 
 /* the promise: one orange field, like a sign */
 .apw .promise{padding:46px 20px 46px;background:var(--accent);color:#0E1430}
-.apw .promise-h{margin:0;font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:clamp(62px,20vw,92px);letter-spacing:-.01em;line-height:.86;text-wrap:balance}
+.apw .promise-h{margin:0;font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:clamp(54px,16vw,84px);letter-spacing:-.01em;line-height:.9;text-wrap:wrap}
 .apw .promise-t{margin-top:22px}
 .apw .promise-t p{max-width:33em;margin:0 0 12px;font-size:18px;font-weight:500;line-height:1.5}
 .apw .promise .tl{color:#0E1430;text-decoration-color:#0E1430}
