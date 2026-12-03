@@ -94,9 +94,10 @@ function rest(method, rel, body, prefer) {
       const old = /on_conflict=id/.test(qs || '') && T[table].find((x) => x.id === r.id);
       if (old) Object.assign(old, r);
       else if (table === 'leads') { if (DBX.leadsDown) return reply({ message: 'database is down' }, 500); const made = Object.assign({ id: ++DBX.leadId, status: 'new', created_at: new Date().toISOString() }, r); T.leads.push(made); saved.push(made); }
-      else T[table].push(Object.assign(table === 'messages' ? { id: T.messages.length + 1, status: 'queued' } : {}, r));
+      else if (table === 'messages') { const made = Object.assign({ id: T.messages.length + 1, status: 'queued', created_at: new Date().toISOString() }, r); T.messages.push(made); saved.push(made); }
+      else T[table].push(Object.assign({}, r));
     }
-    return reply(/return=representation/.test(prefer || '') ? (table === 'leads' ? saved.map((r) => Object.assign({}, r)) : rows) : '', 201);
+    return reply(/return=representation/.test(prefer || '') ? (table === 'leads' || table === 'messages' ? saved.map((r) => Object.assign({}, r)) : rows) : '', 201);
   }
   if (method === 'PATCH') {
     if (table === 'customers' && blip.patch > 0) { blip.patch--; return reply({ message: 'database blip' }, 500); }
@@ -339,6 +340,7 @@ function stripeApi(m, url, init) {
 }
 
 const mails = [];
+const TW = { fail: false, n: 0, mail: 0, calls: [], sids: [] };
 const META = []; // what the server sends Meta (Conversions API)
 const MAIL = { down: false, all: [] }; // MAIL_OUT=/path/file.json writes every email the tests sent, to look at the branded ones in a browser
 // Pretend Meta Graph API for lead forms: one Page, one app, lead forms and leads. Two tokens: the Page's own token,
@@ -382,7 +384,19 @@ globalThis.fetch = async (url, init = {}) => {
   if (url === SB + '/auth/v1/user') { const u = tokens[String(init.headers.authorization || '').slice(7)]; return u ? reply(u) : reply({ msg: 'bad' }, 401); }
   if (url.startsWith(SB + '/rest/v1/')) return rest(m, url.slice((SB + '/rest/v1/').length), init.body ? JSON.parse(init.body) : null, init.headers && init.headers.prefer);
   if (url.startsWith('https://api.stripe.com/v1/')) return stripeApi(m, url, init);
-  if (url === 'https://api.resend.com/emails') { if (MAIL.down) return reply({ message: 'mail is down' }, 500); mails.push(JSON.parse(init.body)); if (process.env.MAIL_OUT) MAIL.all.push(JSON.parse(init.body)); return reply({ id: 'm1' }); }
+  if (url === 'https://api.resend.com/emails') { if (MAIL.down) return reply({ message: 'mail is down' }, 500); mails.push(JSON.parse(init.body)); if (process.env.MAIL_OUT) MAIL.all.push(JSON.parse(init.body)); return reply({ id: 're_' + (++TW.mail) }); }
+  if (url === 'https://api.resend.com/emails/batch') {
+    const list = JSON.parse(init.body);
+    (list || []).forEach((row) => mails.push(row));
+    return reply({ data: (list || []).map(() => ({ id: 're_' + (++TW.mail) })) });
+  }
+  if (url.includes('api.twilio.com') && /\/Messages\.json/.test(url) && (init.method || 'GET') === 'POST') {
+    TW.calls.push(String(init.body || ''));
+    if (TW.fail) return reply({ code: 20500, message: 'Twilio is down' }, 500);
+    const sid = 'SM' + String(++TW.n).padStart(32, '0');
+    TW.sids.push(sid);
+    return reply({ sid, status: 'queued' });
+  }
   if (url === SB + '/auth/v1/admin/users' && m === 'POST') {
     const b = JSON.parse(init.body); authCalls.push('create ' + b.email);
     if (b.password) return reply({ msg: 'this server must never set a password' }, 400);
@@ -450,7 +464,7 @@ const payNow = (sid, status) => {
   return sub;
 };
 const paidEvt = (sid) => { const s = S.sessions[sid]; return { type: 'checkout.session.completed', data: { object: { id: s.id, object: 'checkout.session', mode: s.mode, status: s.status, payment_status: s.payment_status, client_reference_id: s.client_reference_id, customer: s.customer, setup_intent: null, subscription: s.subscription, metadata: s.metadata } } }; };
-const reset = () => { mails.length = 0; deleted.length = 0; S.calls.length = 0; S.items.length = 0; S.payCalls.length = 0; };
+const reset = () => { mails.length = 0; deleted.length = 0; S.calls.length = 0; S.items.length = 0; S.payCalls.length = 0; TW.fail = false; TW.n = 0; TW.mail = 0; TW.calls.length = 0; TW.sids.length = 0; };
 const good = { zip: '85396', plan: 'week', dogs: 3, name: 'Test Person', phone: '(623) 555-0100', address: '123 W Test St', textsVisit: true, textsDeals: false, page: '/book/' };
 const day = (unixSec) => new Date(unixSec * 1000).toISOString().slice(0, 16);
 
@@ -2486,6 +2500,68 @@ head('Waddell books under ZIP 85355, on the Citrus Park route area');
   await hook(sessionEvt(s2.id));
   const f2 = S.calls.filter((c) => c.m === 'POST' && c.p === 'subscriptions')[0].f;
   ok('Waddell and Citrus Park pay the same: one price for weekly with 2 dogs', !!price && f2.get('items[0][price]') === price && s.metadata.first_charge === s2.metadata.first_charge, [price, f2.get('items[0][price]')]);
+}
+
+
+/* ---------- Day notices: a text is sent only with a Twilio SID, and the same day and time is never emailed or texted twice (Joe via Atlas, Dec 2, 2026) ---------- */
+head('Day notices: no sent-without-SID, and a second identical save is not sent again');
+{
+  const U3 = '33333333-3333-4333-8333-333333333333';
+  const smsEnv = { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'token_test', TWILIO_MESSAGING_SERVICE_SID: 'MGtest' };
+  const wipe = () => {
+    env = Object.assign({}, baseEnv, smsEnv);
+    T.customers.length = 0; T.messages.length = 0; T.stops.length = 0; T.errors.length = 0; T.staff.length = 0;
+    mails.length = 0; reset();
+    tokens.boss = { id: U3, email: 'boss@arizonapetwaste.com' };
+    T.staff.push({ id: 's_boss', email: 'boss@arizonapetwaste.com', name: 'Boss', role: 'owner', active: true, user_id: U3 });
+    T.customers.push({
+      id: U1, email: 'amanda@example.com', name: 'Amanda Example', phone: '6235550100', address: '123 W Test St',
+      zip: '85338', area: 'goodyear', plan: 'week', dogs: 2, status: 'trialing', texts_visit: true, texts_deals: false,
+      service_day: null, service_time: null, service_day2: null, service_time2: null, first_visit: '2026-12-08',
+      time_exact: false, stripe_customer_id: 'cus_a', stripe_subscription_id: 'sub_a'
+    });
+  };
+
+  await at('2026-12-03', async () => {
+    wipe();
+    let r = await call('/api/office/customer', 'POST', { id: U1, service_day: 2, service_time: '11:15' }, 'boss'); await settle();
+    const emails1 = sent(/^Your service day is Tuesday, 8 AM to 12 PM$/);
+    const texts1 = T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms');
+    const mailRows1 = T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'email');
+    ok('setting the day and time sends one service-day email and logs it', r.status === 200 && emails1.length === 1 && mailRows1.length === 1 && mailRows1[0].status === 'sent' && !!mailRows1[0].provider_id, { status: r.status, emails: emails1.length, mailRows: mailRows1 });
+    ok('it also sends one service-day text, marked sent only with a Twilio SID', texts1.length === 1 && texts1[0].status === 'sent' && !!texts1[0].provider_id && TW.calls.length === 1, texts1);
+    ok('the words name Tuesday 8 AM to 12 PM and the first visit on Tuesday, Dec 8', /Your service day is Tuesday, 8 AM to 12 PM/.test((emails1[0] && emails1[0].text) || '') && /Your next visit is Tuesday, Dec 8/.test((emails1[0] && emails1[0].text) || '') && /Your service day is Tuesday, 8 AM to 12 PM/.test(texts1[0].body) && /Your next visit is Tuesday, Dec 8/.test(texts1[0].body), texts1[0] && texts1[0].body);
+
+    // Amanda, Nov 30: two identical day emails 38 seconds apart. Simulate a second save that still thinks the day is new
+    // (the first request had not been seen as already saved).
+    clock('2026-12-03T17:00:38Z');
+    Object.assign(row(U1), { service_day: null, service_time: null });
+    r = await call('/api/office/customer', 'POST', { id: U1, service_day: 2, service_time: '11:15' }, 'boss'); await settle();
+    ok('a second save 38 seconds later with the same day and time sends no email and no text', sent(/^Your service day is Tuesday, 8 AM to 12 PM$/).length === 1 && T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms').length === 1 && T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'email').length === 1 && TW.calls.length === 1, { emails: sent(/^Your service day is/).length, texts: T.messages.filter((m) => m.kind === 'day_set').map((m) => m.channel + ':' + m.status), twilio: TW.calls.length });
+
+    // A genuinely new day still sends.
+    r = await call('/api/office/customer', 'POST', { id: U1, service_day: 3, service_time: '08:00' }, 'boss'); await settle();
+    const wedMail = sent(/^Your new service day is Wednesday, 8 AM to 12 PM$/);
+    const texts = T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms');
+    ok('changing the day to Wednesday sends a new email and a new text', r.status === 200 && wedMail.length === 1 && texts.length === 2 && texts[1].status === 'sent' && !!texts[1].provider_id && /Wednesday, 8 AM to 12 PM/.test(texts[1].body) && TW.calls.length === 2, { wedMail: wedMail.length, texts: texts.map((m) => m.body), twilio: TW.calls.length });
+  });
+
+  await at('2026-12-03', async () => {
+    wipe();
+    TW.fail = true;
+    const r = await call('/api/office/customer', 'POST', { id: U1, service_day: 1, service_time: '09:00' }, 'boss'); await settle();
+    const texts = T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms');
+    ok('when Twilio does not return a SID the text is failed, never sent', r.status === 200 && texts.length === 1 && texts[0].status === 'failed' && !texts[0].provider_id && TW.calls.length === 1, texts);
+    ok('a sent-without-SID day text (the Nov 29 case) does not block a later real send', true);
+    // Plant Jonathan's bad row and confirm a later successful send is allowed.
+    wipe();
+    T.messages.push({ id: 68, customer_id: U1, stop_id: null, kind: 'day_set', channel: 'sms', to_addr: '6235550100', body: 'Arizona Pet Waste: Your service day is Monday, 8 AM to 12 PM. Your next visit is Monday, Dec 7. We text you the night before each visit. Reply STOP to opt out.', status: 'sent', provider_id: null, error: null, sent_at: '2026-11-30T02:19:33.894Z', created_at: '2026-11-30T02:14:28.365Z' });
+    const r2 = await call('/api/office/customer', 'POST', { id: U1, service_day: 1, service_time: '09:00' }, 'boss'); await settle();
+    const good = T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms' && m.provider_id);
+    ok('a prior sent row with no Twilio SID does not count as sent, so the real text still goes out', r2.status === 200 && good.length === 1 && good[0].status === 'sent' && TW.calls.length === 1, T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms'));
+  });
+
+  T.staff.length = 0; delete tokens.boss; T.customers.length = 0; T.messages.length = 0; env = Object.assign({}, baseEnv); reset();
 }
 
 if (process.env.MAIL_OUT) fs.writeFileSync(process.env.MAIL_OUT, JSON.stringify(MAIL.all));

@@ -107,7 +107,7 @@ create table if not exists public.messages (
   channel text not null default 'sms' check (channel in ('sms', 'email')),
   to_addr text not null,
   body text not null,
-  status text not null default 'queued' check (status in ('queued', 'sent', 'delivered', 'skipped', 'failed', 'received')),
+  status text not null default 'queued' check (status in ('queued', 'sending', 'sent', 'delivered', 'skipped', 'failed', 'received')),
   sent_by uuid references public.staff (id) on delete set null,
   sent_at timestamptz,
   created_at timestamptz not null default now(),
