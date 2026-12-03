@@ -176,7 +176,7 @@ Read this first. New to the field desk (Joe calls it the Field App)? Read `docs/
 - Moving around the crew app: the Schedule is home. Every other office screen has Back at the top left and is one step from home. Open a screen with `nav(tab, plan)`, never by setting `S.tab` and drawing. A new pop up needs a close button that `closeOverlay` knows.
 
 ## The training video is part of every change
-Joe's standing rule (Nov 9, 2026): scoopers watch the video before they use the app, so it must always match the app. Any change a scooper or the office can see is not finished until the video is rebuilt and pushed. The video lives in two places with the same file: `static/crew/how-it-works.mp4` (the sign in screen) and `static/staff-73d752e4/training.mp4` (the training page, update its written steps too). How to rebuild it is in `docs/video/README.md`.
+Joe's standing rule (Nov 9, 2026): scoopers watch the video before they use the app, so it must always match the app. Any change a scooper or the office can see is not finished until the video is rebuilt and pushed. The video lives in two places with the same file: `static/crew/how-it-works.mp4` (the sign in screen) and `static/staff-73d752e4/training.mp4` (the training page, update its written steps too). How to rebuild it is in `docs/video/README.md`: three commands (`say.py`, `shots.py`, `build.py`) that run in a cloud session too, because `maps_shim.js` draws the maps Google cannot be reached for. "The video could not be rebuilt here" is no longer a reason to leave it old.
 
 ## Checks
 ```
