@@ -552,7 +552,8 @@ async function mail(env, to, subject, text, html, replyTo) {
       body: JSON.stringify(Object.assign({ from, to: Array.isArray(to) ? to : [to], subject, text, reply_to: replyTo || env.NOTIFY_EMAIL || 'info@arizonapetwaste.com' }, html ? { html } : {}))
     });
     if (!r.ok) { console.error('mail failed', r.status, await r.text()); return false; }
-    return true;
+    const d = await r.json().catch(() => ({}));
+    return (d && d.id) ? String(d.id) : true;
   } catch (e) { console.error('mail failed', e); return false; }
 }
 const owner = (env) => env.NOTIFY_EMAIL || 'info@arizonapetwaste.com';
@@ -2491,7 +2492,17 @@ async function sendText(env, msg, by, force) {
   // `force` is a person's own tap (Send now, Send again). It still keeps the hours: see LATE_TEXT.
   if (QUIET_KINDS.includes(msg.kind) && quietNow(env)) return 'held';
   const to = digits(msg.to_addr), now = new Date().toISOString();
-  const claim = await db(env, 'PATCH', 'messages?id=eq.' + msg.id + '&status=eq.queued', Object.assign({ status: 'sent', sent_at: now }, by ? { sent_by: by } : {}), 'return=representation');
+  // A 'sending' row is a claim in flight. If the worker died after the claim and before Twilio answered, the row can
+  // sit there with no SID. After two minutes we treat it as queued again and try once more. A text is never 'sent'
+  // until Twilio returns a SID (Joe via Atlas, Dec 2, 2026: Jonathan's Nov 29 day text was marked sent with no SID).
+  if (msg.status === 'sending') {
+    const age = Date.now() - Date.parse(msg.sent_at || 0);
+    if (!(age > 120000)) return 'taken';
+    const back = await db(env, 'PATCH', 'messages?id=eq.' + msg.id + '&status=eq.sending', { status: 'queued' }, 'return=representation');
+    if (!back || !back.length) return 'taken';
+    msg.status = 'queued';
+  }
+  const claim = await db(env, 'PATCH', 'messages?id=eq.' + msg.id + '&status=eq.queued', Object.assign({ status: 'sending', sent_at: now }, by ? { sent_by: by } : {}), 'return=representation');
   if (!claim || !claim.length) return 'taken';
   let sid = '', code = 0, err = '';
   if (to.length !== 10) { code = 21211; err = twilioWhy(21211); }
@@ -2508,7 +2519,7 @@ async function sendText(env, msg, by, force) {
     } catch (e) { err = 'Twilio did not answer. The text was not sent.'; }
   }
   // The extra columns come with supabase/patch-2026-11-21.sql. If that has not been run yet, the plain status is still saved.
-  const patch = sid ? { provider_id: sid, error: null } : { status: 'failed', error: err };
+  const patch = sid ? { status: 'sent', provider_id: sid, error: null, sent_at: now } : { status: 'failed', error: err };
   try { await db(env, 'PATCH', 'messages?id=eq.' + msg.id, patch, 'return=minimal'); }
   catch (e) { if (!sid) await db(env, 'PATCH', 'messages?id=eq.' + msg.id, { status: 'failed' }, 'return=minimal').catch(() => {}); }
   if (sid) return 'sent';
@@ -2520,8 +2531,8 @@ async function sendText(env, msg, by, force) {
 // (no yes to texts, no mobile number, or this visit already has this text), else { id, state }.
 async function queueText(env, customer, stopId, kind, code, reason, opt) {
   if (!customer || !customer.texts_visit || !customer.phone) return false;
-  const had = await db(env, 'GET', 'messages?stop_id=eq.' + stopId + '&kind=eq.' + kind + '&channel=eq.sms&select=id');
-  if (had && had.length) return false;
+  const had = await db(env, 'GET', 'messages?stop_id=eq.' + stopId + '&kind=eq.' + kind + '&channel=eq.sms&select=id,status,provider_id');
+  if ((had || []).some((m) => noticeOk(m) || noticeBusy(m))) return false;
   const rows = await db(env, 'POST', 'messages', [{ customer_id: customer.id, stop_id: stopId, kind, channel: 'sms', to_addr: customer.phone, body: textBody(env, kind, code, reason, opt) }], 'return=representation');
   const msg = rows && rows[0];
   let state = 'queued';
@@ -2550,6 +2561,52 @@ async function nightCovers(env, list) {
   }
   return new Set(ids.filter((id) => !gone.has(id)));
 }
+// A notice actually went out: delivered, or sent with a provider id. A text marked sent with no Twilio SID did not
+// go out (Jonathan, Nov 29, 2026) and must not block a real send. Emails we logged before we saved Resend ids still
+// count as sent.
+function noticeOk(m) {
+  if (!m || (m.status !== 'sent' && m.status !== 'delivered')) return false;
+  if (m.channel === 'sms' && !m.provider_id) return false;
+  return true;
+}
+function noticeBusy(m) { return !!m && (m.status === 'queued' || m.status === 'sending'); }
+async function noticesOf(env, customerId, kind, channel, stopId) {
+  let q = 'messages?customer_id=eq.' + customerId + '&kind=eq.' + kind + '&channel=eq.' + channel + '&select=id,status,provider_id,body,stop_id,created_at&order=id.desc&limit=50';
+  if (stopId != null) q += '&stop_id=eq.' + stopId;
+  try { return await db(env, 'GET', q) || []; } catch (e) { return []; }
+}
+// Same kind to the same person, same words (day and time) or the same visit: do not send again. A new day or time,
+// or a different visit, still goes out. "Send their day and time again" (`again`) is an office tap and is allowed.
+async function noticeBlocked(env, customerId, kind, channel, body, stopId, again) {
+  if (again) return false;
+  const rows = await noticesOf(env, customerId, kind, channel, stopId);
+  // Night-before, on-the-way and done: one send per visit. A visit_change can go out again if the time itself changed
+  // (different words). Day-set notices compare the newest successful words, so a new day still sends.
+  const once = stopId != null && kind !== 'visit_change';
+  if (once) return rows.some((m) => noticeOk(m) || noticeBusy(m));
+  if (rows.some((m) => noticeBusy(m) && m.body === body)) return true;
+  const last = rows.find(noticeOk);
+  return !!(last && last.body === body);
+}
+async function logMail(env, c, kind, subject, text, id, stopId) {
+  try {
+    await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: stopId || null, kind, channel: 'email', to_addr: c.email, body: text, status: id ? 'sent' : 'failed', provider_id: typeof id === 'string' ? id : null, sent_at: new Date().toISOString() }], 'return=minimal');
+  } catch (e) { console.error('mail log', e); }
+}
+// Service-day emails, with the same "same words, once" rule as the texts. Each send is written to `messages`
+// (kind day_set, channel email) so a second save cannot double the email the way Amanda's did on Nov 30, 2026.
+async function dayMails(env, list) {
+  let emailed = 0;
+  for (const x of list) {
+    if (!x.c || !x.c.email || !schedSet(x.c)) continue;
+    const text = dayMail(x.c, x.moved);
+    try { if (await noticeBlocked(env, x.c.id, 'day_set', 'email', text, null, x.again)) continue; } catch (e) { console.error('day mail guard', e); }
+    const id = await mail(env, x.c.email, (x.moved ? 'Your new service day is ' : 'Your service day is ') + schedSay(x.c), text);
+    await logMail(env, x.c, 'day_set', null, text, id);
+    if (id) emailed++;
+  }
+  return emailed;
+}
 async function dayTexts(env, list) {
   let want = list.filter((x) => x.c && x.c.texts_visit && digits(x.c.phone).length === 10 && schedSet(x.c));
   if (!want.length) return { queued: 0, sent: 0, night: 0 };
@@ -2557,19 +2614,11 @@ async function dayTexts(env, list) {
   try { covered = await nightCovers(env, want); } catch (e) { console.error('night covers', e); }
   want = want.filter((x) => !covered.has(x.c.id));
   if (!want.length) return { queued: 0, sent: 0, night: covered.size };
-  // The same words as the last day text to that customer, inside ten minutes: one text is enough (a double tap on Save).
-  const since = new Date(Date.now() - 10 * 60e3).toISOString();
-  let recent = [];
-  try { recent = await db(env, 'GET', 'messages?kind=eq.day_set&created_at=gte.' + enc(since) + '&select=customer_id,body&order=id.desc'); } catch (e) { recent = []; }
-  // Only the newest day text for a customer counts: a day moved away and back again is real news both times.
-  const newest = new Map();
-  for (const r of recent) if (!newest.has(r.customer_id)) newest.set(r.customer_id, r.body);
-  const seen = new Set([...newest].map(([id, body]) => id + '|' + body));
+  // Only the newest successful day text for a customer counts: a day moved away and back again is real news both times.
   const rows = [];
   for (const x of want) {
-    const body = dayText(x.c, x.moved), key = x.c.id + '|' + body;
-    if (seen.has(key) && !x.again) continue;
-    seen.add(key);
+    const body = dayText(x.c, x.moved);
+    try { if (await noticeBlocked(env, x.c.id, 'day_set', 'sms', body, null, x.again)) continue; } catch (e) { console.error('day text guard', e); }
     rows.push({ customer_id: x.c.id, stop_id: null, kind: 'day_set', channel: 'sms', to_addr: x.c.phone, body });
   }
   let made = [], sent = 0;
@@ -2590,7 +2639,7 @@ async function schedNotice(env, c, moved, again) {
   if (!schedSet(c)) return { mailed: false, text: 'none', needTime: true };
   const gate = tellGate(env, c);
   if (gate) return { mailed: false, text: 'none', [gate]: true };
-  const mailed = c.email ? await mail(env, c.email, (moved ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), dayMail(c, moved)) : false;
+  const mailed = c.email ? !!(await dayMails(env, [{ c, moved, again }])) : false;
   let text = 'none';
   try {
     const r = await dayTexts(env, [{ c, moved, again }]);
@@ -2608,7 +2657,7 @@ async function schedNoticeMany(env, ids, movedIds, noNight) {
   const moved = new Set(movedIds || []), who = [], exC = await EXACT_C(env);
   for (let i = 0; i < ids.length; i += 100) who.push(...await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&select=' + SCHED_FIELDS + ',service_time,service_time2' + exC));
   const tell = who.filter((c) => schedSet(c) && !tellGate(env, c) && (PAYING.includes(c.status) || c.status === 'paused'));
-  out.emailed = await mailMany(env, tell.filter((c) => c.email).map((c) => ({ to: c.email, subject: (moved.has(c.id) ? 'Your new service day is ' : 'Your service day is ') + schedSay(c), text: dayMail(c, moved.has(c.id)) })));
+  out.emailed = await dayMails(env, tell.filter((c) => c.email).map((c) => ({ c, moved: moved.has(c.id) })));
   try {
     const r = await dayTexts(env, tell.map((c) => ({ c, moved: moved.has(c.id) })));
     out.texted = r.queued; out.night = r.night;
@@ -2622,15 +2671,21 @@ async function visitNotice(env, st, c, time, exact) {
   await nightFix(env, [st]).catch((e) => console.error('night fix', e));
   if (!c || !isTime(time) || tellGate(env, c)) return false;
   const opt = { day: st.day, time, exact: !!exact };
-  if (c.email) await mail(env, c.email, 'Your visit is now ' + dateSay(st.day) + ', ' + whenSay(time, exact), [hi(c.name), '',
+  const emailText = [hi(c.name), '',
     'We changed one visit. It is now ' + dateSay(st.day) + ', ' + whenText(time, exact) + '.',
     'We cannot promise the exact minute. We tell you when we are on our way.',
     'This change is for that visit only. Your usual day and time stay the same.', '',
-    'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n'));
+    'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n');
+  if (c.email && !(await noticeBlocked(env, c.id, 'visit_change', 'email', emailText, st.id))) {
+    const id = await mail(env, c.email, 'Your visit is now ' + dateSay(st.day) + ', ' + whenSay(time, exact), emailText);
+    await logMail(env, c, 'visit_change', null, emailText, id, st.id);
+  }
   if (!c.texts_visit || digits(c.phone).length !== 10) return true;
+  const body = textBody(env, 'visit_change', st.code, null, opt);
+  if (await noticeBlocked(env, c.id, 'visit_change', 'sms', body, st.id)) return true;
   // An older change text for this visit that is still waiting is dropped: only the newest one is news.
   await db(env, 'PATCH', 'messages?stop_id=eq.' + st.id + '&kind=eq.visit_change&status=eq.queued', { status: 'skipped', sent_at: new Date().toISOString() }, 'return=minimal').catch(() => {});
-  const rows = await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: st.id, kind: 'visit_change', channel: 'sms', to_addr: c.phone, body: textBody(env, 'visit_change', st.code, null, opt) }], 'return=representation');
+  const rows = await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: st.id, kind: 'visit_change', channel: 'sms', to_addr: c.phone, body }], 'return=representation');
   if (rows && rows[0]) await sendText(env, rows[0]).catch((e) => console.error('change text', e));
   return true;
 }
@@ -4619,16 +4674,15 @@ async function nightMails(env, stops, times) {
   if (!env.RESEND_API_KEY || !stops.length) return 0;
   const want = stops.filter((st) => times[st.id] && st.customer && st.customer.email && !tellGate(env, st.customer));
   if (!want.length) return 0;
-  const had = new Set((await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.email&stop_id=in.(' + want.map((x) => x.id).join(',') + ')&select=stop_id')).map((x) => x.stop_id));
+  const hadRows = await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.email&stop_id=in.(' + want.map((x) => x.id).join(',') + ')&select=stop_id,status,provider_id');
+  const had = new Set((hadRows || []).filter((m) => noticeOk(m) || noticeBusy(m)).map((x) => x.stop_id));
   const fresh = want.filter((st) => !had.has(st.id));
   let sent = 0;
-  for (let i = 0; i < fresh.length; i += 100) {
-    const part = fresh.slice(i, i + 100), now = new Date().toISOString();
-    const rows = await db(env, 'POST', 'messages', part.map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'email', to_addr: st.customer.email,
-      body: nightMail(env, st.customer, st, times[st.id], isExact(times, st.id)).text, status: 'sent', sent_at: now })), 'return=representation');
-    const n = await mailMany(env, part.map((st) => { const m = nightMail(env, st.customer, st, times[st.id], isExact(times, st.id)); return { to: st.customer.email, subject: m.subject, text: m.text }; }));
-    if (n) sent += n;
-    else if (rows && rows.length) await db(env, 'PATCH', 'messages?id=in.(' + rows.map((x) => x.id).join(',') + ')', { status: 'failed' }, 'return=minimal').catch(() => {});
+  for (const st of fresh) {
+    const m = nightMail(env, st.customer, st, times[st.id], isExact(times, st.id));
+    const id = await mail(env, st.customer.email, m.subject, m.text);
+    await logMail(env, st.customer, 'night_before', m.subject, m.text, id, st.id);
+    if (id) sent++;
   }
   return sent;
 }
