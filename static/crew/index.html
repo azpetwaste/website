@@ -11,45 +11,60 @@
 <link rel="icon" href="/assets/img/icon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#000;--bg2:#0B0D14;--ink:#FFF;--mute:#8B90A3;--dim:#4A4F62;--line:rgba(255,255,255,.12);--accent:#FF4A1C;--ok:#3DDC97;--warn:#FFB020;--bad:#FF5A5A}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-body{min-height:100vh;min-height:100dvh}
+/* Field App version 2 (Dec 2026). Phone first: big words, big buttons, one bright action on a screen, tabs at the thumb. */
+:root{color-scheme:dark;--bg:#000;--bg2:#12141B;--bg3:#1C1F29;--ink:#FFF;--mute:#A9AEBE;--dim:#6E7486;--line:rgba(255,255,255,.14);--accent:#FF4A1C;--ok:#3DDC97;--warn:#FFB020;--bad:#FF6B6B;--r:14px;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;--navh:64px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation}
 a{color:inherit}
-.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
-.lbl{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
-.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
-.narrow{max-width:460px;margin:0 auto;padding:0 20px}
-header.bar{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-header.bar .in{display:flex;align-items:center;gap:16px;height:52px}
-.brand{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;letter-spacing:.22em}
-button.brand{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;text-align:left;min-height:36px}
-.bk{flex:0 0 auto;background:none;border:1px solid var(--line);min-height:36px;padding:0 12px;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
-.bk:hover{border-color:var(--ink)}
-.bk{position:relative}.bk::after{content:"";position:absolute;inset:-7px -6px}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
-.tabs::-webkit-scrollbar{display:none}
-.tab{background:none;border:0;padding:0 12px;height:52px;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap;border-bottom:2px solid transparent}
-.tab.on{color:var(--ink);border-bottom-color:var(--accent)}
-.tab .n{color:var(--accent);margin-left:6px}
-.out{background:none;border:0;color:var(--dim);cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-.prog{height:2px;background:var(--line)}
-.prog i{display:block;height:2px;background:var(--accent);transition:width .4s}
-.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%;min-height:64px;border:0;border-radius:2px;background:var(--accent);color:#000;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
-.btn:disabled{opacity:.35;cursor:default}
-.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.btn.sm{min-height:44px;font-size:12px;width:auto;padding:0 16px}
-.link{background:none;border:0;padding:8px 0;color:var(--mute);cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px}
-input.f,select.f,textarea.f{width:100%;min-height:52px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:2px;font-size:17px;outline:none}
-textarea.f{min-height:84px;resize:vertical}
-input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--ink)}
-.err{color:var(--bad);font-size:14px;margin:10px 0 0;min-height:20px}
+.mono{font-family:var(--mono)}
+.lbl{font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--mute)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.narrow{max-width:520px;margin:0 auto;padding:0 16px}
+header.bar{position:sticky;top:0;z-index:5;background:#000;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+header.bar .in{display:flex;align-items:center;gap:12px;height:54px}
+.brand{font-size:14px;font-weight:700}
+button.brand{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;text-align:left;min-height:44px}
+header.bar .sp{flex:1}
+.bk{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px 0 12px;cursor:pointer;font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap;position:relative}
+.bk::after{content:"";position:absolute;inset:-5px}
+.out{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;font-weight:600;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
+/* The tabs. On a phone: a bar at the bottom, under the thumb, four screens and More. On a computer: a rail down the left side. */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#07080B;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;height:var(--navh);padding:0 2px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--ink)}
+.tab.on svg{stroke:var(--accent)}
+.tab .n{position:absolute;top:7px;left:50%;margin-left:6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#000;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.tab.x2{display:none}
+.hasnav{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom))}
+.more{display:grid;gap:8px;margin-top:14px}
+.more button,.more a{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 18px;background:var(--bg3);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:18px;font-weight:700;text-align:left}
+.more button svg,.more a svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 24px}
+.more button.on{border-color:var(--accent)}
+.more button.quiet,.more a.quiet{text-decoration:none;background:transparent;color:var(--mute);font-weight:600}
+.more button.quiet svg,.more a.quiet svg{stroke:var(--mute)}
+.prog{height:4px;background:var(--line)}
+.prog i{display:block;height:4px;background:var(--accent);transition:width .4s}
+.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;width:100%;min-height:62px;padding:8px 18px;border:0;border-radius:var(--r);background:var(--accent);color:#000;cursor:pointer;font-size:19px;font-weight:800;letter-spacing:-.005em;line-height:1.15}
+.btn:active{transform:scale(.985)}
+.btn:disabled{background:var(--bg3);color:var(--dim);cursor:default;transform:none}
+.btn.ghost{background:var(--bg2);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:disabled{color:var(--dim)}
+.btn.sm{min-height:52px;font-size:16.5px;font-weight:700;width:auto;padding:6px 18px}
+.btn svg{width:22px;height:22px;margin-right:8px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px}
+.link{background:none;border:0;padding:12px 2px;min-height:48px;color:var(--mute);cursor:pointer;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+input.f,select.f,textarea.f{width:100%;min-height:56px;padding:14px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;font-size:18px;outline:none}
+textarea.f{min-height:96px;resize:vertical}
+input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--accent)}
+.err{color:var(--bad);font-size:15px;margin:10px 0 0;min-height:20px}
 .ok{color:var(--ok)}
 .hr{height:1px;background:var(--line);margin:0}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:12px 18px;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;z-index:50;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#000;padding:13px 18px;border-radius:12px;font-size:15.5px;font-weight:700;z-index:60;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* sign in */
@@ -57,74 +72,103 @@ input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--ink)}
 .signin .stitle{font-size:40px;line-height:1;letter-spacing:-.04em;margin:14px 0 30px;font-weight:800}
 
 /* route */
-.big{font-size:34px;line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:6px 0 0}
-.gate{font-family:"IBM Plex Mono",monospace;font-size:44px;font-weight:600;letter-spacing:.06em;line-height:1;margin-top:6px}
-.kv{scroll-margin-top:112px;display:grid;grid-template-columns:96px 1fr;gap:10px 14px;margin:0;padding:18px 0;border-top:1px solid var(--line)}
+.big{font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:6px 0 0}
+.sub{color:var(--mute);font-size:16px;line-height:1.4;margin:8px 0 0}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.gatebox{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 16px;border-radius:var(--r);background:var(--bg2);border:1px solid var(--line)}
+.gatebox.has{border-color:var(--accent)}
+.gate{font-family:var(--mono);font-size:44px;font-weight:700;letter-spacing:.06em;line-height:1}
+.note{margin-top:10px;padding:13px 16px;border-radius:var(--r);background:var(--bg2);border-left:4px solid var(--warn)}
+.note .lbl{display:block;margin-bottom:2px;color:var(--warn)}
+.note p{margin:0;font-size:17px;line-height:1.4}
+.note.red{border-left-color:var(--bad)}.note.red .lbl{color:var(--bad)}
+.note.mine{border-left-color:var(--dim)}.note.mine .lbl{color:var(--mute)}
+.kv{scroll-margin-top:112px;display:grid;grid-template-columns:104px 1fr;gap:10px 14px;margin:0;padding:18px 0;border-top:1px solid var(--line)}
 .kv dt{margin:0}
 .kv dd{margin:0;font-size:17px;line-height:1.4}
-.tag{display:inline-block;white-space:nowrap;padding:3px 8px;border:1px solid currentColor;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.tag{display:inline-block;white-space:nowrap;padding:3px 9px;border-radius:7px;border:1px solid currentColor;font-size:13px;font-weight:700;line-height:1.35}
 .tag.warn{color:var(--warn)}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.acc{color:var(--accent)}.tag.dim{color:var(--mute)}
-.steps{display:flex;gap:6px;margin:10px 0 14px}.steps span{flex:1;display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);color:var(--dim);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase}.steps b{display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:50%;font-size:12px}.steps .on{border-color:var(--accent);color:var(--accent)}.steps .on b{background:var(--accent);color:#000;border-color:var(--accent)}.steps .was{color:var(--ok)}.todo{font-size:17px;line-height:1.4;margin:0 0 14px;font-weight:600}
-.dock{position:sticky;bottom:0;background:linear-gradient(transparent,#000 24%);padding:28px 0 calc(18px + env(safe-area-inset-bottom))}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.check{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 16px;margin-top:8px;background:transparent;border:1px solid var(--line);border-radius:2px;cursor:pointer;text-align:left;font-size:18px;font-weight:700}
-.check i{width:24px;height:24px;border:1.5px solid var(--mute);border-radius:50%;flex:0 0 24px;display:grid;place-items:center;font-style:normal;font-size:14px}
-.check.on{border-color:var(--ok)}
+.steps{display:flex;gap:6px;margin:10px 0 14px}.steps span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 8px;border-radius:22px;background:var(--bg2);border:1px solid var(--line);color:var(--dim);font-size:15px;font-weight:700}.steps b{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:50%;font-size:13px}.steps .on{border-color:var(--accent);color:var(--ink);background:rgba(255,74,28,.14)}.steps .on b{background:var(--accent);color:#000;border-color:var(--accent)}.steps .was{color:var(--ok)}.steps .was b{background:var(--ok);color:#000;border-color:var(--ok)}.todo{font-size:18px;line-height:1.35;margin:0 0 16px;font-weight:700}
+.dock{position:sticky;bottom:0;z-index:4;background:linear-gradient(transparent,#000 22%);padding:26px 0 calc(14px + env(safe-area-inset-bottom))}
+.hasnav .dock{bottom:calc(var(--navh) + env(safe-area-inset-bottom));padding-bottom:12px}
+.dock .alt{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+.dock .alt.one{justify-content:center}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;align-items:center;gap:16px;width:100%;min-height:68px;padding:0 18px;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;text-align:left;font-size:19px;font-weight:700}
+.check i{width:30px;height:30px;border:2px solid var(--mute);border-radius:50%;flex:0 0 30px;display:grid;place-items:center;font-style:normal;font-size:17px;font-weight:800}
+.check.on{border-color:var(--ok);background:rgba(61,220,151,.1)}
 .check.on i{background:var(--ok);border-color:var(--ok);color:#000}
-.shot{width:100%;max-height:260px;object-fit:cover;display:block;margin-top:12px;border:1px solid var(--line)}
+.shot{width:100%;max-height:260px;object-fit:cover;display:block;margin-top:12px;border:1px solid var(--line);border-radius:var(--r)}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-.list .n{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--mute)}
-.list .a{font-size:16px;font-weight:600;line-height:1.25}
-.list .s{font-size:13px;color:var(--mute);margin-top:2px}
-.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.7);display:flex;align-items:flex-end}
-.sheet .pane{width:100%;max-width:520px;margin:0 auto;background:var(--bg2);border-top:1px solid var(--line);padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
-.texts{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-top:14px;border:1px solid var(--accent);color:var(--accent);cursor:pointer;background:transparent;width:100%;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.list li{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;min-height:64px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .n{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--mute)}
+.list .a{font-size:17.5px;font-weight:700;line-height:1.25}
+.list .s{font-size:15px;color:var(--mute);margin-top:3px;line-height:1.35}
+.fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:18px;padding:0 16px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:17px;font-weight:700;text-align:left}
+.fold span{color:var(--mute);font-weight:600}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);display:flex;align-items:flex-end}
+.sheet .pane{width:100%;max-width:520px;margin:0 auto;background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:24px 18px calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+.sheet .pane .btn+.btn{margin-top:10px}
+.texts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;margin-top:14px;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent);cursor:pointer;background:transparent;width:100%;font-size:16px;font-weight:700}
 
 /* office */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:18px 0}
-.stat{padding:16px 14px;border-right:1px solid var(--line)}
-.stat:last-child{border-right:0}
-.stat b{display:block;font-family:"IBM Plex Mono",monospace;font-size:34px;font-weight:500;line-height:1;margin-top:8px}
-.daynav{display:flex;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}
-.daynav h2{margin:0 8px 0 0;font-size:28px;letter-spacing:-.03em}
-.arrow{width:40px;height:40px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:16px}
-.sec{margin:28px 0 0}
-.sec h3{margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;letter-spacing:-.01em}
-table.t{width:100%;border-collapse:collapse;font-size:14px}
-table.t th{text-align:left;font-family:"IBM Plex Mono",monospace;font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding:10px 8px;border-bottom:1px solid var(--line)}
-table.t td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.stat{padding:14px 14px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r)}
+.stat b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1;margin-top:6px}
+.daynav{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.daynav h2{margin:0 4px 0 0;font-size:28px;letter-spacing:-.03em}
+.arrow{width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:var(--bg2);cursor:pointer;font-size:22px;line-height:1}
+.sec{margin:26px 0 0}
+.sec h3{margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:20px;letter-spacing:-.015em}
+table.t{width:100%;border-collapse:collapse;font-size:15.5px}
+table.t th{text-align:left;font-size:13px;font-weight:600;color:var(--mute);padding:10px 8px;border-bottom:1px solid var(--line)}
+table.t td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.t tr.click{cursor:pointer}
 table.t tr.click:hover td{background:var(--bg2)}
-.ib{background:transparent;border:1px solid var(--line);min-width:32px;height:30px;cursor:pointer;font-size:12px;padding:0 8px;font-family:"IBM Plex Mono",monospace;letter-spacing:.06em}
+.ib{background:var(--bg2);border:1px solid var(--line);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;font-size:15px;font-weight:600;padding:0 12px}
 .ib:hover{border-color:var(--ink)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.t a[href^="tel:"]{display:inline-block;padding:10px 0;min-height:40px}select.ib{min-height:40px}
-.chip{min-height:40px;background:transparent;border:1px solid var(--line);padding:7px 12px;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-.chip.on{color:var(--ink);border-color:var(--ink)}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:30;overflow:auto;padding:20px 22px 40px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.pg a[href^="tel:"]:not(.btn),.drawer a[href^="tel:"]:not(.btn){display:inline-block;padding:11px 0}select.ib{min-height:46px}
+.chip{min-height:46px;background:var(--bg2);border:1px solid var(--line);border-radius:23px;padding:8px 16px;cursor:pointer;font-size:15.5px;font-weight:600;color:var(--mute)}
+.chip.on{color:#000;background:var(--ink);border-color:var(--ink)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:30;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.fl{display:block;margin-top:14px}
-.fl .lbl{display:block;margin-bottom:6px}
-.empty{padding:28px 0;color:var(--mute);font-size:15px}
+.fl{display:block;margin-top:16px}
+.fl .lbl{display:block;margin-bottom:6px;font-size:15px}
+.empty{padding:28px 0;color:var(--mute);font-size:17px}
 .scroll{overflow-x:auto}
-.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px}
-.wk button{background:transparent;border:1px solid var(--line);min-height:58px;cursor:pointer;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:0}
-.wk button b{display:block;font-size:17px;letter-spacing:0;color:inherit;margin-top:2px;font-weight:500}
-.wk button.on{border-color:var(--ink);color:var(--ink);background:var(--bg2)}
-.wk button.now{color:var(--accent)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.wk button{background:var(--bg2);border:1px solid var(--line);border-radius:12px;min-height:64px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);padding:0}
+.wk button b{display:block;font-size:20px;color:inherit;margin-top:1px;font-weight:800}
+.wk button.on{border-color:var(--ink);color:#000;background:var(--ink)}
+.wk button.now:not(.on){color:var(--accent);border-color:rgba(255,74,28,.5)}
 .list li.tap{cursor:pointer}
 .list li.tap:hover{background:var(--bg2)}
 .list .r{text-align:right}
-.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:14px 0;cursor:pointer;text-align:left;min-height:56px}
-.rhead b{font-size:18px;letter-spacing:-.01em}
-.rhead .c{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--mute);white-space:nowrap}
-.acts1 .btn{margin-top:8px}
+.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;text-align:left;min-height:64px}
+.rhead b{font-size:20px;letter-spacing:-.01em}
+.rhead .c{margin-left:auto;font-size:15px;font-weight:600;color:var(--mute);white-space:nowrap}
+.acts1 .btn{margin-top:10px}
 .tcard{border-top:1px solid var(--line);padding:16px 0}
-.tcard p{margin:8px 0 12px;font-size:15px;line-height:1.45}
+.tcard p{margin:8px 0 12px;font-size:16.5px;line-height:1.45}
 .tcard .acts{display:grid;grid-template-columns:2fr 1fr;gap:8px;max-width:420px}
-.sendrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 16px;margin-top:14px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-@media (max-width:640px){header.bar .in{flex-wrap:wrap;height:auto;padding-top:6px}header.bar .brand{flex:1;line-height:36px}header.bar .out{min-height:36px}header.bar .tabs{order:3;flex:0 0 100%;margin:0 -4px}.tab{height:46px;padding:0 11px}.ib{min-height:44px;min-width:44px}.chip{min-height:44px}.link{padding:14px 0}.daynav{flex-wrap:wrap}.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid var(--line)}.hide-s{display:none}.grid2{grid-template-columns:1fr}}
+.sendrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 16px;margin-top:14px;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent);text-decoration:none;font-size:16.5px;font-weight:700}
+.homecta{display:grid;gap:10px;margin-top:14px}
+@media (max-width:999px){.hide-s{display:none}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.drawer{border-left:0}}
+@media (max-width:380px){.tab{font-size:12px}.big{font-size:28px}.gate{font-size:38px}.wk{gap:4px}.wk button b{font-size:18px}}
+/* A computer, or a tablet on its side: the tabs are a rail on the left and every screen is on it. */
+@media (min-width:1000px){
+  :root{--navh:0px}
+  nav.tabs{top:0;right:auto;bottom:0;width:212px;display:flex;flex-direction:column;gap:2px;padding:76px 12px 16px;border-top:0;border-right:1px solid var(--line)}
+  .tab{flex-direction:row;justify-content:flex-start;gap:12px;height:50px;padding:0 14px;border-radius:12px;font-size:16px}
+  .tab.on{background:var(--bg3)}
+  .tab.x2{display:flex}.tab.mo{display:none}
+  .tab .n{position:static;margin-left:auto}
+  .hasnav{padding-bottom:0;padding-left:212px}
+  header.bar{z-index:21}header.bar .in{max-width:none;padding:0 22px}
+  .toast{bottom:28px}
+  .homecta{grid-template-columns:repeat(2,minmax(0,320px))}
+}
 </style>
 </head>
 <body>
@@ -489,15 +533,15 @@ table.t tr.click:hover td{background:var(--bg2)}
   var si = { step: 'email', email: '', err: '', info: '' };
   function viewSignin() {
     return '<div class="narrow signin"><img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste" style="height:40px;width:auto;display:block;margin:0 0 22px"><div class="lbl">Staff only</div><div class="stitle">Sign in</div>' +
-      (si.step === 'email' ? '<p style="color:var(--mute);margin:0 0 18px;font-size:15px;line-height:1.5">Type your work email. We email you a 6 digit code. No password.</p>' : '') +
-      (si.step === 'email' ? '<details style="margin:0 0 22px;border:1px solid var(--line)"><summary style="cursor:pointer;padding:14px;font-family:\'IBM Plex Mono\',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase">New here? Watch this first, under 3 minutes</summary><video controls playsinline preload="none" poster="/crew/how-it-works.jpg" style="width:100%;display:block;background:#000;max-height:70vh"><source src="/crew/how-it-works.mp4" type="video/mp4"></video></details>' : '') +
+      (si.step === 'email' ? '<p style="color:var(--mute);margin:0 0 18px;font-size:17px;line-height:1.45">Type your work email. We email you a 6 digit code. No password.</p>' : '') +
+      (si.step === 'email' ? '<details style="margin:0 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);overflow:hidden"><summary style="cursor:pointer;padding:16px;font-size:16.5px;font-weight:700">New here? Watch this first, under 3 minutes</summary><video controls playsinline preload="none" poster="/crew/how-it-works.jpg" style="width:100%;display:block;background:#000;max-height:70vh"><source src="/crew/how-it-works.mp4" type="video/mp4"></video></details>' : '') +
       (si.step === 'email'
         ? '<label class="lbl" for="em">Work email</label><input id="em" class="f" type="email" autocomplete="email" inputmode="email" value="' + h(si.email) + '" style="margin-top:8px">' +
           '<div style="height:14px"></div><button class="btn" id="go">Email me a code</button>'
         : '<p style="color:var(--mute);margin:0 0 18px;font-size:15px;line-height:1.5">' + h(si.info) + '<br>' + h(si.email) + '</p>' +
           '<label class="lbl" for="cd">6 digit code</label><input id="cd" class="f mono" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="margin-top:8px;font-size:28px;letter-spacing:.3em">' +
           '<div style="height:14px"></div><button class="btn" id="go">Sign in</button><button class="link" id="back">Use a different email</button>') +
-      '<p class="err" role="alert">' + h(si.err) + '</p><p style="margin-top:28px"><a href="/crew/?demo" style="color:var(--mute);font-size:14px">See a demo with made up yards</a></p></div>';
+      '<p class="err" role="alert">' + h(si.err) + '</p><p style="margin-top:28px"><a href="/crew/?demo" style="color:var(--mute);font-size:15.5px">See a demo with made up yards</a></p></div>';
   }
   function bindSignin() {
     var go = document.getElementById('go');
@@ -597,11 +641,11 @@ table.t tr.click:hover td{background:var(--bg2)}
     // Joe, Nov 23, 2026: "We said we couldn't do the yard, but then we could. We need to be able to go back to that screen."
     // A yard marked Not done keeps a way back at the top of the route screen all day.
     if (!cur || cur.status !== 'here') stops.filter(function (x) { return x.status === 'cant'; }).forEach(function (x) {
-      out += '<div style="border:1px solid var(--bad);padding:14px;margin-top:14px"><div class="lbl">Not done</div><p style="font-size:17px;font-weight:700;margin:4px 0 2px">' + h(x.customer.address) + '</p><p style="color:var(--mute);font-size:14px;margin:0 0 10px">' + h((REASONS.filter(function (q) { return q[0] === x.reason; })[0] || ['', 'Not done'])[1]) + '. Can you do it now?</p><button class="btn" data-back="' + x.id + '"' + (S.busy ? ' disabled' : '') + '>Go back and do this yard</button></div>';
+      out += '<div class="card" style="border-color:var(--bad);margin-top:14px"><div class="lbl" style="color:var(--bad)">Not done</div><p style="font-size:19px;font-weight:800;margin:4px 0 2px">' + h(x.customer.address) + '</p><p style="color:var(--mute);font-size:16px;margin:0 0 12px">' + h((REASONS.filter(function (q) { return q[0] === x.reason; })[0] || ['', 'Not done'])[1]) + '. Can you do it now?</p><button class="btn" data-back="' + x.id + '"' + (S.busy ? ' disabled' : '') + '>Go back and do this yard</button></div>';
     });
     if (!r || !stops.length) return out + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">No yards for you today.</p><p style="color:var(--mute)">Think that is wrong? Call the office.</p></div></div>';
     if (r.status === 'planned') {
-      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Your yards are in the best driving order. Yard 1 is first. The map shows your drive. Tap Start route when you are in the truck and driving to yard 1. That customer gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="margin-bottom:8px"><div class="rtm" style="height:300px;background:#0b0d14;border:1px solid var(--line)"></div><p class="rts" style="font-size:15px;margin:10px 0 0;min-height:22px"></p></div>' : '') + '</div>' + stopList(stops) +
+      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p class="sub" style="margin-bottom:14px">Your yards are in the best driving order. Tap Start route when you are in the truck. Yard 1 gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="margin-bottom:8px"><div class="rtm" style="height:300px;background:#0b0d14;border:1px solid var(--line);border-radius:14px;overflow:hidden"></div><p class="rts" style="font-size:16px;font-weight:600;margin:10px 0 0;min-height:22px"></p></div>' : '') + '</div>' + stopList(stops) +
         '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button></div>';
       return out + '</div>';
     }
@@ -609,10 +653,10 @@ table.t tr.click:hover td{background:var(--bg2)}
       var left = stops.filter(function (x) { return x.status === 'scheduled'; }).length;
       if (left && r.status === 'live') { out += '<div style="padding:28px 0"><p class="big">Getting your next yard…</p></div><div class="dock"><button class="btn" data-a="start">Show my next yard</button></div>'; return out + '</div>'; }
       var cant = stops.filter(function (x) { return x.status === 'cant'; }).length;
-      out += '<div style="padding:40px 0 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">' + (r.status === 'done' ? 'You are done for today.' : 'All yards done.') + '</p>' + (r.status === 'live' ? '<p style="color:var(--mute);font-size:14px;margin:6px 0 0">Tap End my route. That turns off your location.</p>' : '') +
+      out += '<div style="padding:40px 0 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">' + (r.status === 'done' ? 'You are done for today.' : 'All yards done.') + '</p>' + (r.status === 'live' ? '<p class="sub">Tap End my route. That turns off your location.</p>' : '') +
         '<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span class="lbl">Done</span><b>' + stops.filter(function (x) { return x.status === 'done'; }).length + '</b></div>' +
         '<div class="stat"><span class="lbl">Not done</span><b>' + cant + '</b></div><div class="stat"><span class="lbl">Skipped</span><b>' + stops.filter(function (x) { return x.status === 'skipped'; }).length + '</b></div></div></div>' +
-        '<p style="color:var(--mute);font-size:14px;margin:14px 0 0">Tap a yard to change your note' + (cant ? ', or to go back and do a yard marked Not done' : '') + '.</p>' +
+        '<p class="sub" style="margin-top:14px">Tap a yard to change your note' + (cant ? ', or to go back and do a yard marked Not done' : '') + '.</p>' +
         stopList(stops) + (r.status === 'live' ? '<div class="dock"><button class="btn" data-a="end">End my route</button></div>' : '');
       return out + '</div>';
     }
@@ -624,45 +668,47 @@ table.t tr.click:hover td{background:var(--bg2)}
     var tapDue = cur.status === 'scheduled';
     var step = cur.status === 'on_the_way' || tapDue ? 1 : ready ? 3 : 2;
     var todo = step === 1 ? (tapDue ? 'Next house. Tap Start next house when you drive to it. The customer gets a text and sees the truck.' : 'Drive to the yard. Tap I am here when you park.') : step === 2 ? 'Do the yard. Tap each box when it is done.' : 'Close the gate. Take a photo of the closed gate.';
-    out += '<div style="padding:22px 0 0"><span class="lbl">Yard ' + idx + ' of ' + stops.length + '</span></div>' +
+    var told = (route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) : '';
+    var note = function (cls, label, text) { return '<div class="note' + (cls ? ' ' + cls : '') + '"><span class="lbl">' + label + '</span><p>' + text + '</p></div>'; };
+    out += '<div style="padding:18px 0 0;display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="font-size:15px;color:var(--ink)">Yard ' + idx + ' of ' + stops.length + '</span><span class="lbl">' + done + ' done</span></div>' +
       '<div class="steps">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) { return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '"><b>' + (x[0] < step ? '✓' : x[0]) + '</b>' + x[1] + '</span>'; }).join('') + '</div>' +
       '<p class="todo">' + todo + '</p>' +
-      '<p class="big">' + h(c.address) + '</p><div style="color:var(--mute);margin-top:6px">' + ((route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) + ' · ' : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) + ' · ' : '') + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</div>' +
-      '<div class="row2" style="margin-top:16px"><a class="btn ghost sm" style="width:100%" href="' + h(maps(c)) + '" target="_blank" rel="noopener">Directions</a>' +
-      '<a class="btn ghost sm" style="width:100%" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '')) + '">Call</a></div>' +
-      '<dl class="kv" style="margin-top:18px"><dt class="lbl">Gate code</dt><dd><div class="gate">' + (c.gate_code ? h(c.gate_code) : '<span style="color:var(--dim);font-size:22px">No code needed</span>') + '</div></dd>' +
-      (c.gate_notes ? '<dt class="lbl">Gate note</dt><dd>' + h(c.gate_notes) + '</dd>' : '') +
-      (c.problem_spots ? '<dt class="lbl">Watch for</dt><dd>' + h(c.problem_spots) + '</dd>' : '') +
-      (c.office_notes ? '<dt class="lbl">From the office</dt><dd>' + h(c.office_notes) + '</dd>' : '') +
-      '<dt class="lbl">Spray</dt><dd>' + (spray ? 'Yes' : '<span class="tag warn">Do not spray</span>') + '</dd>' +
-      '<dt class="lbl">Your note</dt><dd>' + (cur.note ? h(cur.note) + ' ' : '') + '<button class="link" data-a="note" style="min-height:44px">' + (cur.note ? 'Change' : 'Add a note') + '</button></dd></dl>';
-    // Every yard of the day sits under the open one, so a finished yard is one tap away.
-    var yards = stops.length > 1 ? '<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:14px"><span class="lbl">All my yards today</span><p style="color:var(--mute);font-size:14px;margin:4px 0 0">Tap a yard to see it, change your note or go back to it.</p>' + stopList(stops) + '</div>' : '';
+      '<p class="big">' + h(c.address) + '</p><p class="sub" style="margin-top:6px">' + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + (told ? '<br>' + told : '') + '</p>' +
+      '<div class="row2" style="margin-top:14px"><a class="btn ghost sm" style="width:100%" href="' + h(maps(c)) + '" target="_blank" rel="noopener">' + ICON.nav + 'Directions</a>' +
+      '<a class="btn ghost sm" style="width:100%" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '')) + '">' + ICON.call + 'Call</a></div>' +
+      '<div class="kv" style="display:block;border:0;padding:0;margin:0"><div class="gatebox' + (c.gate_code ? ' has' : '') + '"><span class="lbl" style="font-size:15px">Gate code</span>' + (c.gate_code ? '<span class="gate">' + h(c.gate_code) + '</span>' : '<span style="font-size:18px;font-weight:700;color:var(--mute)">No code needed</span>') + '</div>' +
+      (spray ? '' : note('red', 'Do not spray', 'This customer asked for no spray.')) +
+      (c.gate_notes ? note('', 'Gate note', h(c.gate_notes)) : '') +
+      (c.problem_spots ? note('', 'Watch for', h(c.problem_spots)) : '') +
+      (c.office_notes ? note('', 'From the office', h(c.office_notes)) : '') +
+      (cur.note ? '<div class="note mine"><span class="lbl">Your note</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:40px">Change my note</button></div>' : '<button class="link" data-a="note" style="margin-top:6px">+ Add a note for the office</button>') + '</div>';
+    // Every yard of the day is one tap under the open one, so a finished yard is easy to get back into.
+    var yards = stops.length > 1 ? '<button class="fold" data-a="yards" aria-expanded="' + (S.yardsOpen ? 'true' : 'false') + '">All my yards today <span>' + done + ' of ' + stops.length + ' done ' + (S.yardsOpen ? '▾' : '▸') + '</span></button>' + (S.yardsOpen ? '<p class="sub" style="font-size:15px">Tap a yard to see it, change your note or go back to it.</p>' + stopList(stops) : '') : '';
     if (cur.status === 'on_the_way' || tapDue) {
       out += yards;
       out += tapDue
-        ? '<div class="dock"><button class="btn" data-a="onway"' + (S.busy ? ' disabled' : '') + '>Start next house</button><div style="display:flex;justify-content:space-between"><button class="link" data-a="arrive">I\'m already here</button><button class="link" data-a="cant">I can\'t do this yard</button></div></div>'
-        : '<div class="dock"><button class="btn" data-a="arrive"' + (S.busy ? ' disabled' : '') + '>I\'m here</button><div style="text-align:center"><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
+        ? '<div class="dock"><button class="btn" data-a="onway"' + (S.busy ? ' disabled' : '') + '>Start next house</button><div class="alt"><button class="link" data-a="arrive">I\'m already here</button><button class="link" data-a="cant">I can\'t do this yard</button></div></div>'
+        : '<div class="dock"><button class="btn" data-a="arrive"' + (S.busy ? ' disabled' : '') + '>I\'m here</button><div class="alt one"><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
     } else {
-      out += '<div style="border-top:1px solid var(--line);padding-top:14px"><span class="lbl">Tap each box when it is done</span>' +
-        chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') + '<p style="color:var(--mute);font-size:14px;margin:12px 0 0">The photo finishes this yard. Your next yard opens on its own.</p></div><div style="height:8px"></div>';
+      out += '<div style="margin-top:18px"><span class="lbl" style="font-size:15px">Tap each box when it is done</span>' +
+        chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') + '<p class="sub" style="font-size:15px;margin-top:12px">The gate photo finishes this yard.</p></div>';
       var pw = photoWait();
       if (pw && pw.day && pw.day !== d.day) { photoKeep(null); pw = null; } // a picture kept from another day is not for this visit
       if (!S.shot && !cur.photo_path && pw && String(pw.sid) === String(cur.id) && !S.busy) { S.shot = pw.data; S.photoFail = S.photoFail || { sid: cur.id, msg: 'This photo was not sent yet.' }; }
       var failed = S.photoFail && String(S.photoFail.sid) === String(cur.id) && !cur.photo_path;
       var hasPhoto = cur.photo_path || (S.shot && !failed && !S.busy);
       if (S.shot) out += '<img class="shot" alt="Gate photo" src="' + S.shot + '">';
-      else if (cur.photo_path) out += '<p class="ok mono" style="font-size:12px;letter-spacing:.14em;margin:14px 0 0">✓ GATE PHOTO SAVED</p>';
+      else if (cur.photo_path) out += '<p class="ok" style="font-size:17px;font-weight:700;margin:14px 0 0">✓ Gate photo saved</p>';
       out += yards + '<input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="lib" type="file" accept="image/*" hidden>' +
-        (failed ? '<div style="border:1px solid var(--bad);padding:12px;margin-top:12px"><b style="color:var(--bad)">Photo not sent</b><p style="font-size:14px;margin:6px 0 0">' + h(S.photoFail.msg) + ' The picture is safe on this phone. Check your signal and send it again.</p></div>' : '') +
-        (S.busy && S.shot && !cur.photo_path ? '<p class="mono" style="font-size:12px;letter-spacing:.14em;color:var(--mute);margin:12px 0 0">SENDING PHOTO…</p>' : '') +
+        (failed ? '<div class="card" style="border-color:var(--bad);margin-top:12px"><b style="color:var(--bad);font-size:18px">Photo not sent</b><p style="font-size:16px;margin:6px 0 0">' + h(S.photoFail.msg) + ' The picture is safe on this phone. Check your signal and send it again.</p></div>' : '') +
+        (S.busy && S.shot && !cur.photo_path ? '<p style="font-size:17px;font-weight:700;color:var(--mute);margin:12px 0 0">Sending photo…</p>' : '') +
         '<div class="dock">' + (failed
-          ? '<button class="btn" data-a="resend">Send photo again</button><div style="display:flex;justify-content:space-between"><button class="link" data-a="photo">Take it again</button><button class="link" data-a="help">Photo trouble?</button></div>'
+          ? '<button class="btn" data-a="resend">Send photo again</button><div class="alt"><button class="link" data-a="photo">Take it again</button><button class="link" data-a="help">Photo trouble?</button></div>'
           : hasPhoto
           ? '<button class="btn" data-a="done"' + (S.busy || !ready ? ' disabled' : '') + '>' + (ready ? 'Done, next yard' : 'Tap the boxes first') + '</button>' +
-            '<div style="text-align:center"><button class="link" data-a="photo">Take the photo again</button></div>'
-          : '<button class="btn" data-a="photo"' + (S.busy || !ready ? ' disabled' : '') + '>' + (ready ? 'Take gate photo' : 'Tap the boxes first') + '</button>' +
-            '<div style="display:flex;justify-content:space-between">' + (ready ? '<button class="link" data-a="help">Photo trouble?</button>' : '<span></span>') + '<button class="link" data-a="cant">I can\'t do this yard</button></div>') + '</div>';
+            '<div class="alt one"><button class="link" data-a="photo">Take the photo again</button></div>'
+          : '<button class="btn" data-a="photo"' + (S.busy || !ready ? ' disabled' : '') + '>' + (ready ? ICON.cam + 'Take gate photo' : 'Tap the boxes first') + '</button>' +
+            '<div class="alt">' + (ready ? '<button class="link" data-a="help">Photo trouble?</button>' : '<span></span>') + '<button class="link" data-a="cant">I can\'t do this yard</button></div>') + '</div>';
     }
     return out + '</div>';
   }
@@ -756,7 +802,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     var hhmm = new Date(guess.getTime() - 7 * 3600e3).toISOString().slice(11, 16);
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">Gate photo, ' + h(dayLabel(day)) + '</div><p class="big" style="font-size:26px">What time was this photo taken?</p>' +
-      '<p style="color:var(--mute);font-size:14px">We filled in the time saved in the photo. Change it if it is wrong. If you change it, the photo says the time was entered by staff.</p>' +
+      '<p style="color:var(--mute);font-size:15.5px">We filled in the time saved in the photo. Change it if it is wrong. If you change it, the photo says the time was entered by staff.</p>' +
       '<label class="fl"><span class="lbl">Time</span><input class="f" id="pt" type="time" value="' + hhmm + '" style="font-size:24px"></label>' +
       '<div style="height:12px"></div><button class="btn" id="py">Use this time and send</button><button class="btn ghost" id="pn" style="margin-top:8px">Back</button></div>';
     document.body.appendChild(el);
@@ -805,7 +851,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     el.innerHTML = '<div class="pane"><div class="lbl">' + h(cur.customer.address) + '</div><p class="big" style="font-size:26px">Why can\'t you do this yard?</p>' +
       REASONS.map(function (r, i) { return '<button class="check" data-r="' + r[0] + '"><i></i>' + h(r[1]) + '</button>'; }).join('') +
       '<label class="fl"><span class="lbl">Want to say more? You can skip this.</span><textarea class="f" id="cn"></textarea></label>' +
-      '<p style="color:var(--mute);font-size:14px">Pick one. The office is told and your next yard opens.</p>' +
+      '<p style="color:var(--mute);font-size:15.5px">Pick one. The office is told and your next yard opens.</p>' +
       '<div style="height:12px"></div><button class="btn" id="cs" disabled>Tell the office</button><button class="btn ghost" id="cx" style="margin-top:8px">Go back</button></div>';
     document.body.appendChild(el);
     var pick = null;
@@ -816,7 +862,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   function sheetTexts(texts, after) {
     var el = document.createElement('div'); el.className = 'sheet';
     function draw() {
-      el.innerHTML = '<div class="pane"><div class="lbl">Texts to send · business phone</div><p style="color:var(--mute);font-size:14px;line-height:1.5;margin:8px 0 0">Twilio is not approved yet. Tap Open, send it in Messages, then tap Sent.</p>' +
+      el.innerHTML = '<div class="pane"><div class="lbl">Texts to send · business phone</div><p style="color:var(--mute);font-size:15.5px;line-height:1.5;margin:8px 0 0">Twilio is not approved yet. Tap Open, send it in Messages, then tap Sent.</p>' +
         (texts.length ? texts.map(function (t) {
           return '<div style="border-top:1px solid var(--line);padding:14px 0;margin-top:12px"><div class="lbl">' + h(t.kind.replace(/_/g, ' ')) + ' · ' + h(phone(t.to_addr)) + (t.customer ? ' · ' + h(t.customer.name) : '') + '</div>' +
             '<p style="margin:8px 0 12px;font-size:15px;line-height:1.45">' + h(t.body) + '</p><div class="row2"><a class="btn sm" style="width:100%" href="' + h(sms(t.to_addr, t.body)) + '">Open</a>' +
@@ -866,6 +912,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     app.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = function () {
         var a = b.dataset.a, cur = current();
+        if (a === 'yards') { S.yardsOpen = !S.yardsOpen; return render(); }
         if (a === 'start') return act('start');
         if (a === 'end') return act('end');
         if (a === 'onway') return act('onway', { stopId: cur.id });
@@ -948,7 +995,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     if (!S.me || d.day !== d.today) return '';
     var r = d.routes.filter(function (x) { return x.staff && x.staff.id === S.me.id; })[0]; if (!r) return '';
     var n = d.stops.filter(function (x) { return x.route_id === r.id && x.status !== 'skipped'; }).length;
-    return '<div style="margin-top:10px;max-width:320px"><button class="btn" data-tab="route">My route today: ' + n + (n === 1 ? ' yard' : ' yards') + '</button></div>';
+    return '<button class="btn" data-tab="route">' + ICON.route + 'My route today: ' + n + (n === 1 ? ' yard' : ' yards') + '</button>';
   }
   function officeToday(d) {
     if (!d) return '<p class="empty">Loading…</p>';
@@ -961,12 +1008,12 @@ table.t tr.click:hover td{background:var(--bg2)}
         var x = shift(mon, i);
         return '<button class="' + (x === d.day ? 'on' : '') + (x === d.today ? ' now' : '') + '" data-goto="' + x + '">' + DAYS[new Date(x + 'T19:00:00Z').getUTCDay()].slice(0, 3) + '<b>' + (+x.slice(8)) + '</b></button>';
       }).join('') + '</div>' +
-      '<div style="margin-top:10px"><button class="btn ghost sm" style="width:100%;max-width:320px" data-plan="1">Plan the week</button></div>' + myRouteButton(d) +
+      '<div class="homecta">' + myRouteButton(d) + '<button class="btn ghost sm" style="width:100%" data-plan="1">Plan the week</button></div>' +
       '<div class="stats"><div class="stat"><span class="lbl">Yards</span><b>' + all.length + '</b></div><div class="stat"><span class="lbl">Done</span><b>' + all.filter(function (s) { return s.status === 'done'; }).length + '</b></div>' +
       '<div class="stat"><span class="lbl">Problems</span><b' + (issues ? ' style="color:var(--bad)"' : '') + '>' + issues + '</b></div><div class="stat" data-tab="texts" style="cursor:pointer"><span class="lbl">Texts to send</span><b' + (d.queuedTexts ? ' style="color:var(--accent)"' : '') + '>' + d.queuedTexts + '</b></div></div>';
     if (d.needDay.length) {
-      out += '<div class="sec"><h3>Booked houses with no day and time yet <span class="tag warn">' + d.needDay.length + '</span></h3><p style="color:var(--mute);font-size:15px;line-height:1.45;margin:0 0 10px">Tap the button and the app plans them for you: the day, the driving order and a time for each house. You check it first. Nothing is sent to a customer until you confirm.</p>' +
-        '<div style="max-width:320px;margin:0 0 6px"><button class="btn" data-preopen="1">Preplan my days</button></div><ul class="list">' +
+      out += '<div class="sec"><h3>Booked houses with no day and time yet <span class="tag warn">' + d.needDay.length + '</span></h3><p style="color:var(--mute);font-size:15px;line-height:1.45;margin:0 0 10px">The app plans them for you: the day, the driving order and a time. You check it first. Nothing is sent to a customer until you confirm.</p>' +
+        '<div style="max-width:440px;margin:0 0 6px"><button class="btn" data-preopen="1">Preplan my days</button></div><ul class="list">' +
         d.needDay.slice(0, 20).map(function (c) { return '<li class="tap" data-cust="' + c.id + '"><span class="n">New</span><div><div class="a">' + h(c.name) + '</div><div class="s">' + h(c.address) + '</div></div><span class="lbl">' + (c.service_day == null ? 'Not scheduled' : DAYS[c.service_day].slice(0, 3) + ' · no time yet') + '</span></li>'; }).join('') + '</ul></div>';
     }
     if (!d.routes.length) out += '<div class="sec"><p class="empty">' + (d.day < d.today ? 'No yards were on this day.' : 'No yards on this day yet. A house shows here on its own once it has this day and a time.') + '</p></div>';
@@ -979,20 +1026,20 @@ table.t tr.click:hover td{background:var(--bg2)}
         '<span class="c">' + fin + ' of ' + st.length + ' done' + (ping ? ' · truck seen ' + h(ago(ping.at)) : '') + ' ' + (open ? '▾' : '▸') + '</span></button>';
       var pk = S.pick && S.pick.route === r.id ? S.pick : null, movable = st.filter(function (s) { return s.status === 'scheduled'; });
       if (open && movable.length && d.day >= d.today) out += pk
-        ? '<p style="color:var(--mute);font-size:14px;margin:12px 0 8px">Tap the yards to move, or pick a group from the end of the route.</p><div class="chips">' +
+        ? '<p style="color:var(--mute);font-size:15.5px;margin:12px 0 8px">Tap the yards to move, or pick a group from the end of the route.</p><div class="chips">' +
           [5, 10, 20].map(function (n) { return '<button class="chip" data-pickn="' + n + '">Last ' + n + '</button>'; }).join('') + '<button class="chip" data-pickn="all">All</button><button class="chip" data-pickn="0">None</button><button class="chip" data-pick="">Cancel</button></div>'
         : '<div style="margin:12px 0 4px"><button class="chip" data-pick="' + r.id + '">Move yards to another day</button></div>';
       if (open) out += '<ul class="list">' + st.map(function (s, i) {
         var can = pk && s.status === 'scheduled', on = can && pk.ids[s.id];
         return '<li class="tap" ' + (pk ? (can ? 'data-pickstop="' + s.id + '"' : 'style="opacity:.4"') : 'data-menu="' + s.id + '"') + '>' +
-          '<span class="n">' + (pk ? '<span style="display:inline-flex;width:24px;height:24px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--mute)') + ';background:' + (on ? 'var(--accent)' : 'transparent') + ';color:#000;align-items:center;justify-content:center;font-weight:800;font-size:14px">' + (on ? '✓' : '') + '</span>' : String(i + 1).padStart(2, '0')) + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((d.times || {})[s.id] ? '<b style="color:var(--ink,inherit)">' + h(t12(d.times[s.id])) + '</b> · ' : (d.timesOn && s.status === 'scheduled' ? 'No time set · ' : '')) + h(s.customer.name) +
+          '<span class="n">' + (pk ? '<span style="display:inline-flex;width:24px;height:24px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--mute)') + ';background:' + (on ? 'var(--accent)' : 'transparent') + ';color:#000;align-items:center;justify-content:center;font-weight:800;font-size:15.5px">' + (on ? '✓' : '') + '</span>' : String(i + 1).padStart(2, '0')) + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((d.times || {})[s.id] ? '<b style="color:var(--ink,inherit)">' + h(t12(d.times[s.id])) + '</b> · ' : (d.timesOn && s.status === 'scheduled' ? 'No time set · ' : '')) + h(s.customer.name) +
           (s.reason ? ' · ' + h(s.reason.replace(/_/g, ' ')) : '') + (s.note ? ' · ' + h(s.note) : '') + (time(s.done_at || s.arrived_at || s.on_way_at) ? ' · ' + h(time(s.done_at || s.arrived_at || s.on_way_at)) : '') + '</div></div>' +
           '<div class="r">' + (s.status === 'skipped' && /^Moved to /.test(s.note || '') ? '<span class="tag">Moved</span>' : s.status === 'scheduled' ? '' : tag(s.status)) + (s.no_photo ? '<div style="margin-top:4px"><span class="tag bad">No photo</span></div>' : '') + '</div></li>';
       }).join('') + '</ul>';
       if (pk) { var np = Object.keys(pk.ids).filter(function (k) { return pk.ids[k]; }).length; out += '<div class="dock"><button class="btn" data-pickgo="' + r.id + '"' + (np ? '' : ' disabled') + '>' + (np ? 'Move ' + np + ' yard' + (np === 1 ? '' : 's') + ' to another day' : 'Pick the yards to move') + '</button></div>'; }
       out += '</div>';
     });
-    if (d.routes.length && d.day === d.today) out += '<div class="sec"><div style="max-width:320px"><button class="btn ghost sm" style="width:100%" data-o="night">Get tomorrow\'s texts ready</button></div></div>';
+    if (d.routes.length && d.day === d.today) out += '<div class="sec"><div style="max-width:440px"><button class="btn ghost sm" style="width:100%" data-o="night">Get tomorrow\'s texts ready</button></div></div>';
     return out;
   }
   /* ---------- Preplan my days (Joe, Nov 22, 2026): the app picks the day, the order and the time. The office checks it and confirms. ---------- */
@@ -1014,24 +1061,24 @@ table.t tr.click:hover td{background:var(--bg2)}
     return '<div style="margin-top:18px"><span class="lbl">3. Need a house on a certain day? You can skip this</span>' +
       '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0;max-width:70ch">Pick the day for that house. It stays on that day and the app plans everyone else around it.' + (n ? ' <b style="color:var(--ink)">' + n + (n === 1 ? ' house is' : ' houses are') + ' set by you.</b>' : '') + '</p>' +
       '<ul class="list">' + list.slice(0, cap).map(function (c) { return '<li style="grid-template-columns:1fr auto"><div><div class="a">' + h(c.name) + '</div><div class="s">' + h(c.address || '') + '</div></div><div class="r">' + sel(c.id) + '</div></li>'; }).join('') + '</ul>' +
-      (list.length > cap ? '<p style="color:var(--mute);font-size:14px">Showing ' + cap + ' of ' + list.length + '. Plan first, then move any house in the plan.</p>' : '') + '</div>';
+      (list.length > cap ? '<p style="color:var(--mute);font-size:15.5px">Showing ' + cap + ' of ' + list.length + '. Plan first, then move any house in the plan.</p>' : '') + '</div>';
   }
   function officePre(o) {
     o = o || {}; var today = azDay(), picked = Object.keys(o.dates || {}).filter(function (k) { return o.dates[k]; }).sort(), w = o.plan;
-    var out = '<div class="daynav"><button class="chip" data-plan="0">‹ Back to the schedule</button></div><div class="daynav" style="margin-top:14px"><h2>Preplan my days</h2></div>' +
+    var out = '<div class="daynav"><h2>Preplan my days</h2></div>' +
       '<p style="color:var(--mute);font-size:15px;line-height:1.5;max-width:70ch">Pick one day or a few. The app puts every waiting house on one of them, in the best driving order, and gives each house a time. You can move any house. Nothing is saved and no customer is told until you confirm.</p>' +
       '<span class="lbl" style="display:block;margin-top:18px">1. Which days?</span><div class="chips" style="margin-top:8px">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { var x = shift(today, i);
-        return '<button class="chip' + (o.dates && o.dates[x] ? ' on' : '') + '" data-predate="' + x + '" aria-pressed="' + (o.dates && o.dates[x] ? 'true' : 'false') + '" style="min-height:48px;font-size:13px">' + (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : h(dayLabel(x))) + '</button>'; }).join('') + '</div>' +
+        return '<button class="chip' + (o.dates && o.dates[x] ? ' on' : '') + '" data-predate="' + x + '" aria-pressed="' + (o.dates && o.dates[x] ? 'true' : 'false') + '" style="min-height:48px;font-size:15px">' + (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : h(dayLabel(x))) + '</button>'; }).join('') + '</div>' +
       '<label class="fl" style="max-width:310px"><span class="lbl">2. First house at</span>' + timeSel('pre_start', o.start || '08:00', 'Pick a time') + '</label>' + prePins(o, today) +
-      '<div style="max-width:320px;margin-top:14px"><button class="btn" data-pre="go"' + (picked.length ? '' : ' disabled') + '>' + (picked.length ? (w && w.days ? 'Plan it again' : 'Plan it for me') : 'Pick a day first') + '</button></div>';
+      '<div style="max-width:440px;margin-top:14px"><button class="btn" data-pre="go"' + (picked.length ? '' : ' disabled') + '>' + (picked.length ? (w && w.days ? 'Plan it again' : 'Plan it for me') : 'Pick a day first') + '</button></div>';
     if (!w) return out;
     if (w.loading) return out + '<p class="empty">Planning…</p>';
     if (!w.total) return out + '<p class="empty">Every booked house already has a day and a time. Nothing to plan.</p>';
     var moveSel = function (id, at) { return '<select class="f" data-premove="' + id + '" aria-label="Move this house" style="min-width:132px;min-height:44px">' + w.dates.map(function (x) { return '<option value="' + x + '"' + (x === at ? ' selected' : '') + '>' + h(dayLabel(x)) + '</option>'; }).join('') + '<option value="none"' + (at === 'none' ? ' selected' : '') + '>Not yet</option></select>'; };
     w.days.forEach(function (d) {
       out += '<div class="sec"><h3>' + h(dayLabel(d.date)) + ' <span class="tag' + (d.yards.length ? ' acc' : '') + '">' + d.yards.length + (d.yards.length === 1 ? ' house' : ' houses') + '</span>' + (d.over ? '<span class="tag bad">Over the limit of ' + w.cap + '</span>' : '') + (d.late ? '<span class="tag warn">Runs past 6 PM</span>' : '') + '</h3>' +
-        (d.yards.length ? '<p class="mono" style="color:var(--mute);font-size:13px;margin:4px 0 0">' + d.miles + ' miles · about ' + hm(d.minutes) + ' of work · done around ' + h(t12(d.ends)) + '</p>' : '<p style="color:var(--mute);font-size:15px;margin:4px 0 0">No house on this day.</p>') +
-        (d.had ? '<p style="color:var(--mute);font-size:14px;margin:6px 0 0">' + d.had + (d.had === 1 ? ' house is' : ' houses are') + ' already on this day and keep' + (d.had === 1 ? 's its time' : ' their times') + '. New houses go after.</p>' : '') +
+        (d.yards.length ? '<p class="mono" style="color:var(--mute);font-size:15px;margin:4px 0 0">' + d.miles + ' miles · about ' + hm(d.minutes) + ' of work · done around ' + h(t12(d.ends)) + '</p>' : '<p style="color:var(--mute);font-size:15px;margin:4px 0 0">No house on this day.</p>') +
+        (d.had ? '<p style="color:var(--mute);font-size:15.5px;margin:6px 0 0">' + d.had + (d.had === 1 ? ' house is' : ' houses are') + ' already on this day and keep' + (d.had === 1 ? 's its time' : ' their times') + '. New houses go after.</p>' : '') +
         '<ul class="list">' + d.yards.map(function (y, i) { return '<li style="grid-template-columns:auto 1fr auto"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><div><div class="a">' + h(y.address) + '</div><div class="s"><b style="color:var(--ink)">' + h(t12(y.time)) + '</b> · ' + h(y.name) + (y.first ? ' · first visit' : '') + (o.pins && o.pins[y.id] ? ' · <span style="color:var(--accent)">your pick</span>' : '') + '</div></div><div class="r">' + moveSel(y.id, d.date) + '</div></li>'; }).join('') + '</ul></div>';
     });
     if (w.none.length) out += '<div class="sec"><h3>Left out for now <span class="tag">' + w.none.length + '</span></h3><ul class="list">' + w.none.map(function (y) { return '<li style="grid-template-columns:1fr auto"><div><div class="a">' + h(y.address) + '</div><div class="s">' + h(y.name) + '</div></div><div class="r">' + moveSel(y.id, 'none') + '</div></li>'; }).join('') + '</ul></div>';
@@ -1067,17 +1114,17 @@ table.t tr.click:hover td{background:var(--bg2)}
       el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">' + h(r.staff ? r.staff.name : 'Route') + ', ' + h(dayLabel(d.day)) + '</div><p class="big" style="font-size:26px">Move ' + ids.length + ' yard' + (ids.length === 1 ? '' : 's') + '</p>' +
         '<span class="lbl" style="display:block;margin-top:6px">To which day?</span><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">' +
         loads.days.filter(function (x) { return x.day !== d.day; }).map(function (x) { var after = x.yards + ids.length, bad = after > loads.cap;
-          return '<button data-to="' + x.day + '" style="text-align:left;padding:10px;min-height:64px;cursor:pointer;background:transparent;color:inherit;font:inherit;border:1px solid ' + (st.to === x.day ? 'var(--accent)' : 'var(--line)') + '"><b>' + h(dayLabel(x.day).replace(',', '')) + '</b>' + (loads.best === x.day ? ' <span class="tag ok" style="font-size:9px;padding:1px 4px">Best fit</span>' : '') + '<br><span class="mono" style="font-size:11px;color:' + (bad ? 'var(--bad)' : 'var(--mute)') + '">' + x.yards + ' now, ' + after + ' after</span>' + (x.addMiles != null ? '<br><span class="mono" style="font-size:11px;color:var(--mute)">+' + x.addMiles + ' mi, +' + hm(x.addMinutes) + '</span>' : '') + '</button>'; }).join('') + '</div>' +
-        '<p style="color:var(--mute);font-size:13px;margin:8px 0 0">The limit is ' + loads.cap + ' yards a day. Red means that day would go over. Time is the extra driving at ' + ((loads.rules || {}).mph || 30) + ' mph plus ' + ((loads.rules || {}).yard || 10) + ' minutes a yard, ' + ((loads.rules || {}).first || 20) + ' for a first visit.</p>' +
+          return '<button data-to="' + x.day + '" style="text-align:left;padding:10px;min-height:64px;cursor:pointer;background:transparent;color:inherit;font:inherit;border:1px solid ' + (st.to === x.day ? 'var(--accent)' : 'var(--line)') + '"><b>' + h(dayLabel(x.day).replace(',', '')) + '</b>' + (loads.best === x.day ? ' <span class="tag ok" style="font-size:9px;padding:1px 4px">Best fit</span>' : '') + '<br><span class="mono" style="font-size:15px;color:' + (bad ? 'var(--bad)' : 'var(--mute)') + '">' + x.yards + ' now, ' + after + ' after</span>' + (x.addMiles != null ? '<br><span class="mono" style="font-size:15px;color:var(--mute)">+' + x.addMiles + ' mi, +' + hm(x.addMinutes) + '</span>' : '') + '</button>'; }).join('') + '</div>' +
+        '<p style="color:var(--mute);font-size:15px;margin:8px 0 0">The limit is ' + loads.cap + ' yards a day. Red means that day would go over. Time is the extra driving at ' + ((loads.rules || {}).mph || 30) + ' mph plus ' + ((loads.rules || {}).yard || 10) + ' minutes a yard, ' + ((loads.rules || {}).first || 20) + ' for a first visit.</p>' +
         (function () { var t = st.to && loads.days.filter(function (x) { return x.day === st.to; })[0]; if (!t) return '';
           var over = t.yards + ids.length > loads.cap, best = loads.best && loads.best !== st.to ? loads.days.filter(function (x) { return x.day === loads.best; })[0] : null;
-          return '<div style="border:1px solid ' + (over ? 'var(--bad)' : 'var(--accent)') + ';padding:12px;margin-top:14px"><b>Are you sure?</b><p style="font-size:14px;margin:6px 0 0">' +
+          return '<div style="border:1px solid ' + (over ? 'var(--bad)' : 'var(--accent)') + ';padding:12px;margin-top:14px"><b>Are you sure?</b><p style="font-size:15.5px;margin:6px 0 0">' +
             (t.addMiles != null ? 'This adds <b>' + ids.length + ' yard' + (ids.length === 1 ? '' : 's') + '</b>, <b>' + t.addMiles + ' miles</b> and about <b>' + hm(t.addMinutes) + '</b> to ' + h(t.dayName) + ' (' + hm(t.driveMinutes || 0) + ' driving, ' + hm(t.yardMinutes || 0) + ' in the yards' + (loads.firsts ? ', ' + loads.firsts + ' first visit' + (loads.firsts === 1 ? '' : 's') : '') + '). ' : 'This adds <b>' + ids.length + ' yard' + (ids.length === 1 ? '' : 's') + '</b> to ' + h(t.dayName) + '. ') +
             h(t.dayName) + ' goes from ' + t.yards + ' to ' + (t.yards + ids.length) + ' yards' + (over ? ', which is <b style="color:var(--bad)">over the limit of ' + loads.cap + '</b>' : '') + '.' +
             (loads.saves ? ' ' + h(DAYS[new Date(d.day + 'T19:00:00Z').getUTCDay()]) + ' gets ' + loads.saves.miles + ' miles and about ' + hm(loads.saves.minutes) + ' shorter.' : '') +
             (best && t.addMiles != null && best.addMiles < t.addMiles ? ' <b>' + h(best.dayName) + ' is a better fit:</b> only ' + best.addMiles + ' more miles.' : '') + '</p></div>'; })() +
         '<span class="lbl" style="display:block;margin-top:16px">For how long?</span><div class="chips" style="margin-top:8px"><button class="chip' + (st.forever ? '' : ' on') + '" data-fv="0">Just this visit</button><button class="chip' + (st.forever ? ' on' : '') + '" data-fv="1">Every week from now on</button></div>' +
-        '<p style="color:var(--mute);font-size:13px;margin:8px 0 0">' + (st.forever ? 'This changes the customer\'s regular day. Each one gets an email with the new day.' : 'Only this visit moves. Next week they are back on their regular day.') + '</p>' +
+        '<p style="color:var(--mute);font-size:15px;margin:8px 0 0">' + (st.forever ? 'This changes the customer\'s regular day. Each one gets an email with the new day.' : 'Only this visit moves. Next week they are back on their regular day.') + '</p>' +
         '<div style="height:12px"></div><button class="btn" id="mv"' + (st.to ? '' : ' disabled') + '>' + (st.to ? 'Yes, move to ' + h(dayLabel(st.to)) : 'Pick a day') + '</button><button class="btn ghost" id="mx" style="margin-top:8px">Back</button></div>';
       el.querySelectorAll('[data-to]').forEach(function (b) { b.onclick = function () { st.to = b.dataset.to; draw(); }; });
       el.querySelectorAll('[data-fv]').forEach(function (b) { b.onclick = function () { st.forever = b.dataset.fv === '1'; draw(); }; });
@@ -1105,9 +1152,9 @@ table.t tr.click:hover td{background:var(--bg2)}
       (s.photo_path || (s.status !== 'skipped' && d.day <= d.today) ? g('Gate photo') : '') +
       (s.photo_path ? b('photo', 'See the gate photo') : '') +
       (s.status !== 'skipped' && d.day <= d.today ? b('upload', s.photo_path ? 'Upload a new gate photo' : s.status === 'cant' ? 'We went back. Upload the gate photo' : 'Upload a gate photo') : '') +
-      (s.photo_path && d.day <= d.today && ['cant', 'scheduled', 'on_the_way', 'here'].indexOf(s.status) >= 0 ? g('Finish this visit') + '<p style="color:var(--mute);font-size:14px;line-height:1.45;margin:4px 0 0">The gate photo is in. Marking it done tells the customer.</p>' + b('done', 'Mark this visit done', ' ') : '') +
+      (s.photo_path && d.day <= d.today && ['cant', 'scheduled', 'on_the_way', 'here'].indexOf(s.status) >= 0 ? g('Finish this visit') + '<p style="color:var(--mute);font-size:15.5px;line-height:1.45;margin:4px 0 0">The gate photo is in. Marking it done tells the customer.</p>' + b('done', 'Mark this visit done', ' ') : '') +
       g('Note') + '<p style="font-size:15px;line-height:1.45;margin:4px 0 0;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note.</span>') + '</p>' + b('note', s.note ? 'Change the note' : 'Add a note') +
-      (s.status === 'scheduled' && d.timesOn && d.day >= d.today ? g('Time of this visit') + '<p style="color:var(--mute);font-size:14px;line-height:1.45;margin:4px 0 0">' + ((d.times || {})[s.id] ? 'The customer was told ' + h((d.told || {})[s.id] || toldSay(d.times[s.id], false)) + '.' : 'No time set.') + ' A change here is for this visit only.</p>' + b('time', 'Change this visit\'s time') : '') +
+      (s.status === 'scheduled' && d.timesOn && d.day >= d.today ? g('Time of this visit') + '<p style="color:var(--mute);font-size:15.5px;line-height:1.45;margin:4px 0 0">' + ((d.times || {})[s.id] ? 'The customer was told ' + h((d.told || {})[s.id] || toldSay(d.times[s.id], false)) + '.' : 'No time set.') + ' A change here is for this visit only.</p>' + b('time', 'Change this visit\'s time') : '') +
       (open ? g('This visit') + b('skip', 'Skip this visit') + b('up', 'Move earlier in the route') + b('down', 'Move later in the route') : '') +
       (open && others.length ? g('Give this yard to') + '<div class="chips">' + others.map(function (m) { return '<button class="chip" data-k="to:' + m.id + '">' + h(m.name) + '</button>'; }).join('') + '</div>' : '') +
       (s.status === 'skipped' ? g('This visit') + b('unskip', 'Put this visit back') : '') +
@@ -1180,10 +1227,10 @@ table.t tr.click:hover td{background:var(--bg2)}
         : l.contacted_at ? '<span class="tag ok">Reached in ' + h(span(Date.parse(l.contacted_at) - came)) + '</span>' : '';
       var where = ((l.address || '') + ' ' + (l.zip || '')).trim();
       return '<div class="tcard"><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><div><b style="font-size:18px">' + h(l.name || 'No name') + '</b>' +
-        '<div class="mono" style="font-size:13px;color:var(--ink);margin-top:4px">' + h(stamp(l.created_at)) + '</div><div class="lbl" style="margin-top:4px">' + h(KIND[l.kind] || l.kind) + '</div></div>' +
+        '<div class="mono" style="font-size:15px;color:var(--ink);margin-top:4px">' + h(stamp(l.created_at)) + '</div><div class="lbl" style="margin-top:4px">' + h(KIND[l.kind] || l.kind) + '</div></div>' +
         '<div style="text-align:right">' + tag(l.status) + (clock ? '<div style="margin-top:6px">' + clock + '</div>' : '') + '</div></div>' +
         '<p style="margin:10px 0 0;font-size:15px;line-height:1.45">' + (l.phone ? '<a href="tel:+1' + h(l.phone) + '">' + h(phone(l.phone)) + '</a>' : '<span style="color:var(--mute)">No phone</span>') + (l.email ? ' · ' + h(l.email) : '') + (where ? '<br>' + h(where) : '') + '</p>' +
-        (l.details ? '<p style="margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--mute)">' + h(l.details) + '</p>' : '') + (l.notes ? '<p style="margin:6px 0 0;font-size:14px;line-height:1.45">Note: ' + h(l.notes) + '</p>' : '') +
+        (l.details ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45;color:var(--mute)">' + h(l.details) + '</p>' : '') + (l.notes ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45">Note: ' + h(l.notes) + '</p>' : '') +
         '<div class="chips" style="margin-top:12px">' + (l.phone ? '<a class="btn sm" href="tel:+1' + h(l.phone) + '">Call</a><a class="btn ghost sm" href="' + h(sms(l.phone, '')) + '">Text</a>' : '') +
         (isNew ? '<button class="btn ghost sm" data-reached="' + l.id + '">I reached them</button>' : '') +
         '<select class="ib" style="min-height:44px" aria-label="Status" data-lead="' + l.id + '">' + ['new', 'contacted', 'quoted', 'won', 'lost'].map(function (st) { return '<option value="' + st + '"' + (l.status === st ? ' selected' : '') + '>' + STATUS[st][0] + '</option>'; }).join('') + '</select>' +
@@ -1209,8 +1256,8 @@ table.t tr.click:hover td{background:var(--bg2)}
     var log = d.log || [];
     out += log.length ? log.map(function (t) {
       return '<div class="tcard"><div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div class="lbl">' + h(TEXT_KIND[t.kind] || t.kind.replace(/_/g, ' ')) + (t.channel === 'email' ? ' · email' : '') + ' · ' + h(t.customer ? t.customer.name : '') + ' · ' + h(t.channel === 'email' ? t.to_addr : phone(t.to_addr)) + '</div>' + textState(t) + '</div>' +
-        '<p style="margin-bottom:4px">' + h(t.body) + '</p><div class="mono" style="font-size:12px;color:var(--mute)">' + h(stamp(t.delivered_at || t.sent_at || t.created_at)) + '</div>' +
-        (t.error ? '<p style="color:var(--bad);font-size:14px;margin:6px 0 0">' + h(t.error) + '</p>' : '') + '</div>';
+        '<p style="margin-bottom:4px">' + h(t.body) + '</p><div class="mono" style="font-size:15.5px;color:var(--mute)">' + h(stamp(t.delivered_at || t.sent_at || t.created_at)) + '</div>' +
+        (t.error ? '<p style="color:var(--bad);font-size:15.5px;margin:6px 0 0">' + h(t.error) + '</p>' : '') + '</div>';
     }).join('') : '<p class="empty">Nothing yet. Every text and email the app sends shows here.</p>';
     return out + '</div>';
   }
@@ -1222,7 +1269,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     out += '<p style="color:var(--mute);font-size:15px;line-height:1.5;max-width:640px;margin:10px 0 0">Owner: sees and changes everything, the team too. Office: everything but the team. Scooper: only their own route.</p><div style="margin-top:14px">' + d.team.map(function (m) {
       var runs = m.role === 'scooper' || m.scoops;
       return '<div class="tcard"' + (m.active ? '' : ' style="opacity:.5"') + '><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><div><b style="font-size:18px">' + h(m.name) + '</b>' +
-        '<div style="font-size:14px;color:var(--mute);margin-top:4px;word-break:break-all">' + h(m.email) + '</div></div>' +
+        '<div style="font-size:15.5px;color:var(--mute);margin-top:4px;word-break:break-all">' + h(m.email) + '</div></div>' +
         '<div style="text-align:right"><span class="tag ' + (m.role === 'owner' ? 'acc' : 'dim') + '">' + ROLES[m.role] + '</span>' + (m.active ? '' : '<div style="margin-top:6px"><span class="tag dim">Turned off</span></div>') + '</div></div>' +
         '<p style="margin:10px 0 0;font-size:15px;line-height:1.6">Mobile: ' + (m.phone ? '<a href="tel:+1' + h(m.phone) + '">' + h(phone(m.phone)) + '</a>' : '<span style="color:var(--warn)">not added yet</span>') +
         '<br>Runs a route: ' + (runs ? 'Yes' : 'No') + ('signedIn' in m ? '<br>' + (m.signedIn ? 'Has signed in.' : '<span style="color:var(--warn)">Has not signed in yet.</span>') : '') + '</p>' +
@@ -1231,11 +1278,11 @@ table.t tr.click:hover td{background:var(--bg2)}
           (m.role === 'scooper' ? '' : '<button class="ib" style="min-height:44px" data-scoops="' + m.id + '" data-on="' + (runs ? '0' : '1') + '">' + (runs ? 'Take off routes' : 'Runs a route too') + '</button>') +
           '<button class="ib" style="min-height:44px" data-active="' + m.id + '" data-on="' + (m.active ? '0' : '1') + '">' + (m.active ? 'Turn off' : 'Turn on') + '</button></div>' : '') + '</div>';
     }).join('') + '</div>';
-    if (owner) out += '<div class="sec"><h3>Add someone</h3><p style="color:var(--mute);font-size:14px;margin:0 0 4px">They sign in at arizonapetwaste.com/crew with this email and a code we email them. No passwords.</p><div class="grid2" style="max-width:720px"><label class="fl"><span class="lbl">Name</span><input class="f" id="tn" autocomplete="off"></label><label class="fl"><span class="lbl">Email</span><input class="f" id="te" type="email" autocomplete="off"></label>' +
+    if (owner) out += '<div class="sec"><h3>Add someone</h3><p style="color:var(--mute);font-size:15.5px;margin:0 0 4px">They sign in at arizonapetwaste.com/crew with this email and a code we email them. No passwords.</p><div class="grid2" style="max-width:720px"><label class="fl"><span class="lbl">Name</span><input class="f" id="tn" autocomplete="off"></label><label class="fl"><span class="lbl">Email</span><input class="f" id="te" type="email" autocomplete="off"></label>' +
       '<label class="fl"><span class="lbl">Mobile number</span><input class="f" id="tp" type="tel" inputmode="tel" autocomplete="off"></label><label class="fl"><span class="lbl">Role</span><select class="f" id="tr"><option value="scooper">Scooper</option><option value="office">Office</option><option value="owner">Owner</option></select></label></div>' +
       '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;min-height:44px"><input type="checkbox" id="ts" style="width:22px;height:22px"> This person runs a route too (for an owner or office person who scoops)</label>' +
       '<div style="max-width:220px;margin-top:10px"><button class="btn sm" style="width:100%" data-o="addstaff">Add</button></div></div>';
-    out += '<div class="sec"><h3>Service day by area</h3><p style="color:var(--mute);font-size:14px;margin:0 0 4px">New sign ups in an area get this day on their own. You can still change any yard.</p><div class="scroll"><table class="t" style="max-width:560px"><tbody>' + a.areas.map(function (x) {
+    out += '<div class="sec"><h3>Service day by area</h3><p style="color:var(--mute);font-size:15.5px;margin:0 0 4px">New sign ups in an area get this day on their own. You can still change any yard.</p><div class="scroll"><table class="t" style="max-width:560px"><tbody>' + a.areas.map(function (x) {
       return '<tr><td><b>' + h(x.name) + '</b></td><td><select class="ib" data-area="' + h(x.area) + '"><option value="">Not set</option>' + DAYS.map(function (dn, i) { return '<option value="' + i + '"' + (x.day === i ? ' selected' : '') + '>' + dn + '</option>'; }).join('') + '</select></td></tr>';
     }).join('') + '</tbody></table></div></div>';
     return out;
@@ -1319,49 +1366,49 @@ table.t tr.click:hover td{background:var(--bg2)}
   function officeWeek(w) {
     var o = S.wk || (S.wk = { cap: 30, days: '1,2,3,4,5', n: DEMO ? 100 : 500 });
     var caps = [20, 25, 30, 35, 40]; if (caps.indexOf(o.cap) < 0) caps.push(o.cap);
-    var out = '<div class="daynav"><button class="chip" data-plan="0">‹ Back to the schedule</button></div><div class="daynav" style="margin-top:14px"><h2>Plan the week</h2></div>' +
-      '<p style="color:var(--mute);font-size:14px;max-width:70ch">This picks the day and the scooper for every yard.</p>' +
-      '<ol style="color:var(--mute);font-size:14px;max-width:70ch;padding-left:20px;margin:8px 0 0;line-height:1.6"><li>Pick how many yards one scooper does in a day. No day goes over that.</li><li>Tap the plan button. Yards are grouped by town, so a day stays in one area and the truck drives less.</li><li>Read the table. Each box is one scooper\'s day: yards, miles and towns.</li><li>Save. Each customer gets an email with their day.</li></ol>' +
+    var out = '<div class="daynav"><h2>Plan the week</h2></div>' +
+      '<p style="color:var(--mute);font-size:15.5px;max-width:70ch">This picks the day and the scooper for every yard.</p>' +
+      '<ol style="color:var(--mute);font-size:15.5px;max-width:70ch;padding-left:20px;margin:8px 0 0;line-height:1.6"><li>Pick how many yards one scooper does in a day. No day goes over that.</li><li>Tap the plan button. Yards are grouped by town, so a day stays in one area and the truck drives less.</li><li>Read the table. Each box is one scooper\'s day: yards, miles and towns.</li><li>Save. Each customer gets an email with their day.</li></ol>' +
       '<span class="lbl" style="display:block;margin-top:18px">Yards one scooper does in a day</span><div class="chips" style="margin-top:8px">' + caps.sort(function (x, y) { return x - y; }).map(function (n) { return '<button class="chip' + (o.cap === n ? ' on' : '') + '" data-cap="' + n + '" style="min-width:56px;font-size:15px">' + n + '</button>'; }).join('') + '</div>' +
-      '<span class="lbl" style="display:block;margin-top:18px">Which days does the truck go out? Tap a day to turn it on or off</span><div class="chips" style="margin-top:8px">' + [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']].map(function (x) { var on = wkDays(o).indexOf(x[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-wday="' + x[0] + '" aria-pressed="' + on + '" style="min-width:56px;min-height:48px;font-size:14px">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<p style="color:var(--mute);font-size:14px;margin:8px 0 0">' + wkDays(o).length + (wkDays(o).length === 1 ? ' day is on.' : ' days are on.') + ' Houses only go on these days.</p>' +
+      '<span class="lbl" style="display:block;margin-top:18px">Which days does the truck go out? Tap a day to turn it on or off</span><div class="chips" style="margin-top:8px">' + [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']].map(function (x) { var on = wkDays(o).indexOf(x[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-wday="' + x[0] + '" aria-pressed="' + on + '" style="min-width:56px;min-height:48px;font-size:15.5px">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<p style="color:var(--mute);font-size:15.5px;margin:8px 0 0">' + wkDays(o).length + (wkDays(o).length === 1 ? ' day is on.' : ' days are on.') + ' Houses only go on these days.</p>' +
       '<span class="lbl" style="display:block;margin-top:18px">How to fill those days</span><div class="chips" style="margin-top:8px"><button class="chip' + (o.every !== false ? ' on' : '') + '" data-wevery="1" style="min-height:48px">Use every day I picked</button><button class="chip' + (o.every === false ? ' on' : '') + '" data-wevery="0" style="min-height:48px">Fewest days, least driving</button></div>' +
-      '<p style="color:var(--mute);font-size:14px;margin:8px 0 0">' + (o.every !== false ? 'Every day you picked gets houses. A day stays in one part of town when it can.' : 'The app may leave a day empty when one trip saves gas. With a few houses that can be one day.') + '</p>' +
-      (DEMO ? '' : '<label class="fl" style="max-width:640px"><span class="lbl">Where the truck starts each day</span><input class="f" id="wk_start" autocomplete="off" placeholder="Street, city, ZIP" value="' + h(o.start || '') + '"></label><div style="max-width:320px"><button class="btn ghost" data-wkstart="1">Save the start</button></div>') +
+      '<p style="color:var(--mute);font-size:15.5px;margin:8px 0 0">' + (o.every !== false ? 'Every day you picked gets houses. A day stays in one part of town when it can.' : 'The app may leave a day empty when one trip saves gas. With a few houses that can be one day.') + '</p>' +
+      (DEMO ? '' : '<label class="fl" style="max-width:640px"><span class="lbl">Where the truck starts each day</span><input class="f" id="wk_start" autocomplete="off" placeholder="Street, city, ZIP" value="' + h(o.start || '') + '"></label><div style="max-width:440px"><button class="btn ghost" data-wkstart="1">Save the start</button></div>') +
       (DEMO ? '<label class="fl" style="max-width:310px"><span class="lbl">Sample customers (made up, across our ZIP codes)</span><select class="f" id="wk_n">' + [100, 250, 500, 1000].map(function (n) { return '<option' + (o.n === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="row2" style="max-width:640px;margin-top:14px">' + (DEMO ? '' : '<button class="btn ghost" data-wk="new">Place new yards only</button>') + '<button class="btn" data-wk="all">' + (DEMO ? 'Plan the sample week' : 'Rebuild the whole week') + '</button></div>' +
-      (DEMO ? '' : '<p style="color:var(--mute);font-size:13px;max-width:70ch">Place new yards only moves nobody. Rebuild the whole week can move customers to a new day. You see the plan first. Nothing is saved until you press Save.</p>');
+      (DEMO ? '' : '<p style="color:var(--mute);font-size:15px;max-width:70ch">Place new yards only moves nobody. Rebuild the whole week can move customers to a new day. You see the plan first. Nothing is saved until you press Save.</p>');
     if (!w) return out;
     if (w.loading) return out + '<p class="empty">Planning…</p>';
     out += '<div class="stats" style="margin-top:22px"><div class="stat"><span class="lbl">Scoopers needed</span><b' + (w.hire && !w.sample ? ' style="color:var(--bad)"' : '') + '>' + w.techsNeeded + '</b><div class="mono" style="color:var(--mute);margin-top:6px">' + (w.sample ? w.customers + ' yards' : 'you have ' + w.techsHave + (w.hire ? ', hire ' + w.hire : '')) + '</div></div>' +
       '<div class="stat"><span class="lbl">Biggest day</span><b>' + w.biggestDay + '</b><div class="mono" style="color:var(--mute);margin-top:6px">limit ' + w.cap + '</div></div>' +
       '<div class="stat"><span class="lbl">Routes a week</span><b>' + w.routes + '</b></div>' +
       '<div class="stat"><span class="lbl">Miles a week</span><b>' + Math.round(w.weekMiles) + '</b></div></div>';
-    if (w.oldWay) out += '<p style="font-size:14px">One day for each area with one scooper would put <b>' + w.oldWay.biggestDay + ' yards</b> on the biggest day. This plan tops out at <b>' + w.biggestDay + '</b>.</p>';
-    if (!w.sample) out += '<p style="font-size:14px">' + (w.changes ? '<b>' + w.changes + '</b> yards get a day' + (w.moved ? ', and <b>' + w.moved + '</b> of them move from the day they have now' : '') + '.' : 'Every yard already has a day. Nothing to change.') + (w.noPin ? ' <span class="tag bad">' + w.noPin + ' with no map pin</span> Open each one in Customers and press Put on the map.' : '') + (w.overCap ? ' <span class="tag bad">' + w.overCap + ' days over the limit</span> Rebuild the whole week to fix.' : '') + '</p>';
+    if (w.oldWay) out += '<p style="font-size:15.5px">One day for each area with one scooper would put <b>' + w.oldWay.biggestDay + ' yards</b> on the biggest day. This plan tops out at <b>' + w.biggestDay + '</b>.</p>';
+    if (!w.sample) out += '<p style="font-size:15.5px">' + (w.changes ? '<b>' + w.changes + '</b> yards get a day' + (w.moved ? ', and <b>' + w.moved + '</b> of them move from the day they have now' : '') + '.' : 'Every yard already has a day. Nothing to change.') + (w.noPin ? ' <span class="tag bad">' + w.noPin + ' with no map pin</span> Open each one in Customers and press Put on the map.' : '') + (w.overCap ? ' <span class="tag bad">' + w.overCap + ' days over the limit</span> Rebuild the whole week to fix.' : '') + '</p>';
     var names = [], dayNames = [];
     w.slots.forEach(function (x) { if (names.indexOf(x.name) < 0) names.push(x.name); if (dayNames.indexOf(x.dayName) < 0) dayNames.push(x.dayName); });
     var order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     dayNames.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
     out += '<div class="sec" style="overflow-x:auto"><table class="t"><thead><tr><th style="text-align:left">Scooper</th>' + dayNames.map(function (d) { return '<th style="text-align:left">' + d.slice(0, 3) + '</th>'; }).join('') + '</tr></thead><tbody>' + names.map(function (n) {
-      return '<tr><td><b>' + h(n) + '</b></td>' + dayNames.map(function (d) { var x = w.slots.filter(function (z) { return z.name === n && z.dayName === d; })[0]; var xi = x ? w.slots.indexOf(x) : -1; return '<td class="mono" style="font-size:13px;white-space:nowrap;padding:4px">' + (x ? '<button data-slot="' + xi + '" style="display:block;width:100%;text-align:left;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:8px;min-height:44px;border:1px solid ' + (o.sel === xi ? 'var(--accent)' : 'var(--line)') + '"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' + DAYCOL[x.day] + '"></span><b>' + x.yards + '</b> yards<br><span style="color:var(--mute)">' + x.miles + ' mi' + (x.minutes ? '<br>' + hm(x.minutes) : '') + '</span>' + (x.towns ? '<br><span style="color:var(--mute);white-space:normal;font-size:11px">' + h(x.towns) + '</span>' : '') + '</button>' : '<span style="color:var(--mute)">off</span>') + '</td>'; }).join('') + '</tr>';
+      return '<tr><td><b>' + h(n) + '</b></td>' + dayNames.map(function (d) { var x = w.slots.filter(function (z) { return z.name === n && z.dayName === d; })[0]; var xi = x ? w.slots.indexOf(x) : -1; return '<td class="mono" style="font-size:15px;white-space:nowrap;padding:4px">' + (x ? '<button data-slot="' + xi + '" style="display:block;width:100%;text-align:left;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:8px;min-height:44px;border:1px solid ' + (o.sel === xi ? 'var(--accent)' : 'var(--line)') + '"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' + DAYCOL[x.day] + '"></span><b>' + x.yards + '</b> yards<br><span style="color:var(--mute)">' + x.miles + ' mi' + (x.minutes ? '<br>' + hm(x.minutes) : '') + '</span>' + (x.towns ? '<br><span style="color:var(--mute);white-space:normal;font-size:15px">' + h(x.towns) + '</span>' : '') + '</button>' : '<span style="color:var(--mute)">off</span>') + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>';
     var sel = o.sel != null ? w.slots[o.sel] : null;
     out += '<div class="sec"><div class="daynav"><h3 style="margin:0">' + (sel ? h(sel.name) + ', ' + h(sel.dayName) : 'The whole week on the map') + '</h3>' + (sel ? '<button class="chip" data-slot="-1">Show the whole week</button>' : '') + '</div>' +
-      '<p style="color:var(--mute);font-size:14px;margin:6px 0 10px">' + (sel ? '<b style="color:var(--ink)">' + sel.yards + '</b> yards, ' + sel.miles + ' miles, ' + h(sel.towns || '') + '. The numbers are the driving order.' : 'Each dot is a yard. The color is its day. Tap a box in the table to see that day in driving order.') + '</p>' +
+      '<p style="color:var(--mute);font-size:15.5px;margin:6px 0 10px">' + (sel ? '<b style="color:var(--ink)">' + sel.yards + '</b> yards, ' + sel.miles + ' miles, ' + h(sel.towns || '') + '. The numbers are the driving order.' : 'Each dot is a yard. The color is its day. Tap a box in the table to see that day in driving order.') + '</p>' +
       (w.mapsKey ? '<div id="wkmap" style="height:360px;background:#0b0d14;border:1px solid var(--line)"></div>' : '') +
-      (sel ? '' : '<div class="chips" style="margin-top:10px">' + dayNames.map(function (d) { return '<span class="mono" style="font-size:11px;letter-spacing:.1em;color:var(--mute);margin-right:12px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:' + DAYCOL[order.indexOf(d) === 6 ? 0 : order.indexOf(d) + 1] + '"></span>' + d.slice(0, 3).toUpperCase() + '</span>'; }).join('') + '</div>') +
+      (sel ? '' : '<div class="chips" style="margin-top:10px">' + dayNames.map(function (d) { return '<span class="mono" style="font-size:15px;color:var(--mute);margin-right:12px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:' + DAYCOL[order.indexOf(d) === 6 ? 0 : order.indexOf(d) + 1] + '"></span>' + d.slice(0, 3).toUpperCase() + '</span>'; }).join('') + '</div>') +
       (sel && sel.pts ? '<ol style="list-style:none;padding:0;margin:14px 0 0">' + sel.pts.map(function (p, i) { return '<li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="mono" style="color:var(--mute);min-width:26px">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span>' + h(p[2]) + '</span></li>'; }).join('') + '</ol>' : '') + '</div>';
     if (w.applied) out += '<p class="tag ok" style="display:inline-block;margin-top:14px">Saved' + (w.emailed ? '. ' + w.emailed + ' customers got an email with their day' : '') + '</p>';
     else if (!w.sample && w.changes) out += '<div style="max-width:640px;margin-top:16px"><button class="btn" data-wk="save">Save this week' + (w.moved ? ' and email ' + w.changes + ' customers' : '') + '</button></div>';
-    if (w.sample) out += '<p style="color:var(--mute);font-size:13px;margin-top:14px">Sample only. Nothing is saved. Sign in at /crew to plan your real customers.</p>';
+    if (w.sample) out += '<p style="color:var(--mute);font-size:15px;margin-top:14px">Sample only. Nothing is saved. Sign in at /crew to plan your real customers.</p>';
     return out;
   }
   function officeMoney(m) {
     var out = '<div class="daynav"><h2>Money</h2></div>';
     if (!m) return out + '<p class="empty">Loading…</p>';
     var names = function (list, cash) { return list && list.length ? '<ul class="list" style="margin-top:8px;border-top:1px solid var(--line);max-width:640px">' + list.map(function (c) {
-      return '<li style="grid-template-columns:1fr auto"><div class="a">' + h(c.name || 'No name') + '</div><div class="r mono" style="font-size:14px">' + (cash ? money(c.monthly) + ' a month' : c.phone ? '<a href="tel:+1' + h(c.phone) + '">' + h(phone(c.phone)) + '</a>' : '') + '</div></li>'; }).join('') + '</ul>' : ''; };
+      return '<li style="grid-template-columns:1fr auto"><div class="a">' + h(c.name || 'No name') + '</div><div class="r mono" style="font-size:15.5px">' + (cash ? money(c.monthly) + ' a month' : c.phone ? '<a href="tel:+1' + h(c.phone) + '">' + h(phone(c.phone)) + '</a>' : '') + '</div></li>'; }).join('') + '</ul>' : ''; };
     var block = function (title, big, line, more, bad) { return '<div class="sec"><span class="lbl">' + title + '</span><div class="mono" style="font-size:40px;line-height:1.1;margin-top:8px' + (bad ? ';color:var(--bad)' : '') + '">' + big + '</div><p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0;max-width:640px">' + line + '</p>' + (more || '') + '</div>'; };
     var p = m.paying.count, f = m.freeMonth.count, pd = m.pastDue.length, ppl = function (n) { return n + (n === 1 ? ' customer' : ' customers'); };
     out += block('Coming in every month', money(m.paying.monthly), p ? 'From ' + ppl(p) + ' who pay now.' : 'Nobody is paying yet. This number goes up when a free month ends.') +
@@ -1369,7 +1416,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       block('Card did not go through', String(pd), pd ? 'Call them. Stripe keeps trying the card on its own. They are off new routes until it goes through.' : 'No card problems.', names(m.pastDue, false), pd > 0) +
       block('Started sign up, did not finish', String(m.started), m.started ? 'They typed their name and stopped at the card step. Nothing was charged. A call can save the sale.' : 'Nobody is stuck at the card step.', names(m.startedList, false)) +
       (m.paused ? block('Paused', String(m.paused), 'No bill goes out while a customer is paused.') : '') +
-      '<p style="color:var(--mute);font-size:14px;margin-top:28px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
+      '<p style="color:var(--mute);font-size:15.5px;margin-top:28px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
     return out;
   }
   // The Health list in plain words. The server saves what happened. This says where, what it means and who fixes it.
@@ -1396,7 +1443,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   function officeHealth(x) {
     var out = '<div class="daynav"><h2>Health</h2><span style="flex:1"></span><a class="btn ghost sm" href="/t/DEMO01" target="_blank" rel="noopener">Open demo truck link</a></div>';
     if (!x) return out + '<p class="empty">Loading…</p>';
-    var c = x.checks, row = function (name, on, good, bad) { return '<tr><td><b>' + name + '</b></td><td>' + (on ? '<span class="tag ok">On</span>' : '<span class="tag warn">Off</span>') + '</td><td style="color:var(--mute);font-size:14px">' + (on ? good : bad) + '</td></tr>'; };
+    var c = x.checks, row = function (name, on, good, bad) { return '<tr><td><b>' + name + '</b></td><td>' + (on ? '<span class="tag ok">On</span>' : '<span class="tag warn">Off</span>') + '</td><td style="color:var(--mute);font-size:15.5px">' + (on ? good : bad) + '</td></tr>'; };
     var groups = healthGroups(x.errors || []), TAGS = { fixed: ['Fixed', 'ok'], note: ['Nothing to do', 'dim'], todo: ['To do', 'warn'], look: ['Look at this', 'bad'] };
     out += '<div class="stats"><div class="stat"><span class="lbl">Trucks live now</span><b>' + x.liveRoutes + '</b></div><div class="stat"><span class="lbl">Last GPS</span><b style="font-size:22px">' + (x.lastPing ? h(ago(x.lastPing)) : 'None yet') + '</b></div>' +
       '<div class="stat"><span class="lbl">Problems, last hour</span><b' + (x.errorsLastHour ? ' style="color:var(--bad)"' : '') + '>' + x.errorsLastHour + '</b></div><div class="stat" data-tab="texts" style="cursor:pointer"><span class="lbl">Texts to send</span><b>' + x.queuedTexts + '</b></div></div>' +
@@ -1410,11 +1457,11 @@ table.t tr.click:hover td{background:var(--bg2)}
       row('Bot check on sign in screens', c.botCheck, 'The check runs on our sign in screens. It only stops robots once Captcha is also on in Supabase (Authentication, Attack Protection). On Nov 16, 2026 that switch was off.', 'Not set up yet. It needs TURNSTILE_SITE_KEY in Cloudflare and the Turnstile secret in Supabase.') +
       '</tbody></table></div></div>' +
       '<div class="sec"><h3>What went wrong' + (groups.length ? ' <span style="flex:1"></span><button class="ib" style="min-height:44px" data-o="clearhealth">Clear the list</button>' : '') + '</h3>' +
-      '<p style="color:var(--mute);font-size:14px;line-height:1.5;margin:0 0 6px;max-width:640px">Every time the site, the crew app or a truck link hits a problem, it lands here in plain words. The same problem shows once, with how many times it happened.' + (x.cleared ? ' Cleared ' + h(stamp(x.cleared)) + '.' : '') + '</p>' +
+      '<p style="color:var(--mute);font-size:15.5px;line-height:1.5;margin:0 0 6px;max-width:640px">Every time the site, the crew app or a truck link hits a problem, it lands here in plain words. The same problem shows once, with how many times it happened.' + (x.cleared ? ' Cleared ' + h(stamp(x.cleared)) + '.' : '') + '</p>' +
       (groups.length ? groups.map(function (g) {
         var p = plainErr(g.e), t = TAGS[p[0]], wh = g.e.source === 'crew' ? 'Crew app' : g.e.source === 'truck' ? 'Truck link' : WHERE[g.e.path] || g.e.path || 'Server';
-        return '<div class="tcard"><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><div><span class="lbl">' + h(wh) + '</span><div class="mono" style="font-size:13px;margin-top:4px">' + h(g.n > 1 && stamp(g.first) !== stamp(g.last) ? stamp(g.first) + ' to ' + stamp(g.last) : stamp(g.last)) + (g.n > 1 ? ' · ' + g.n + ' times' : '') + '</div></div><span class="tag ' + t[1] + '">' + t[0] + '</span></div>' +
-          '<p style="margin:10px 0 0;font-size:15px;line-height:1.45">' + h(p[1]) + '</p>' + (p[2] ? '<p style="margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--mute)">' + h(p[2]) + '</p>' : '') + '</div>';
+        return '<div class="tcard"><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><div><span class="lbl">' + h(wh) + '</span><div class="mono" style="font-size:15px;margin-top:4px">' + h(g.n > 1 && stamp(g.first) !== stamp(g.last) ? stamp(g.first) + ' to ' + stamp(g.last) : stamp(g.last)) + (g.n > 1 ? ' · ' + g.n + ' times' : '') + '</div></div><span class="tag ' + t[1] + '">' + t[0] + '</span></div>' +
+          '<p style="margin:10px 0 0;font-size:15px;line-height:1.45">' + h(p[1]) + '</p>' + (p[2] ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45;color:var(--mute)">' + h(p[2]) + '</p>' : '') + '</div>';
       }).join('') : '<p class="empty">Nothing went wrong' + (x.cleared ? ' since the list was cleared' : '') + '.</p>') + '</div>';
     return out;
   }
@@ -1469,14 +1516,14 @@ table.t tr.click:hover td{background:var(--bg2)}
     var daySel = function (id, v) { return '<select class="f" id="' + id + '"><option value="">None</option>' + DAYS.map(function (d, i) { return '<option value="' + i + '"' + (v === i ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>'; };
     var el = document.createElement('div'); el.className = 'drawer';
     el.innerHTML = '<div style="display:flex;gap:14px;align-items:center"><button class="bk" id="dx">‹ Back</button><span class="lbl">Customer</span></div>' +
-      '<p class="big" style="font-size:28px">' + h(c.name || c.email) + '</p>' + (S.sel.told ? '<p class="tag ok" style="display:block;margin:8px 0 0;padding:10px;line-height:1.4;text-transform:none;letter-spacing:0;font-size:14px">' + h(toldLine(S.sel.told, c)) + '</p>' : '') + '<div style="margin-top:8px">' + tag(c.status) + ' <span class="mono" style="color:var(--mute);font-size:12px;margin-left:6px">' + h(PLAN[c.plan] || '') + (c.dogs ? ' · ' + c.dogs + ' dogs' : '') + (S.sel.monthly ? ' · ' + money(S.sel.monthly) + '/mo' : '') + '</span></div>' +
+      '<p class="big" style="font-size:28px">' + h(c.name || c.email) + '</p>' + (S.sel.told ? '<p class="tag ok" style="display:block;margin:8px 0 0;padding:10px;line-height:1.4;text-transform:none;letter-spacing:0;font-size:15.5px">' + h(toldLine(S.sel.told, c)) + '</p>' : '') + '<div style="margin-top:8px">' + tag(c.status) + ' <span class="mono" style="color:var(--mute);font-size:15.5px;margin-left:6px">' + h(PLAN[c.plan] || '') + (c.dogs ? ' · ' + c.dogs + ' dogs' : '') + (S.sel.monthly ? ' · ' + money(S.sel.monthly) + '/mo' : '') + '</span></div>' +
       '<p style="margin:14px 0 0;line-height:1.6">' + h(c.address) + ', ' + h(c.zip) + (c.lat == null ? ' <span class="tag dim">No pin</span> <button class="ib" id="pin">Find on map</button>' : ' <span class="tag ok">Pinned</span>') + '<br><a href="tel:+1' + h(c.phone) + '">' + h(phone(c.phone)) + '</a> · ' + h(c.email) +
-      '<br><span style="color:var(--mute);font-size:14px">Visit texts: ' + (c.texts_visit ? 'yes' : c.texts_stopped_at ? 'no, they replied STOP' : 'no') + '</span>' +
-      '<br><span style="color:var(--mute);font-size:14px">My Yard: ' + h(yardLine(S.sel.yard)) + '</span>' +
-      (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:14px">Open in Stripe ›</a>' : '') + '</p>' +
-      (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:320px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
+      '<br><span style="color:var(--mute);font-size:15.5px">Visit texts: ' + (c.texts_visit ? 'yes' : c.texts_stopped_at ? 'no, they replied STOP' : 'no') + '</span>' +
+      '<br><span style="color:var(--mute);font-size:15.5px">My Yard: ' + h(yardLine(S.sel.yard)) + '</span>' +
+      (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:15.5px">Open in Stripe ›</a>' : '') + '</p>' +
+      (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:440px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
       '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Schedule</span>' +
-      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'This is their regular day and time. Pick Morning or Afternoon: the customer is told that window, not a clock time, so the crew has room. An exact time is told with 30 minutes each side. Change it here and Save: the Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
+      '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'Pick the day, then Morning or Afternoon, then Save. The customer is told that window, not a clock time. An exact time is told with 30 minutes each side. The Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
       '<div class="grid2"><label class="fl"><span class="lbl">Service day</span>' + daySel('f_sd', c.service_day) + '</label>' +
       (S.sel.timesOn ? '<label class="fl"><span class="lbl">Time</span>' + slotSel('f_st', c.service_time || '', c.time_exact, '', S.sel.exactOn) + '</label>' : '') +
       (c.plan === 'twice' ? '<label class="fl"><span class="lbl">Second day</span>' + daySel('f_sd2', c.service_day2) + '</label>' + (S.sel.timesOn ? '<label class="fl"><span class="lbl">Second day time</span>' + slotSel('f_st2', c.service_time2 || '', c.time_exact2, 'Same time', S.sel.exactOn) + '</label>' : '') : '') +
@@ -1500,12 +1547,12 @@ table.t tr.click:hover td{background:var(--bg2)}
       '<label class="fl"><span class="lbl">Place on the route. 1 is the first yard of the day. Leave it empty and the time decides.</span><input class="f" id="f_so" inputmode="numeric" value="' + h(c.stop_order == null ? '' : c.stop_order) + '" placeholder="Empty"></label>' +
       '<div style="margin-top:16px"><button class="btn fsave">Save</button></div></details>' +
       '<div class="hr" style="margin:26px 0 4px"></div><span class="lbl">Visits</span>' + (S.sel.visits.length ? '<table class="t"><tbody>' + S.sel.visits.map(function (v) {
-        return '<tr><td class="mono" style="font-size:12px">' + h(dayLabel(v.day)) + '</td><td>' + tag(v.status) + (v.no_photo ? ' <span class="tag bad">No photo</span>' : '') + (v.note ? '<div style="font-size:13px;color:var(--mute)">' + h(v.note) + '</div>' : '') + '</td><td style="text-align:right">' + (v.photo_path ? '<button class="ib" data-photo="' + v.id + '">Photo</button>' : '') + '</td></tr>';
+        return '<tr><td class="mono" style="font-size:15.5px">' + h(dayLabel(v.day)) + '</td><td>' + tag(v.status) + (v.no_photo ? ' <span class="tag bad">No photo</span>' : '') + (v.note ? '<div style="font-size:15px;color:var(--mute)">' + h(v.note) + '</div>' : '') + '</td><td style="text-align:right">' + (v.photo_path ? '<button class="ib" data-photo="' + v.id + '">Photo</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty">No visits yet.</p>') +
       '<span class="lbl" style="display:block;margin-top:22px">Texts and emails</span>' + (S.sel.texts.length ? S.sel.texts.map(function (t) {
         var again = S.sel.twilio && t.channel !== 'email' && ['day_set', 'visit_change', 'night_before', 'on_the_way', 'done', 'cant'].indexOf(t.kind) >= 0 && c.texts_visit;
         return '<div class="tcard"><div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div class="lbl">' + h(TEXT_KIND[t.kind] || t.kind.replace(/_/g, ' ')) + (t.channel === 'email' ? ' · email' : '') + ' · ' + h(stamp(t.delivered_at || t.sent_at || t.created_at)) + '</div>' + textState(t) + '</div>' +
-          '<p style="font-size:14px;margin-bottom:6px">' + h(t.body) + '</p>' + (t.error ? '<p style="color:var(--bad);font-size:14px;margin:0 0 6px">' + h(t.error) + '</p>' : '') +
+          '<p style="font-size:15.5px;margin-bottom:6px">' + h(t.body) + '</p>' + (t.error ? '<p style="color:var(--bad);font-size:15.5px;margin:0 0 6px">' + h(t.error) + '</p>' : '') +
           (again ? '<button class="ib" style="min-height:44px;padding:0 14px" data-again="' + t.id + '">' + (t.status === 'queued' ? 'Send now' : 'Resend text') + '</button>' : '') + '</div>';
       }).join('') : '<p class="empty">No texts yet.</p>');
     document.body.appendChild(el);
@@ -1739,30 +1786,63 @@ table.t tr.click:hover td{background:var(--bg2)}
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOverlay(); });
   function go(t) { nav(t, false); }
+  // Version 2 (Dec 2026): on a phone the tabs are a bar at the bottom with four screens and More. On a computer they are a rail on the left.
+  var PRIMARY = ['today', 'route', 'customers', 'texts'];
+  var ICON = {
+    today: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    route: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
+    customers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/></svg>',
+    texts: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15V16h-8L7 20v-4H4.5z"/></svg>',
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    leads: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 6.5 5h11L20 13.5V19H4z"/><path d="M4 13.5h5l1 2.5h4l1-2.5h5"/></svg>',
+    team: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.4 3-5 6-5s5.4 1.6 6 5M16 5.6a3.2 3.2 0 0 1 0 5.8M18 14.8c1.7.7 2.7 2.2 3 4.7"/></svg>',
+    money: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.3 1.2-4.3 3.1 0 4.3 9.1 2 9.1 6.6 0 2-1.9 3.3-4.8 3.3-2.3 0-4.1-.8-5-2.3"/></svg>',
+    health: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6 4 11 2.5-5H21"/></svg>',
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.6v6.8l5.6-3.4z"/></svg>',
+    out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h4.5v15H14M10.5 8l-4 4 4 4M6.5 12H15"/></svg>',
+    nav: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l6.5 2.5L13 20z"/></svg>',
+    call: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 5 5l1.500-2L20 14.500V18a2 2 0 0 1-2 2C10.800 20 4 13.200 4 6a2 2 0 0 1 2-2z"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/></svg>'
+  };
+  function signOutAsk() { sheetAsk('Sign out?', 'You will need a new code to sign back in.', 'Sign out', signOut, 'Stay signed in'); }
+  // More: the screens that are not on the bar, the training video and Sign out. One tap each.
+  function sheetMore() {
+    var el = document.createElement('div'); el.className = 'sheet';
+    el.innerHTML = '<div class="pane" role="dialog" aria-modal="true" aria-label="More"><p class="big" style="font-size:26px;margin:0">More</p><div class="more">' +
+      TABS.filter(function (t) { return PRIMARY.indexOf(t[0]) < 0; }).map(function (t) { return '<button data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' class="on"' : '') + '>' + ICON[t[0]] + h(t[1]) + '</button>'; }).join('') +
+      '<a class="quiet" href="/crew/how-it-works.mp4" target="_blank" rel="noopener">' + ICON.video + 'Watch the training video</a><button class="quiet" data-so="1">' + ICON.out + 'Sign out</button></div>' +
+      '<button class="btn ghost" data-k="x" style="margin-top:14px">Close</button></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    el.querySelector('[data-k="x"]').onclick = function () { el.remove(); };
+    el.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { el.remove(); go(b.dataset.tab); }; });
+    el.querySelector('[data-so]').onclick = function () { el.remove(); signOutAsk(); };
+  }
   function shell(inner) {
     var office = S.view === 'office';
     var tabs = office ? TABS.map(function (t) {
       var n = t[0] === 'texts' && S.data.day && S.data.day.queuedTexts ? '<span class="n">' + S.data.day.queuedTexts + '</span>' : '';
-      return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + n + '</button>';
-    }).join('') : '<span class="tabs"></span>';
-    var logo = '<img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste" height="26" style="height:26px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:6px">Demo</span>' : '');
+      return '<button class="tab' + (PRIMARY.indexOf(t[0]) < 0 ? ' x2' : '') + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ICON[t[0]] + '<span>' + t[1] + '</span>' + n + '</button>';
+    }).join('') + '<button class="tab mo' + (PRIMARY.indexOf(S.tab) < 0 ? ' on' : '') + '" id="mo" aria-haspopup="dialog">' + ICON.more + '<span>More</span></button>' +
+      '<button class="tab x2" id="so" style="margin-top:auto">' + ICON.out + '<span>Sign out</span></button>' : '';
+    var logo = '<img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste" height="28" style="height:28px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:8px">Demo</span>' : '');
     return '<header class="bar"><div class="' + (office ? 'wrap' : 'narrow') + ' in">' +
       (office && !atHome() ? '<button class="bk" id="bk" aria-label="Back to the Schedule">‹ Back</button>' : '') +
       (office ? '<button class="brand" id="hm" aria-label="Home. Open today\'s Schedule" title="Home">' + logo + '</button>' : '<span class="brand">' + logo + '</span>') +
-      '<nav class="tabs" aria-label="Sections">' + tabs + '</nav><button class="out" id="so">Sign out</button></div></header>' + inner;
+      '<span class="sp"></span>' + (office ? '' : '<button class="out" id="so">Sign out</button>') + '</div></header>' +
+      '<div class="pg' + (office ? ' hasnav' : '') + '">' + inner + '</div>' + (office ? '<nav class="tabs" aria-label="Sections">' + tabs + '</nav>' : '');
   }
   function render() {
-    var sx = window.scrollY, tb0 = app.querySelector('nav.tabs'), tx = tb0 ? tb0.scrollLeft : 0;
+    var sx = window.scrollY;
     if (S.view === 'signin') { app.innerHTML = viewSignin(); return bindSignin(); }
     if (S.view === 'route') { app.innerHTML = shell(viewRoute()); bindRoute(); }
     if (S.view === 'office') { app.innerHTML = shell(viewOffice()); if (S.tab === 'route') bindRoute(); else bindOffice(); }
-    var so = document.getElementById('so'); if (so) so.onclick = function () { sheetAsk('Sign out?', 'You will need a new code to sign back in.', 'Sign out', signOut, 'Stay signed in'); };
+    var so = document.getElementById('so'); if (so) so.onclick = signOutAsk;
     var bk = document.getElementById('bk'); if (bk) bk.onclick = goBack;
     var hm = document.getElementById('hm'); if (hm) hm.onclick = function () { goHome(false); };
-    app.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
-    // On a phone the tabs are one strip that slides sideways. Keep the open tab in view, and keep the strip where the thumb left it.
-    var tb = app.querySelector('nav.tabs'), on = tb && tb.querySelector('.tab.on');
-    if (tb) { if (NAV.center && on) { tb.scrollLeft = 0; tb.scrollLeft = Math.max(0, on.getBoundingClientRect().left - tb.getBoundingClientRect().left - (tb.clientWidth - on.offsetWidth) / 2); NAV.center = false; } else tb.scrollLeft = tx; }
+    var mo = document.getElementById('mo'); if (mo) mo.onclick = sheetMore;
+    app.querySelectorAll('.tab[data-tab]').forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
+    NAV.center = false;
     window.scrollTo(0, sx);
   }
   async function boot() {
