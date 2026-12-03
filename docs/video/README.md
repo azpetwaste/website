@@ -2,14 +2,27 @@
 
 The video is phone shaped (1080 by 1920), about two minutes, with a computer voice. It is built from screenshots of the live demo, one screen for each line of narration.
 
-1. Voice. `pip install kokoro-onnx soundfile`, then download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx GitHub releases (tag `model-files-v1.0`). `say.py` reads `lines.json` and writes one wav for each line. Voice `am_michael`. Fix the two paths at the top of `say.py` for your machine.
-2. Screens. Open `arizonapetwaste.com/crew/?demo` at phone size (375 by 812) and take one screenshot for each line, in the same order as `lines.json`. `?demo&photofail=3` shows the "Photo not sent" screen.
-3. Build. For each line make a clip: the screenshot scaled to 1620 tall on a black 1080 by 1920 frame, a short title on top, the wav as sound, clip length is the wav plus 0.7 seconds. Join the clips with ffmpeg concat and run `loudnorm=I=-16`.
-4. Publish. Copy the mp4 to `static/crew/how-it-works.mp4` and `static/staff-73d752e4/training.mp4`. Make the posters from the frame at 3 seconds. Update the written steps on the training page.
+**Since Dec 3, 2026 the whole rebuild runs on any computer, a cloud session included.** It used to fail there: three screens are maps, the maps come from Google, and a cloud session cannot reach Google, so those screens came up blank and the video was left old. Now `maps_shim.js` stands in for the Google script while the screens are taken. It draws the same dots, numbers and lines on a plain dark map with a one mile street grid. It is never shipped to the site.
+
+```
+npm run build && PORT=8788 node build/serve.mjs &
+pip install kokoro-onnx soundfile fonttools brotli pillow playwright
+# voice model: kokoro-v1.0.onnx and voices-v1.0.bin from the kokoro-onnx GitHub releases (tag model-files-v1.0) into MODEL_DIR
+# font: npm i @fontsource-variable/schibsted-grotesk, FONT_DIR is its "files" folder. Turn the latin woff2 into a ttf with fontTools for build.py.
+python3 docs/video/say.py MODEL_DIR WORK/voice            # one wav for each line of lines.json, voice am_michael
+python3 docs/video/shots.py WORK/s FONT_DIR               # one screen for each line, from the demo, 375 by 812 at 2x
+python3 docs/video/build.py WORK/s WORK/voice FONT.ttf WORK/out.mp4
+```
+
+- `lines.json` is what the voice says, one line for each clip. `clips.json` is the title and the screen of each clip, in the same order. Change both together.
+- `shots.py` is the list of taps that gets to each screen. When a screen or a button changes, change the taps there. Look at every screen before building: `DEBUG=1` prints the buttons of each pop up.
+- `customer.png` is one whole frame kept from the video before, for "What the customer sees". The truck link needs the live Google map, so it is not retaken. Replace the file by hand if the truck link changes.
+- Publish. Copy the mp4 to `static/crew/how-it-works.mp4` and `static/staff-73d752e4/training.mp4`. Make the posters (540 by 960) from the frame at 3 seconds. Update the written steps on the training page.
+- The maps in the video have no street names, since they are not Google's. The real app shows the Google street map.
 
 Rule: keep `lines.json` true to the app. Never say the app does something it does not do.
 
-Short cut when only the top bar changed: `python3 docs/video/patch_header.py WORK_DIR`. It keeps every old screen and voice line, pastes the new header over the old one and adds clips for new lines. The notes at the top of the file say what it needs. It was used on Nov 16, 2026 for the Back button, because a cloud session cannot reach the live site or Google to retake the map screens. If anything under the top bar changed, do the full rebuild above.
+`patch_header.py` is the old short cut from Nov 16, 2026 for a change to the top bar only. With `shots.py` the full rebuild is as fast: use that.
 
 # The home page videos (the phone in How it works)
 
