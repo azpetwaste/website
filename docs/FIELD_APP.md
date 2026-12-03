@@ -168,7 +168,7 @@ Joe: "give them a window, like, 'Hey, you're scheduled out from 8 to 12'... beca
 - **Tests on Nov 29:** `desk.test.mjs` 343 of 343 (334 with `NO_EXACT=1`, 337 with `NO_PIN=1`, 181 with `OLD_DB=1`), `worker.test.mjs` 601, `week.test.mjs` 100, `signup10` 40, `nav.test.py` 68, `npm run check` passes. `signup50` 128 pass and 3 fail, the same 3 as on `main` before this change (prepaid flag, Monday to Friday, crash log). In a real browser on `/crew/?demo`: the card saves Morning, Exact 10:30 and Afternoon, the visit box saves an exact time, My route shows what the customer was told. NOT run: a real text or email to a phone. NOT done: the training video (it was already behind since Preplan).
 - **Site words.** Every "30 minute window" on the public site, My Yard, Terms and the text policy now reads "arrival window". `llms.txt` names the two slots. The opt in words did not change.
 
-## Dec 2, 2026: version 2, a redesign of every screen (branch `field-app/v2-redesign`, NOT live)
+## Dec 2, 2026: version 2, a redesign of every screen (live since Dec 3, 2026)
 Joe: "Let's go through a full redesign... It's still clunky and not really user-friendly. It needs to be super easy for our technicians to come in and know exactly what to do, what to click... simplified, easier to understand, and super optimized for phone." He also wants a real phone app next, iPhone first through TestFlight, then Android.
 - **Only the look and the layout changed.** `src/worker/worker.js` was not touched. Every button does what it did. The file is still `static/crew/index.html`.
 - **Tabs moved to the thumb.** Version 1 had eight tabs in a strip at the top that slid sideways, so half of them were off screen. Now a bar at the bottom has Schedule, My route, Customers, Texts and More. More opens Leads, Team, Money, Health, the training video and Sign out. On a computer the tabs are a rail on the left.
@@ -178,7 +178,7 @@ Joe: "Let's go through a full redesign... It's still clunky and not really user-
 - **Shorter help words** on Ready to roll, the Schedule and the customer card. The rules they describe did not change.
 - **Fonts.** One web font now (Schibsted Grotesk). The gate code and house numbers use the phone's own fixed width font.
 - Tested Dec 2: `nav.test.py` 69 of 69 (two checks rewritten for the bottom bar, one new for More), `worker.test.mjs` 616, `week.test.mjs` 117, `npm run check`, `prices --check`. Every screen was opened in a real browser in the demo at 320, 390 and 1280 wide: no sideways scroll, no crash, a full yard from Start route to the gate photo to the next house. NOT run: `desk.test.mjs` and the sign up load tests (they test the server, which did not change), `sweep.py`, a signed in session, a real phone.
-- **Not done, and why it is not live:** the training video and its poster still show version 1. By the standing rule this cannot go to `main` until the video is rebuilt. The written steps on the training page have one new line about the bar at the bottom.
+- **Live on Dec 3, 2026** (Joe, 10:50 am: "push version 2 live please"). Rebased on `main` first and every test above run again (the server tests are 624 now). **Still open:** the training video and its poster show version 1. Joe asked for it live, so it went out ahead of the video: rebuild the video from the new screens next. The written steps on the training page have one new line about the bar at the bottom.
 - The phone app plan (Capacitor shell, TestFlight, what Atlas has to set up) is the Project doc `claude/native-app-plan-dec-2.md`.
 
 ## Open items

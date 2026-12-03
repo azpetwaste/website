@@ -1396,9 +1396,9 @@ Joe: the route zigzags, fix it and push it live. Full write up in `docs/FIELD_AP
 - Open: the training video (not rebuilt, see FIELD_APP.md). Atlas: nothing to set. Compute Route Matrix is part of the Routes API the server key already uses for the truck link. If the logs show "route matrix 403", that API needs switching on for the key, and until then the order uses straight lines.
 - Later the same afternoon: Plan the week has a button for each day and "Use every day I picked" (`weekPlan(list, staff, cap, days, start, every)`, `every` on `/api/office/week` and `/api/demo/week`). Rules in `CLAUDE.md` under Pick the days.
 
-## Dec 2, 2026: Field App version 2, a redesign (branch `field-app/v2-redesign`, pull request, NOT on `main`)
+## Dec 2, 2026: Field App version 2, a redesign (pull request 18, merged and live Dec 3, 2026 on Joe's word: "push version 2 live please")
 Joe asked for a full redesign of the crew app: simpler, easier for the tech, made for the phone. Details are in `docs/FIELD_APP.md` under the same date, the rules in `CLAUDE.md` under "Version 2 look of the crew app".
 - Changed: `static/crew/index.html` (all styles, `shell`, `render`, `sheetMore`, `ICON`, `PRIMARY`, the yard part of `viewRoute`, small word and size changes in other screens), `build/nav.test.py` (the bar at the bottom and More), one line on the training page.
 - Not changed: `src/worker/worker.js`, the database, the truck link `static/t/index.html`, the public site.
-- **For the website session:** nothing of yours changed. Do not merge this branch for me: it waits on Joe's look and on the training video.
-- Open: rebuild the training video and its poster from the new screens (`docs/video/README.md`, the full rebuild, not the header patch), then merge. `desk.test.mjs`, the sign up load tests and `sweep.py` were not run on this branch.
+- **For the website session:** nothing of yours changed.
+- Open: rebuild the training video and its poster from the new screens (`docs/video/README.md`, the full rebuild, not the header patch). The app went live ahead of it. `desk.test.mjs`, the sign up load tests and `sweep.py` were not run on this branch.
