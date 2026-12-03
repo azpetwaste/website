@@ -51,8 +51,23 @@ def state(page):
 
 
 def tab(page, name):
-    page.click('.tab:has-text("%s")' % name)
+    # Version 2: on a phone four screens are on the bar at the bottom and the rest are one tap away under More.
+    if page.is_visible('nav.tabs .tab:has-text("%s")' % name):
+        page.click('nav.tabs .tab:has-text("%s")' % name)
+    else:
+        page.click('#mo')
+        page.wait_for_selector('.sheet .more')
+        page.click('.more [data-tab]:has-text("%s")' % name)
     page.wait_for_timeout(350)
+
+
+def sign_out(page):
+    if page.is_visible('#so'):
+        page.click('#so')
+    else:
+        page.click('#mo')
+        page.wait_for_selector('.sheet .more')
+        page.click('.more [data-so]')
 
 
 try:
@@ -114,7 +129,7 @@ try:
             page.go_back(); page.wait_for_timeout(400)
             ok('Plan the week, then Leads, then back: the Schedule, not the planner', page.query_selector('.wk') is not None and state(page)['tab'].startswith('Schedule'))
 
-            page.click('#so'); page.wait_for_selector('.sheet')
+            sign_out(page); page.wait_for_selector('.sheet #qy')
             page.go_back(); page.wait_for_timeout(300)
             s = state(page)
             ok('with a pop up open, back closes the pop up and nothing else', not s['sheet'] and s['tab'].startswith('Schedule'), s)
@@ -134,15 +149,18 @@ try:
             ok('and after that the back button works as before', state(page)['tab'].startswith('Schedule') and '/crew/' in state(page)['url'])
             ok('the address stays clean: no # is added', state(page)['url'] == '/crew/?demo', state(page)['url'])
 
-            tab(page, 'Health'); page.reload(); page.wait_for_selector('.tab.on'); page.wait_for_timeout(600)
+            tab(page, 'Health'); page.reload(); page.wait_for_selector('.tab.on', state='attached'); page.wait_for_timeout(600)
             s = state(page)
             ok('a reload on Health comes back on Health with Back showing', s['tab'].startswith('Health') and s['back'], s)
             page.click('#bk'); page.wait_for_timeout(400)
             ok('and Back still lands on the Schedule', state(page)['tab'].startswith('Schedule'))
             if size == 'phone':
                 tab(page, 'Health')
-                vis = page.evaluate("""() => { var t = document.querySelector('.tab.on').getBoundingClientRect(); return t.left >= 0 && t.right <= window.innerWidth; }""")
-                ok('on a phone the open tab is slid into view in the tab strip', vis)
+                vis = page.evaluate("""() => { var m = document.getElementById('mo'), r = m.getBoundingClientRect(); return m.classList.contains('on') && r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight + 1 && [...document.querySelectorAll('nav.tabs .tab')].filter(b => b.offsetParent).length === 5; }""")
+                ok('on a phone the bar at the bottom shows five buttons and More is lit for a screen that lives under it', vis)
+                page.click('#mo'); page.wait_for_selector('.sheet .more'); page.go_back(); page.wait_for_timeout(300)
+                s = state(page)
+                ok('with More open, back closes it and stays on the screen', not s['sheet'] and s['tab'].startswith('Health'), s)
                 page.click('#bk'); page.wait_for_timeout(300)
 
             # My route inside the office: a full yard still works with the new header.
