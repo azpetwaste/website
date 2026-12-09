@@ -903,6 +903,9 @@ class Component extends DCLogic {
   }
   async _paid() {
     const a = this._apw(), id = this._session;
+    // Stripe's card form says "complete" once per form. If it ever says it again, this card form is already being booked (Dec 8, 2026).
+    if (id && this._paidFor === id) return;
+    if (id) this._paidFor = id;
     this._stopPay();
     // The card form is done. Ask the server before saying "You are booked": it turns a prepaid or gift card away
     // (Joe, Nov 23, 2026), and then nothing is booked. Stripe tells the server too (the webhook), so if this call is
