@@ -278,7 +278,7 @@
     <p class="bk-lead">{{ lastLead }}</p>
     <div class="bk-last" role="radiogroup" aria-label="How long it has been since the last cleanup">
       <sc-for list="{{ lastOpts }}" as="l" hint-placeholder-count="5">
-        <button type="button" class="bk-lc" role="radio" aria-checked="{{ l.on }}" onClick="{{ l.pick }}"><span class="lt"><b>{{ l.label }}</b></span><i aria-hidden="true">›</i></button>
+        <button type="button" class="bk-lc" role="radio" aria-checked="{{ l.on }}" onClick="{{ l.pick }}"><span class="lt"><b>{{ l.label }}</b><sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ false }}"><span>{{ l.note }}</span></sc-if></span><i aria-hidden="true">›</i></button>
       </sc-for>
     </div>
     <sc-if value="{{ isOnce }}" hint-placeholder-val="{{ false }}"><p class="bk-note">{{ lastNote }}</p></sc-if>
@@ -902,6 +902,8 @@ class Component extends DCLogic {
     const quote = this._quote(s.plan);
     const zipOk = !!zips[s.zip];
     const price = this._price(s.plan, s.dogs);
+    // Overdue yard (Joe, Dec 8, 2026): "1 to 3 months" adds a one-time $60 to the first bill. Not with a free month (nothing is charged then) and not for a one time cleanup. The server decides it again.
+    const fee = s.last === '1to3m' && !this._free() && s.plan !== 'once' && !this._quote(s.plan) ? 60 : 0;
     const dogsLabel = s.dogs === 1 ? '1 dog' : s.dogs + ' dogs';
     const free = this._free();
     const bill = this._bill(free);
@@ -969,7 +971,7 @@ class Component extends DCLogic {
       priceShort: once ? 'From $' + price : free ? 'First month free' : '$' + price + ' a month',
       planShort: free && !quote ? 'Then $' + price + ' a month' : names[s.plan] + ', ' + dogsLabel,
       sumPlan: names[s.plan] + ', ' + dogsLabel,
-      sumPrice: '$' + price + ' a month',
+      sumPrice: '$' + price + ' a month' + (fee ? ' + $' + fee + ' one-time' : ''),
       nextOff: s.busy,
       nextLabel: s.busy ? 'One moment…' : (labels[s.step] || ''),
       next: () => this._next(),
@@ -1039,7 +1041,7 @@ class Component extends DCLogic {
       }),
       isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once'),
       hasTown: !!cityNow, townLine: cityNow ? 'Good news. We scoop in ' + cityNow.label + '.' : '',
-      lastOpts: lasts.map((l) => ({ label: l[1], on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
+      lastOpts: lasts.map((l) => ({ label: l[1], hasNote: l[0] === '1to3m' && !once && !free, note: 'One-time $60 fee for the extra time these yards take.', on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
       lastLead: once ? 'This helps us give you a fair price. Tap one.' : 'This helps us plan your first visit. Tap one.',
       lastNote: 'A one time cleanup starts at $' + this._price('once') + ', depending on job size. We text or call you with your price before we come.',
       aboutLead: quote ? 'We use this to send your price and set your day and time.' : 'We use this to reach you and set your day and time.',
@@ -1066,7 +1068,7 @@ class Component extends DCLogic {
       // The pay step says the money in one plain line, the same words as the note Stripe shows by its button.
       payFree: free,
       payTitle: free ? 'Start your free month.' : 'Start your plan.',
-      payLine: s.payLineSrv || (free ? '$0 today. Then $' + price + ' a month starting ' + bill.freeShort + '.' : '$' + price + ' today. Then $' + price + ' a month. Next bill ' + bill.nextShort + '.'),
+      payLine: s.payLineSrv || (free ? '$0 today. Then $' + price + ' a month starting ' + bill.freeShort + '.' : fee ? '$' + (price + fee) + ' today: $' + price + ' first month + $' + fee + ' one-time fee for the extra time. Then $' + price + ' a month. Next bill ' + bill.nextShort + '.' : '$' + price + ' today. Then $' + price + ' a month. Next bill ' + bill.nextShort + '.'),
       planLine: names[s.plan] + ', ' + dogsLabel + '.',
       payAgree: free ? 'By starting your free month, you agree to our' : 'By starting your plan, you agree to our',
       payDemo: demo,

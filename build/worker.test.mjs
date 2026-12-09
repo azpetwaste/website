@@ -1718,6 +1718,38 @@ head('No free month: the first month is paid in the card form, and that day is t
   env = Object.assign({}, baseEnv); wipe();
 }
 
+/* ---------- overdue yard fee (Joe, Dec 8, 2026) ---------- */
+head('Overdue yard: "1 to 3 months" adds a one-time $60 to the first bill, and nothing else changes');
+{
+  const wipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; S.expired.length = 0; reset(); };
+  env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
+  wipe();
+  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
+  let s = S.sessions[r.d.session], f = s.form;
+  ok('the card form has the plan line and a second one time line for $60', r.status === 200 && f.get('line_items[0][price]') === 'price_apw_week_3_11500' && f.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && f.get('line_items[1][quantity]') === '1' && !f.has('line_items[2][price]'), String(f));
+  ok('the plan keeps its own price: the monthly line and first_charge stay at the plan price', f.get('subscription_data[metadata][first_charge]') === '11500' && f.get('subscription_data[metadata][overdue_fee]') === '6000', String(f));
+  ok('the line the page and Stripe show says $175 today and why', /^\$175 today: \$115 first month \+ \$60 one-time fee for the extra time\. Then \$115 a month\. Next bill /.test(r.d.line) && r.d.line.length < 120 && f.get('custom_text[submit][message]').startsWith(r.d.line), r.d.line);
+  const sub = payNow(s.id); reset();
+  ok('the webhook books them and writes the crew note on the customer', (await hook(paidEvt(s.id))) === 200 && row(U1).status === 'active' && /^Overdue yard \(1 to 3 months\): one-time \$60 fee charged on the first bill\. Plan about 2\.5 hours/.test(row(U1).office_notes || ''), row(U1).office_notes);
+  { const o = sent(/^New booking: Test Person/)[0], hi = sent(/^You are booked/)[0];
+    ok('the office email and the welcome both say the fee', !!o && o.text.includes('OVERDUE YARD FEE: $60 one-time') && !!hi && /Your card was charged\. \$175 today: \$115 first month \+ \$60 one-time fee/.test(hi.text), [o && o.text, hi && hi.text]);
+    ok('the monthly total is still the plan price ($115), never $175', o.text.includes('$115 a month') && !o.text.includes('$175 a month')); }
+  ok('the same event again does not write the note twice', (await hook(paidEvt(s.id))) === 200 && (row(U1).office_notes.match(/Overdue yard/g) || []).length === 1);
+
+  for (const last of ['week', '1to4w', '3mplus', 'unsure', undefined]) {
+    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3 }, last ? { last } : {}), 'good'); f = S.sessions[r.d.session].form;
+    ok('no fee for ' + last + ': one line, no overdue_fee, plain price line', !f.has('line_items[1][price]') && !f.has('subscription_data[metadata][overdue_fee]') && /^\$115 today\. Then \$115 a month\./.test(r.d.line), [last, r.d.line]);
+  }
+  wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m', fee: 0, overdue_fee: 0, noFee: true }), 'good');
+  ok('a page cannot remove the fee, and a page cannot add one with another answer', S.sessions[r.d.session].form.has('line_items[1][price]'));
+  // With a free month nothing is charged at the card step, so no fee is added.
+  env = Object.assign({}, baseEnv); wipe();
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
+  ok('free month: no fee line and no fee in the note', r.d.free === true && !S.sessions[r.d.session].form.has('line_items[1][price]') && !/one-time/.test(r.d.line), r.d.line);
+  env = Object.assign({}, baseEnv); wipe();
+}
+
+
 /* ---------- Facebook and Instagram lead forms ---------- */
 head('Facebook lead forms: Meta checks the address, sends a signed notice, and the lead reaches the office');
 { const FORM = '1537873488145115', L1 = '900000000000001', L2 = '900000000000002', L3 = '900000000000003', L4 = '900000000000004', L5 = '900000000000005';
