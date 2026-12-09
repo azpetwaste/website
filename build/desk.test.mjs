@@ -643,6 +643,80 @@ console.log('\nMove a group of yards to another day');
   ok('nothing picked is refused', r.status === 400);
 }
 
+console.log('\nA yard that has started can still move to another day (Joe, Dec 9, 2026: Juan at a locked gate)');
+{
+  const plus = (d, n) => new Date(Date.parse(d + 'T19:00:00Z') + n * 864e5).toISOString().slice(0, 10), wdOf = (d) => new Date(d + 'T19:00:00Z').getUTCDay();
+  const A = plus(tom, 2), B = plus(tom, 3), C = plus(tom, 4), D = plus(tom, 5), E = plus(tom, 6);
+  const q1 = async (sql, args) => (await db.query(sql, args)).rows[0];
+  // One yard is walked through every state. It starts as the waiting visit the test above left on day A.
+  const first = await q1(`select * from public.stops where day = $1 and status = 'scheduled' order by id limit 1`, [A]);
+  const cid = first.customer_id, custWas = await q1('select * from public.customers where id = $1', [cid]);
+  const maxStop = (await q1('select coalesce(max(id), 0) as n from public.stops')).n, maxRoute = (await q1('select coalesce(max(id), 0) as n from public.routes')).n, maxMsg = (await q1('select coalesce(max(id), 0) as n from public.messages')).n;
+  const routeWas = await q1('select * from public.routes where id = $1', [first.route_id]), mailsWas = mailBodies.length;
+  const at = (day) => q1('select * from public.stops where customer_id = $1 and day = $2', [cid, day]);
+  const clean = (x) => x.status === 'skipped' && /^Moved to /.test(x.note || '') && x.on_way_at == null && x.arrived_at == null && x.reason == null && x.done_at == null;
+
+  // 1. A waiting visit moves, as before.
+  r = await call('/api/office/move-day', 'POST', { ids: [first.id], to: B }, owner);
+  let old = await at(A), now = await at(B);
+  ok('a waiting visit moves to another day', r.status === 200 && r.d.moved === 1 && clean(old) && now && now.status === 'scheduled', { s: r.status, e: r.d.error, old: old.status, now: now && now.status });
+
+  // 2. The same request again (a second tap, or a retry after a slow answer): a friendly answer, and nothing moves twice.
+  r = await call('/api/office/move-day', 'POST', { ids: [first.id], to: B }, owner);
+  const nB = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [cid, B])).rows.length;
+  ok('the same move sent twice is not an error: it answers that the yard is already on that day', r.status === 200 && r.d.moved === 0 && r.d.already === 1 && r.d.toName === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][wdOf(B)] && !!r.d.day && nB === 1 && (await at(B)).id === now.id, { s: r.status, e: r.d.error, moved: r.d.moved, already: r.d.already, nB });
+
+  // 3. The truck is driving to the yard on a live route: it moves, the old visit is wiped clean and the route is free for the next house.
+  await db.query(`update public.stops set status = 'on_the_way', on_way_at = now() where id = $1`, [now.id]);
+  await db.query(`update public.routes set status = 'live', started_at = now() where id = $1`, [now.route_id]);
+  r = await call('/api/office/move-day', 'POST', { ids: [now.id], to: C }, owner);
+  old = await at(B); let busy = (await db.query(`select id from public.stops where route_id = $1 and status in ('on_the_way', 'here')`, [old.route_id])).rows.length;
+  now = await at(C);
+  ok('a visit the truck is driving to moves to another day', r.status === 200 && r.d.moved === 1 && clean(old) && now && now.status === 'scheduled' && now.on_way_at == null, { s: r.status, e: r.d.error, old, now: now && now.status });
+  ok('the live route is free again, so the worker can start the next house', busy === 0, busy);
+  ok('the old day shows it as moved', r.d.day.stops.some((x) => x.id === old.id && x.status === 'skipped' && /^Moved to /.test(x.note)));
+
+  // 4. The worker is standing at the gate ("I'm here"): it moves, this time for every week from now on.
+  await db.query(`update public.stops set status = 'here', on_way_at = now(), arrived_at = now() where id = $1`, [now.id]);
+  await db.query(`update public.routes set status = 'live', started_at = now() where id = $1`, [now.route_id]);
+  r = await call('/api/office/move-day', 'POST', { ids: [now.id], to: D, forever: true }, owner);
+  old = await at(C); busy = (await db.query(`select id from public.stops where route_id = $1 and status in ('on_the_way', 'here')`, [old.route_id])).rows.length; now = await at(D);
+  let cu = await q1('select service_day from public.customers where id = $1', [cid]);
+  ok('a visit the worker has arrived at moves to another day, for good', r.status === 200 && r.d.moved === 1 && r.d.forever === true && clean(old) && busy === 0 && now && now.status === 'scheduled' && now.arrived_at == null && cu.service_day === wdOf(D), { s: r.status, e: r.d.error, old, now: now && now.status, day: cu.service_day });
+
+  // 5. Marked "I can't do this yard" (locked gate): it moves, and the old visit no longer reads Not done.
+  await db.query(`update public.stops set status = 'cant', reason = 'gate_locked', note = 'Gate locked', on_way_at = now(), arrived_at = now(), done_at = now() where id = $1`, [now.id]);
+  r = await call('/api/office/move-day', 'POST', { ids: [now.id], to: E }, owner);
+  old = await at(D); now = await at(E);
+  ok('a visit marked Not done moves to another day', r.status === 200 && r.d.moved === 1 && clean(old) && now && now.status === 'scheduled' && now.reason == null, { s: r.status, e: r.d.error, old, now: now && now.status });
+
+  // 6. Moved to the wrong day and moved back: the visit that was moved away comes back, it is not "already there".
+  r = await call('/api/office/move-day', 'POST', { ids: [now.id], to: D }, owner);
+  const backD = await at(D), leftE = await at(E);
+  ok('a yard moved back to the day it came from is really back on it', r.status === 200 && r.d.moved === 1 && backD.id === old.id && backD.status === 'scheduled' && backD.note == null && backD.code !== old.code && clean(leftE), { s: r.status, e: r.d.error, moved: r.d.moved, backD: backD.status, leftE: leftE.status });
+
+  // 7. A finished visit never moves, and the words say why.
+  await db.query(`update public.stops set status = 'done', done_at = now(), arrived_at = now() where id = $1`, [backD.id]);
+  r = await call('/api/office/move-day', 'POST', { ids: [backD.id], to: E }, owner);
+  const still = await at(D);
+  ok('a done visit is refused in plain words and stays done', r.status === 400 && r.d.error === 'Done yards cannot move. Pick a yard that is not finished.' && still.status === 'done' && !!still.done_at, { s: r.status, e: r.d.error, still: still.status });
+  // A visit the office skipped (not one that was moved) is refused too.
+  await db.query(`update public.stops set status = 'skipped', note = null, done_at = null, arrived_at = null where id = $1`, [backD.id]);
+  r = await call('/api/office/move-day', 'POST', { ids: [backD.id], to: C }, owner);
+  ok('a skipped visit is refused and told to be put back first', r.status === 400 && /^Skipped yards cannot move\./.test(r.d.error) && (await at(D)).status === 'skipped', { s: r.status, e: r.d.error });
+  r = await call('/api/office/move-day', 'POST', { ids: [99999999], to: C }, owner);
+  ok('a yard that is not there any more is refused in plain words', r.status === 400 && !/not started/.test(r.d.error), { s: r.status, e: r.d.error });
+
+  // Put everything back for the tests below.
+  await db.query('delete from public.messages where id > $1', [maxMsg]);
+  await db.query('delete from public.stops where id > $1', [maxStop]);
+  await db.query('delete from public.routes where id > $1 and not exists (select 1 from public.stops s where s.route_id = routes.id)', [maxRoute]);
+  await db.query('update public.stops set status = $2, note = $3, reason = $4, on_way_at = $5, arrived_at = $6, done_at = $7, route_id = $8, position = $9, code = $10 where id = $1', [first.id, first.status, first.note, first.reason, first.on_way_at, first.arrived_at, first.done_at, first.route_id, first.position, first.code]);
+  await db.query('update public.routes set status = $2, started_at = $3 where id = $1', [routeWas.id, routeWas.status, routeWas.started_at]);
+  await db.query('update public.customers set service_day = $2, service_day2 = $3, stop_order = $4, updated_at = $5 where id = $1', [cid, custWas.service_day, custWas.service_day2, custWas.stop_order, custWas.updated_at]);
+  mailBodies.length = mailsWas;
+}
+
 console.log('\nCancel takes them off future routes');
 const evt2 = JSON.stringify({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled', metadata: { user_id: cid } } } });
 const sig2 = crypto.createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(t + '.' + evt2).digest('hex');

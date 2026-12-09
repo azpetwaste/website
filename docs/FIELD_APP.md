@@ -194,3 +194,12 @@ Joe: "Let's go through a full redesign... It's still clunky and not really user-
 - Location needs the crew app open and on screen. Joe chose to wait on background tracking until about 50 houses. Then: the Traccar Client app first, a real App Store app later.
 - Joe wants to sell this tool to other companies later. It is single company today. Making it multi company is a database rebuild, planned for after launch.
 - A scooper can send the customer texts from the route screen. Those come from the scooper's own number unless they carry the business phone, 623.309.6104.
+
+## Dec 9, 2026: a started yard can move to another day (branch `move-started-yards-2026-12-09`, not live until merged)
+Juan was at a locked gate and the app would not move the yard to the next day. The toast read "Only yards that have not started can move".
+- Any visit that is not finished can move to another day now: waiting, on the way, arrived, and "I can't do this yard". Done and skipped visits stay.
+- Two ways in: "Move yards to another day" on the route (tap the yards), and new, "Move to another day" in the menu of one yard.
+- The old visit reads Moved. Nothing about it counts as a visit. On a live route the worker's screen goes on to the next house.
+- Tapping the move twice is fine: the second answer is "Those yards are already on that day."
+- New words when a move is refused: "Done yards cannot move. Pick a yard that is not finished."
+- The training video was not rebuilt: its move screen (a day with no started yards) looks the same, and the line in `docs/video/lines.json` is still true. The one new thing it does not show is the "Move to another day" button in the yard menu.
