@@ -74,6 +74,12 @@
     text: ['contact', 'Contact'] // tapped a text link
   };
   var sent = {};
+  // Steps that must never fire twice for one card form, kept in the browser (localStorage, else sessionStorage).
+  var PERSIST = { booked: 1 }, SENT_KEY = 'apw.sent';
+  function store() { try { localStorage.setItem('apw.t', '1'); localStorage.removeItem('apw.t'); return localStorage; } catch (e) { try { return sessionStorage; } catch (e2) { return null; } } }
+  function sentList() { var s = store(); try { var l = JSON.parse((s && s.getItem(SENT_KEY)) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function seenId(id) { return sentList().indexOf(id) >= 0; }
+  function rememberId(id) { var s = store(); if (!s) return; try { var l = sentList(); l.push(id); s.setItem(SENT_KEY, JSON.stringify(l.slice(-30))); } catch (e) { } }
   function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   APW.eventId = function (step) { return (step || 'ev') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); };
   // Meta's browser id and ad click id, for the server's copy of an event. Empty when the pixel is off.
@@ -87,7 +93,12 @@
     d = d || {};
     var id = d.id || APW.eventId(step);
     if (sent[id]) return;
+    // The booking is counted once per card form, even after a reload or Back (Joe, Dec 8, 2026). Its id is bk_ plus the
+    // Stripe card form id, the same one the server sends Meta (metaBooked), so this guard is keyed to the Stripe session.
+    // The page remembers the ids it already sent in this browser. Only for an id that came from a card form.
+    if (PERSIST[step] && d.id && seenId(d.id)) return;
     sent[id] = 1;
+    if (PERSIST[step] && d.id) rememberId(d.id);
     var g = { event: ev[0], apw_step: step, event_id: id };
     if (d.value > 0) { g.value = d.value; g.currency = 'USD'; }
     if (d.plan) g.plan = d.plan;
