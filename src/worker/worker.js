@@ -4363,29 +4363,62 @@ async function officeLoads(env, from, staffId, idList) {
 }
 // Office: move a group of yards to another day in one go. "forever" also changes the customer's regular day.
 // The old stop stays on its day as skipped with a note, so the day builder does not put the yard back.
+// Joe, Dec 9, 2026: Juan stood at a locked gate and could not move the yard to the next day. Any visit that is not
+// finished can move: one that waits, one the truck is driving to, one the worker is standing in, and one marked
+// "I can't do this yard". A done visit and a skipped visit stay where they are.
+const MOVABLE = ['scheduled', 'on_the_way', 'here', 'cant'];
 async function officeMoveDay(env, b) {
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => parseInt(x, 10)).filter(Boolean))].slice(0, 200);
   const to = isDay(b.to) ? b.to : null;
   if (!ids.length) return fail(400, 'Pick the yards to move.');
   if (!to || to < azToday()) return fail(400, 'Pick today or a later day.');
-  const found = await db(env, 'GET', 'stops?id=in.(' + ids.join(',') + ')&select=id,day,status,customer_id,route:routes(id,staff_id,status),customer:customers(id,email,name,phone,texts_visit,plan,service_day,service_day2)');
+  const found = await db(env, 'GET', 'stops?id=in.(' + ids.join(',') + ')&select=id,day,status,note,customer_id,route:routes(id,staff_id,status),customer:customers(id,email,name,phone,texts_visit,plan,service_day,service_day2)');
   const from = (found[0] || {}).day;
   const wasTimes = await timesOf(env, found.map((x) => ({ id: x.id, day: x.day, customer_id: x.customer_id }))).catch(() => ({}));
-  const list = found.filter((x) => x.status === 'scheduled' && x.day === from && x.day !== to);
-  if (!list.length) return fail(400, 'Only yards that have not started can move, and only to a different day.');
-  await planDay(env, to); // build the whole target day first, so its own yards are all there
-  const there = new Set((await db(env, 'GET', 'stops?day=eq.' + to + '&customer_id=in.(' + list.map((x) => x.customer_id).join(',') + ')&select=customer_id')).map((x) => x.customer_id));
-  const move = list.filter((x) => !there.has(x.customer_id));
+  const onDay = found.filter((x) => x.day === from && x.day !== to);
+  const list = onDay.filter((x) => MOVABLE.includes(x.status));
   const label = DAYS[weekday(to)];
+  // The button tapped twice, or tapped again after a slow answer: the first tap moved the yard, so this one finds the
+  // old visit as "Moved to ..." and the yard waiting on the new day. That is not a mistake, so it gets no error.
+  const gone = onDay.filter((x) => x.status === 'skipped' && /^Moved to /.test(x.note || ''));
+  const landed = gone.length ? new Set((await db(env, 'GET', 'stops?day=eq.' + to + '&status=eq.scheduled&customer_id=in.(' + gone.map((x) => x.customer_id).join(',') + ')&select=customer_id')).map((x) => x.customer_id)) : new Set();
+  const again = gone.filter((x) => landed.has(x.customer_id)).length;
+  if (!list.length) {
+    if (again) {
+      const n = (await db(env, 'GET', 'stops?day=eq.' + to + '&status=neq.skipped&select=id')).length;
+      return ok({ moved: 0, already: again, to, toName: label, toYards: n, cap: dayCap(env), over: false, forever: !!b.forever, day: JSON.parse(await (await officeDay(env, from)).text()) });
+    }
+    if (!found.length) return fail(400, 'Those yards are not on the schedule any more. Go back and pick them again.');
+    if (!onDay.length) return fail(400, 'Those yards are on that day now. Pick a different day.');
+    if (onDay.every((x) => x.status === 'skipped')) return fail(400, 'Skipped yards cannot move. Put the visit back first.');
+    return fail(400, 'Done yards cannot move. Pick a yard that is not finished.');
+  }
+  await planDay(env, to); // build the whole target day first, so its own yards are all there
+  // A yard with a live visit on that day is already there. One whose visit on that day was skipped or moved away
+  // (a yard moved to Thursday and now moved back) gets that visit put back.
+  const onTo = await db(env, 'GET', 'stops?day=eq.' + to + '&customer_id=in.(' + list.map((x) => x.customer_id).join(',') + ')&select=id,status,customer_id');
+  const there = new Set(onTo.filter((x) => x.status !== 'skipped').map((x) => x.customer_id));
+  const move = list.filter((x) => !there.has(x.customer_id));
   let over = [];
   if (move.length) {
     const staffIds = [...new Set(move.map((x) => x.route.staff_id))];
     await db(env, 'POST', 'routes?on_conflict=day,staff_id', staffIds.map((id) => ({ day: to, staff_id: id })), 'resolution=ignore-duplicates,return=minimal');
     const routes = await db(env, 'GET', 'routes?day=eq.' + to + '&select=id,staff_id');
     const routeOf = Object.fromEntries(routes.map((r) => [r.staff_id, r.id]));
-    await db(env, 'PATCH', 'stops?id=in.(' + move.map((x) => x.id).join(',') + ')', { status: 'skipped', note: 'Moved to ' + label }, 'return=minimal');
+    // A visit that had started is wiped clean: no drive, no arrival, no reason and no end time, so it reads as moved
+    // and never as a visit that happened. A waiting "on our way" text is called back.
+    await db(env, 'PATCH', 'stops?id=in.(' + move.map((x) => x.id).join(',') + ')', { status: 'skipped', note: 'Moved to ' + label, reason: null, on_way_at: null, arrived_at: null, done_at: null }, 'return=minimal');
+    for (const x of move) if (x.status !== 'scheduled') await dropOnWayText(env, x.id);
+    const back = onTo.filter((x) => x.status === 'skipped' && move.some((y) => y.customer_id === x.customer_id));
+    for (const x of back) {
+      const y = move.find((z) => z.customer_id === x.customer_id);
+      await db(env, 'PATCH', 'stops?id=eq.' + x.id, { status: 'scheduled', note: null, route_id: routeOf[y.route.staff_id], position: 9000, code: newCode() }, 'return=minimal');
+    }
     await db(env, 'POST', 'stops?on_conflict=day,customer_id', move.map((x, i) => ({ route_id: routeOf[x.route.staff_id], customer_id: x.customer_id, day: to, position: 9000 + i, code: newCode() })), 'resolution=ignore-duplicates,return=minimal');
-    for (const id of staffIds) await reorderRoute(env, routeOf[id]);
+    // The truck was driving to that yard or parked at it: the route moves on, as it does for a skipped visit, so the
+    // worker's screen shows the next house.
+    for (const r of [...new Set(move.filter((x) => ['on_the_way', 'here'].includes(x.status) && x.route.status === 'live').map((x) => x.route.id))]) await advance(env, r);
+    for (const id of staffIds) await reorderRoute(env, routeOf[id]).catch((e) => console.error('move order', e));
     if (b.forever) {
       const oldWd = weekday(from), newWd = weekday(to), now = new Date().toISOString();
       for (const x of move) {
@@ -4414,7 +4447,7 @@ async function officeMoveDay(env, b) {
     over = staffIds.filter((id) => after.filter((x) => x.route && x.route.staff_id === id).length > dayCap(env));
   }
   const total = (await db(env, 'GET', 'stops?day=eq.' + to + '&status=neq.skipped&select=id')).length;
-  return ok({ moved: move.length, already: list.length - move.length, to, toName: label, toYards: total, cap: dayCap(env), over: over.length > 0, forever: !!b.forever, day: JSON.parse(await (await officeDay(env, from)).text()) });
+  return ok({ moved: move.length, already: list.length - move.length + again, to, toName: label, toYards: total, cap: dayCap(env), over: over.length > 0, forever: !!b.forever, day: JSON.parse(await (await officeDay(env, from)).text()) });
 }
 async function officeStop(env, b) {
   const id = parseInt(b.id, 10);

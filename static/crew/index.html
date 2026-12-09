@@ -478,8 +478,8 @@ table.t tr.click:hover td{background:var(--bg2)}
     }
     if (p === '/api/office/move-day') {
       var wdn = DAYS[new Date(b.to + 'T19:00:00Z').getUTCDay()], n0 = 0;
-      (b.ids || []).forEach(function (id) { var x = D.stops.filter(function (y) { return String(y.id) === String(id); })[0]; if (!x || x.status !== 'scheduled') return;
-        x.status = 'skipped'; x.note = 'Moved to ' + wdn; n0++;
+      (b.ids || []).forEach(function (id) { var x = D.stops.filter(function (y) { return String(y.id) === String(id); })[0]; if (!x || !canMove(x)) return;
+        x.status = 'skipped'; x.note = 'Moved to ' + wdn; x.reason = null; x.on_way_at = null; x.arrived_at = null; x.done_at = null; n0++;
         D.stops.push({ id: 'm' + (++D.n + 500), route_id: x.route_id, day: b.to, status: 'scheduled', code: 'DEMO01', customer: x.customer, position: 9000 + n0 }); });
       var tot = D.stops.filter(function (x) { return x.day === b.to && x.status !== 'skipped'; }).length, cp = (S.wk && S.wk.cap) || 30;
       return { moved: n0, already: 0, to: b.to, toName: wdn, toYards: tot, cap: cp, over: tot > cp, forever: !!b.forever, day: demoDay() };
@@ -1024,13 +1024,13 @@ table.t tr.click:hover td{background:var(--bg2)}
       var open = d.routes.length === 1 || S.open[r.id];
       out += '<div class="sec"><button class="rhead" data-open="' + r.id + '" aria-expanded="' + (open ? 'true' : 'false') + '"><b>' + h(r.staff ? r.staff.name : 'Route') + '</b>' + tag(r.status) + (d.cap && st.filter(function (s) { return s.status !== 'skipped'; }).length > d.cap ? '<span class="tag bad">Over the limit of ' + d.cap + '</span>' : '') +
         '<span class="c">' + fin + ' of ' + st.length + ' done' + (ping ? ' · truck seen ' + h(ago(ping.at)) : '') + ' ' + (open ? '▾' : '▸') + '</span></button>';
-      var pk = S.pick && S.pick.route === r.id ? S.pick : null, movable = st.filter(function (s) { return s.status === 'scheduled'; });
+      var pk = S.pick && S.pick.route === r.id ? S.pick : null, movable = st.filter(canMove);
       if (open && movable.length && d.day >= d.today) out += pk
         ? '<p style="color:var(--mute);font-size:15.5px;margin:12px 0 8px">Tap the yards to move, or pick a group from the end of the route.</p><div class="chips">' +
           [5, 10, 20].map(function (n) { return '<button class="chip" data-pickn="' + n + '">Last ' + n + '</button>'; }).join('') + '<button class="chip" data-pickn="all">All</button><button class="chip" data-pickn="0">None</button><button class="chip" data-pick="">Cancel</button></div>'
         : '<div style="margin:12px 0 4px"><button class="chip" data-pick="' + r.id + '">Move yards to another day</button></div>';
       if (open) out += '<ul class="list">' + st.map(function (s, i) {
-        var can = pk && s.status === 'scheduled', on = can && pk.ids[s.id];
+        var can = pk && canMove(s), on = can && pk.ids[s.id];
         return '<li class="tap" ' + (pk ? (can ? 'data-pickstop="' + s.id + '"' : 'style="opacity:.4"') : 'data-menu="' + s.id + '"') + '>' +
           '<span class="n">' + (pk ? '<span style="display:inline-flex;width:24px;height:24px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--mute)') + ';background:' + (on ? 'var(--accent)' : 'transparent') + ';color:#000;align-items:center;justify-content:center;font-weight:800;font-size:15.5px">' + (on ? '✓' : '') + '</span>' : String(i + 1).padStart(2, '0')) + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((d.times || {})[s.id] ? '<b style="color:var(--ink,inherit)">' + h(t12(d.times[s.id])) + '</b> · ' : (d.timesOn && s.status === 'scheduled' ? 'No time set · ' : '')) + h(s.customer.name) +
           (s.reason ? ' · ' + h(s.reason.replace(/_/g, ' ')) : '') + (s.note ? ' · ' + h(s.note) : '') + (time(s.done_at || s.arrived_at || s.on_way_at) ? ' · ' + h(time(s.done_at || s.arrived_at || s.on_way_at)) : '') + '</div></div>' +
@@ -1105,6 +1105,9 @@ table.t tr.click:hover td{background:var(--bg2)}
   }
   function hm(m) { m = Math.max(0, Math.round(m || 0)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); }
   // Move a group of yards to another day. Shows how full each of the next days is, so nobody gets overloaded.
+  // Any visit that is not finished can move (Joe, Dec 9, 2026: Juan at a locked gate): one that waits, one the truck is
+  // driving to, one the worker is in, and one marked Not done. Done and skipped visits stay. The server has the same list.
+  function canMove(s) { return ['scheduled', 'on_the_way', 'here', 'cant'].indexOf(s.status) >= 0; }
   async function sheetMove(routeId) {
     var d = S.data.day, r = d.routes.filter(function (x) { return x.id === routeId; })[0], ids = Object.keys(S.pick.ids).filter(function (k) { return S.pick.ids[k]; });
     if (!r || !ids.length) return;
@@ -1142,7 +1145,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   function stopMenu(id) {
     var d = S.data.day, s = d.stops.filter(function (x) { return String(x.id) === String(id); })[0]; if (!s) return;
     var r = d.routes.filter(function (x) { return x.id === s.route_id; })[0], team = (S.data.team && S.data.team.team) || [];
-    var open = s.status === 'scheduled' || s.status === 'on_the_way';
+    var open = s.status === 'scheduled' || s.status === 'on_the_way', mv = canMove(s) && d.day >= d.today;
     var el = document.createElement('div'); el.className = 'sheet';
     var b = function (k, label, cls) { return '<button class="btn ' + (cls || 'ghost') + '" data-k="' + k + '">' + h(label) + '</button>'; };
     var g = function (label) { return '<div class="lbl" style="margin:16px 0 2px">' + label + '</div>'; };
@@ -1155,7 +1158,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       (s.photo_path && d.day <= d.today && ['cant', 'scheduled', 'on_the_way', 'here'].indexOf(s.status) >= 0 ? g('Finish this visit') + '<p style="color:var(--mute);font-size:15.5px;line-height:1.45;margin:4px 0 0">The gate photo is in. Marking it done tells the customer.</p>' + b('done', 'Mark this visit done', ' ') : '') +
       g('Note') + '<p style="font-size:15px;line-height:1.45;margin:4px 0 0;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note.</span>') + '</p>' + b('note', s.note ? 'Change the note' : 'Add a note') +
       (s.status === 'scheduled' && d.timesOn && d.day >= d.today ? g('Time of this visit') + '<p style="color:var(--mute);font-size:15.5px;line-height:1.45;margin:4px 0 0">' + ((d.times || {})[s.id] ? 'The customer was told ' + h((d.told || {})[s.id] || toldSay(d.times[s.id], false)) + '.' : 'No time set.') + ' A change here is for this visit only.</p>' + b('time', 'Change this visit\'s time') : '') +
-      (open ? g('This visit') + b('skip', 'Skip this visit') + b('up', 'Move earlier in the route') + b('down', 'Move later in the route') : '') +
+      (open || mv ? g('This visit') : '') + (mv ? b('day', 'Move to another day') : '') + (open ? b('skip', 'Skip this visit') + b('up', 'Move earlier in the route') + b('down', 'Move later in the route') : '') +
       (open && others.length ? g('Give this yard to') + '<div class="chips">' + others.map(function (m) { return '<button class="chip" data-k="to:' + m.id + '">' + h(m.name) + '</button>'; }).join('') + '</div>' : '') +
       (s.status === 'skipped' ? g('This visit') + b('unskip', 'Put this visit back') : '') +
       '<button class="btn" data-k="x" style="margin-top:16px">Close</button></div>';
@@ -1177,6 +1180,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       if (k === 'note') { el.remove(); return sheetForm('Note for this visit', [{ id: 'n', label: 'Leave it empty to take the note off.', value: s.note || '', area: true }], 'Save note', async function (v) { try { S.data.day = await api('POST', '/api/office/stop', { id: s.id, action: 'note', note: v.n }); toast('Note saved'); render(); } catch (err) { toast(err.message); } }); }
       if (k === 'done') { el.remove(); return sure('Mark this visit done?', d.day === d.today ? (s.customer.name || 'The customer') + ' gets the gate photo right away.' : 'It will read Done with its gate photo.', 'Mark done', async function () { try { S.data.day = await api('POST', '/api/office/stop', { id: s.id, action: 'done' }); toast('Marked done'); render(); } catch (err) { toast(err.message); } }); }
       if (k === 'time') { el.remove(); return visitTime(s, d); }
+      if (k === 'day') { el.remove(); S.pick = { route: s.route_id, ids: {} }; S.pick.ids[s.id] = true; render(); return sheetMove(s.route_id); }
       if (k === 'photo') { try { var ph = await api('GET', '/api/office/photo?stop=' + s.id); window.open(ph.url, '_blank', 'noopener'); } catch (err) { toast(err.message); } return; }
       var body = k.indexOf('to:') === 0 ? { id: s.id, action: 'move', staffId: k.slice(3) } : { id: s.id, action: k };
       try { S.data.day = await api('POST', '/api/office/stop', body); toast({ skip: 'Skipped. Tap the yard to put it back.', unskip: 'Visit is back on the route', up: 'Moved earlier', down: 'Moved later' }[k] || 'Moved to the other route'); el.remove(); render(); }
@@ -1653,7 +1657,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     app.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { var id = b.dataset.pick; S.pick = id ? { route: isNaN(+id) ? id : +id, ids: {} } : null; render(); }; });
     app.querySelectorAll('[data-pickstop]').forEach(function (b) { b.onclick = function () { S.pick.ids[b.dataset.pickstop] = !S.pick.ids[b.dataset.pickstop]; render(); }; });
     app.querySelectorAll('[data-pickn]').forEach(function (b) { b.onclick = function () {
-      var free = S.data.day.stops.filter(function (x) { return x.route_id === S.pick.route && x.status === 'scheduled'; }), n = b.dataset.pickn;
+      var free = S.data.day.stops.filter(function (x) { return x.route_id === S.pick.route && canMove(x); }), n = b.dataset.pickn;
       S.pick.ids = {}; (n === 'all' ? free : n === '0' ? [] : free.slice(-(+n))).forEach(function (x) { S.pick.ids[x.id] = true; }); render();
     }; });
     app.querySelectorAll('[data-pickgo]').forEach(function (b) { b.onclick = function () { sheetMove(S.pick.route); }; });

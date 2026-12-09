@@ -1416,3 +1416,11 @@ Evie's check-in (Dec 8) saw Meta pixel stats of 12 StartTrial and 12 Subscribe f
 - Real gaps closed: the page now remembers each card form id it sent (`apw.sent` in localStorage, else sessionStorage, last 30), so a reload or Back never re-sends sign_up, StartTrial, Subscribe or the Google Ads conversion; and `_paid()` ignores a second "complete" for the same card form (`_paidFor`). Before this a reload plus the same call sent all of them again. GTM has no Meta tag, so GTM adds nothing.
 - Not changed: event names (the Booked ad set still optimizes on StartTrial), the server, Stripe, prices, the $60 fee. Purchase stays server only (`pu_<plan id>`).
 - Test: `node build/starttrial-dedupe.test.mjs` (after `npm run build`).
+
+## Dec 9, 2026: moving a started yard to another day (Field App, branch `move-started-yards-2026-12-09`)
+- Why: Juan could not move Caden Arbo's yard at a locked gate. `officeMoveDay` only took `scheduled` visits and answered one line for every refusal, a second tap included.
+- `worker.js`, `officeMoveDay`: `MOVABLE` is scheduled, on_the_way, here, cant. The old visit is set to skipped, "Moved to <day>", with `reason`, `on_way_at`, `arrived_at` and `done_at` emptied, and a waiting "on our way" text is called back. A second request for a visit that already reads "Moved to" with the yard waiting on the new day answers 200 with `moved: 0`. A skipped visit on the target day is put back in place of "already there". Each refusal has its own plain line.
+- `static/crew/index.html`: `canMove` for the pick boxes, Last 5/10/20/All, the demo, and a "Move to another day" button in the yard menu.
+- Not changed: Skip, "Give this yard to" and "Change this visit's time" in the yard menu still need a visit that has not been arrived at. The move is still office and owner only (a person whose role is scooper gets 403).
+- Tests: `build/desk.test.mjs`, "A yard that has started can still move to another day". With no Postgres server on the machine it runs against PGlite: `npm i @electric-sql/pglite @electric-sql/pglite-socket pg` in a scratch folder, start a `PGLiteSocketServer` on a port, and set `DATABASE_URL` and `NODE_PATH`.
+
