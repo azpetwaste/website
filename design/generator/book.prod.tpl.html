@@ -245,7 +245,7 @@
   </sc-if>
 
   <sc-if value="{{ s1 }}" hint-placeholder-val="{{ false }}">
-    <sc-if value="{{ showCom }}" hint-placeholder-val="{{ false }}"><p class="bk-com">Not for a home? <button type="button" onClick="{{ pickCommunityLink }}">My community</button> gets a free quote (HOA, apartments, dog park, business).</p></sc-if>
+    <sc-if value="{{ showCom }}" hint-placeholder-val="{{ false }}"><p class="bk-com">Not a home? <button type="button" onClick="{{ pickCommunityLink }}">My community</button> gets a free quote.</p></sc-if>
     <h1 class="bh1" tabindex="-1">Where is your yard?</h1>
     <div class="bk-cities" role="radiogroup" aria-label="Your city">
       <sc-for list="{{ cityOpts }}" as="c" hint-placeholder-count="5">
