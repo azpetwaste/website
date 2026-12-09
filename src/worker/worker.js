@@ -73,6 +73,18 @@ const CALL_BILLING = 'To change your card, see a bill or cancel, call or text 62
 const LAST_CLEANUP = { week: 'Within the last week', '1to4w': '1 to 4 weeks', '1to3m': '1 to 3 months', '3mplus': '3+ months', unsure: 'Never / not sure' };
 const HEAVY_YARD = ['1to3m', '3mplus', 'unsure'];
 const lastCleanupLine = (k) => (own(LAST_CLEANUP, k) ? 'Last cleanup: ' + LAST_CLEANUP[k] + '.' + (HEAVY_YARD.includes(k) ? ' Plan extra time.' : '') : '');
+// Overdue yard fee (Joe, Dec 8, 2026): a yard that has not been cleaned in a long time takes Juan about 2.5 hours, so a NEW
+// plan sign up that picks "1 to 3 months", "3+ months" or "Never / not sure" pays a one-time $60 on its first bill, on top of the first month. It is a second
+// line in Stripe's card form (a one time price next to the plan price), so it is charged with the first month and
+// shows on the receipt. Only the server decides it, from the saved answer: nothing a page sends can add or remove it.
+// No other answer has a fee, and it is never added to a free month sign up or a one time cleanup (no card is charged then).
+// The crew sees it in the customer's office notes (booked). Price words are the ones on the form and in Stripe.
+const OVERDUE_FEE_CENTS = 6000;
+const OVERDUE_FEE_KEY = 'apw_overdue_yard_60';
+const OVERDUE_FEE_NAME = 'One-time fee for the extra time (yard not cleaned recently)';
+const OVERDUE_LAST = ['1to3m', '3mplus', 'unsure'];
+const overdueFee = (last, free) => (!free && OVERDUE_LAST.includes(last) ? OVERDUE_FEE_CENTS : 0);
+const overdueNote = (last) => 'Overdue yard (' + LAST_CLEANUP[last] + '): one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.';
 const NO_PREPAID = 'Credit or debit card required. Prepaid and gift cards aren\u2019t accepted.';
 const PREPAID_OK = ['cus_VfcvBMqaFWKvi3'];
 const isPrepaid = (card) => !!(card && card.card && card.card.funding === 'prepaid');
@@ -499,13 +511,13 @@ function freeMonth(env) {
   const until = Date.parse(env.FREE_MONTH_UNTIL || '') || Date.parse(FREE_MONTH_UNTIL);
   return Date.now() <= until;
 }
-function firstCharge(env, plan, dogs, free) {
+function firstCharge(env, plan, dogs, free, fee) {
   const total = monthly(plan, dogs);
   const from = noonAZ(env.FIRST_VISIT_FROM || '2026-11-20');
   const start = new Date(Math.max(noonAZ(azToday()).getTime() + 86400e3, from.getTime()));
   const minEnd = new Date(start.getTime() + MIN_DAYS * 86400e3);
   // The first charge is always one full month: the day the free month ends, or today when there is no free month.
-  const out = { free: !!free, total, firstCents: total, minEnd: unix(minEnd), minLabel: dateLabel(minEnd), minShort: dayShort(minEnd) };
+  const out = { free: !!free, total, fee: fee || 0, firstCents: total, minEnd: unix(minEnd), minLabel: dateLabel(minEnd), minShort: dayShort(minEnd) };
   if (!free) return Object.assign(out, { nextShort: dayShort(plusMonth(new Date())) });
   // One month from the sign up day, at noon Arizona time. January 31 runs to the last day of February.
   const freeEnd = plusMonth(noonAZ(azToday()));
@@ -523,6 +535,7 @@ function dayShort(d) { return d.toLocaleDateString('en-US', { month: 'short', da
 // One plain line, the same words the pay step shows: "$0 today. Then $99 a month starting Dec 16."
 function billText(b) {
   if (b.free) return '$0 today. Then ' + money(b.total) + ' a month starting ' + b.freeShort + '.';
+  if (b.fee > 0) return money(b.total + b.fee) + ' today: ' + money(b.total) + ' first month + ' + money(b.fee) + ' one-time fee for the extra time. Then ' + money(b.total) + ' a month.' + (b.nextShort ? ' Next bill ' + b.nextShort + '.' : '');
   return money(b.total) + ' today. Then ' + money(b.total) + ' a month.' + (b.nextShort ? ' Next bill ' + b.nextShort + '.' : '');
 }
 // The same line from what was saved on the Stripe plan at sign up. `sub` is the plan itself, for the day its next bill
@@ -533,7 +546,7 @@ function billFrom(meta, total, sub) {
   if (freeEnd > 0) return billText({ free: true, total, freeShort: dayShort(new Date(freeEnd * 1000)) });
   if (meta.no_free) {
     const from = sub && (sub.billing_cycle_anchor || sub.start_date || sub.created);
-    return billText({ free: false, total, nextShort: from > 0 ? dayShort(plusMonth(new Date(from * 1000))) : '' });
+    return billText({ free: false, total, fee: parseInt(meta.overdue_fee || '', 10) || 0, nextShort: from > 0 ? dayShort(plusMonth(new Date(from * 1000))) : '' });
   }
   return 'Then ' + money(total) + ' a month, on the same day each month.';
 }
@@ -622,6 +635,23 @@ async function priceId(env, plan, dogs) {
     }
   }
   priceCache.ids[k] = id;
+  return id;
+}
+// The one-time $60 price. Made once, the first time a sign up needs it (the same way priceId makes a plan price), then
+// found again by its lookup key. A one time price: it has no `recurring`, so Stripe puts it on the first bill only.
+async function overdueFeePriceId(env) {
+  const res = await stripe(env, 'GET', 'prices', { lookup_keys: [OVERDUE_FEE_KEY], active: true, limit: 1 });
+  let id = res.data && res.data[0] && res.data[0].id;
+  if (!id) {
+    const pid = await product(env, OVERDUE_FEE_KEY, OVERDUE_FEE_NAME);
+    try {
+      id = (await stripe(env, 'POST', 'prices', { currency: 'usd', unit_amount: OVERDUE_FEE_CENTS, product: pid, lookup_key: OVERDUE_FEE_KEY, nickname: OVERDUE_FEE_NAME })).id;
+    } catch (e) {
+      const again = await stripe(env, 'GET', 'prices', { lookup_keys: [OVERDUE_FEE_KEY], limit: 1 });
+      if (!again.data || !again.data[0]) throw e;
+      id = again.data[0].id;
+    }
+  }
   return id;
 }
 // Plans made before November 18, 2026 have two kinds of lines: a base price for 1 or 2 dogs and an "extra dog" price.
@@ -759,7 +789,8 @@ async function checkout(request, env, ctx) {
 
   // Make sure this sign up's price is in Stripe before the card form shows (the first sign up at a price makes it).
   const price = await priceId(env, b.plan, dogs);
-  const bill = firstCharge(env, b.plan, dogs, free);
+  const fee = overdueFee(lastCleanup.last_cleanup, free);
+  const bill = firstCharge(env, b.plan, dogs, free, fee);
   // The line under the button in Stripe's form: the same plain words as the pay step.
   const note = billText(bill) + ' ' + cancelText(bill, env);
   // What rides on the card form and then on the plan. pause_from is the day pausing opens (the first 60 days are closed
@@ -811,7 +842,9 @@ async function checkout(request, env, ctx) {
     }
     // One line: the price for this plan and this many dogs.
     const items = [{ price, quantity: 1 }];
-    const md = Object.assign({}, meta, { no_free: '1' });
+    // Overdue yard (1 to 3 months): a second, one time line. Stripe adds it to the first bill with the first month.
+    if (fee) items.push({ price: await overdueFeePriceId(env), quantity: 1 });
+    const md = Object.assign({}, meta, { no_free: '1' }, fee ? { overdue_fee: String(fee) } : {});
     form = {
       mode: 'subscription',
       ui_mode: 'embedded_page',
@@ -1052,8 +1085,16 @@ async function booked(env, ctx, uid, sub, customer, card, s) {
   const paidDogs = parseInt(meta.dogs, 10);
   if (PLANS[meta.plan] && paidDogs >= 1 && paidDogs <= 6) { patch.plan = meta.plan; patch.dogs = paidDogs; }
   const rows = await db(env, 'PATCH', 'customers?id=eq.' + uid + '&status=eq.checkout', patch, 'return=representation');
-  const c = rows && rows[0];
+  let c = rows && rows[0];
   if (!c) return false;
+  // Overdue yard fee: say so where the crew and the office read it (the stop card shows office notes as "From the
+  // office"). Once, because only the call that moves the row out of "checkout" gets here.
+  if (parseInt(meta.overdue_fee || '', 10) > 0) {
+    // The note names the answer they picked ("1 to 3 months", "3+ months" or "Never / not sure"), from the saved row.
+    const notes = (own(LAST_CLEANUP, c.last_cleanup) ? overdueNote(c.last_cleanup) : 'Overdue yard: one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.') + (c.office_notes ? ' ' + c.office_notes : '');
+    try { await db(env, 'PATCH', 'customers?id=eq.' + uid, { office_notes: notes }, 'return=minimal'); c = Object.assign({}, c, { office_notes: notes }); }
+    catch (e) { ctx.waitUntil(logError(env, 'server', '/api/checkout', 'The overdue yard note could not be saved on a new customer (the $60 fee was still charged)', uid + ' ' + clean(e && e.message, 200))); }
+  }
   // Only the one customer in PREPAID_OK can get here with a prepaid card.
   const prepaid = isPrepaid(card);
   // What this plan costs a month: the lines Stripe has on it. If they cannot be read, today's price for the plan.
@@ -1067,6 +1108,7 @@ async function booked(env, ctx, uid, sub, customer, card, s) {
     'Name: ' + c.name, 'Email: ' + c.email, 'Mobile: ' + c.phone, 'Address: ' + c.address + ', ' + c.zip,
     'Plan: ' + PLANS[c.plan].name + ', ' + c.dogs + ' dogs, ' + money(total) + ' a month',
     ...(lastCleanupLine(c.last_cleanup) ? [lastCleanupLine(c.last_cleanup).replace('Plan extra time.', 'Plan extra time for the first visit.')] : []),
+    ...(parseInt(meta.overdue_fee || '', 10) > 0 ? ['OVERDUE YARD FEE: ' + money(parseInt(meta.overdue_fee, 10)) + ' one-time, charged with the first month. Plan about 2.5 hours.'] : []),
     'To do: reach out to set their day and time.', 'Billing: ' + billLine, 'Visit texts: ' + (c.texts_visit ? 'yes' : 'no') + '. Deals texts: ' + (c.texts_deals ? 'yes' : 'no'),
     'Stripe customer: ' + customer
   ].join('\n')));
