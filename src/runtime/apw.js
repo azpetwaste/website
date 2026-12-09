@@ -106,6 +106,27 @@
       if (step === 'booked') { try { window.fbq('track', 'Subscribe', m, { eventID: id }); } catch (e) { } }
     }
   };
+  // First screen taps on /book (Joe, Dec 8, 2026): my_home, my_community, city_pick, and my_home_auto (an ad or outside visit
+  // skipped "Who is this for?"). GA4 gets them straight from gtag (the GTM container only forwards its five funnel events
+  // to GA4, so a plain dataLayer event would never arrive). Meta gets custom events (MyHome, MyCommunity, CityPick,
+  // MyHomeAuto). Only the city name or where the tap was: never a name, email, phone, address or gate code. The sign up
+  // and booking events above are not touched.
+  var UI = { my_home: 'MyHome', my_community: 'MyCommunity', city_pick: 'CityPick', my_home_auto: 'MyHomeAuto' };
+  APW.trackUi = function (name, d) {
+    if (!TRACK_ON || !UI[name]) return;
+    d = d || {};
+    var p = {};
+    if (d.city && /^[a-z]{3,20}$/.test(d.city)) p.city = d.city;
+    if (d.source && /^[a-z]{3,20}$/.test(d.source)) p.via = d.source;
+    var id = APW.eventId(name);
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, p);
+      else (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: name }, p));
+    } catch (e) { }
+    if (APW.cfg.metaPixel && typeof window.fbq === 'function') {
+      try { window.fbq('trackCustom', UI[name], p, { eventID: id }); } catch (e) { }
+    }
+  };
   if (TRACK_ON) {
     // A visit from a Facebook or Instagram ad carries fbclid. The pixel keeps it in the _fbc cookie. When an ad blocker
     // stops the pixel, keep it ourselves (Meta's own format), so the server's copy of a sign up still names the ad.
