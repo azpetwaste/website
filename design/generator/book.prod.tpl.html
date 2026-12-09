@@ -903,7 +903,7 @@ class Component extends DCLogic {
     const zipOk = !!zips[s.zip];
     const price = this._price(s.plan, s.dogs);
     // Overdue yard (Joe, Dec 8, 2026): "1 to 3 months" adds a one-time $60 to the first bill. Not with a free month (nothing is charged then) and not for a one time cleanup. The server decides it again.
-    const fee = s.last === '1to3m' && !this._free() && s.plan !== 'once' && !this._quote(s.plan) ? 60 : 0;
+    const fee = ['1to3m', '3mplus', 'unsure'].includes(s.last) && !this._free() && s.plan !== 'once' && !this._quote(s.plan) ? 60 : 0;
     const dogsLabel = s.dogs === 1 ? '1 dog' : s.dogs + ' dogs';
     const free = this._free();
     const bill = this._bill(free);
@@ -1041,7 +1041,7 @@ class Component extends DCLogic {
       }),
       isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once'),
       hasTown: !!cityNow, townLine: cityNow ? 'Good news. We scoop in ' + cityNow.label + '.' : '',
-      lastOpts: lasts.map((l) => ({ label: l[1], hasNote: l[0] === '1to3m' && !once && !free, note: 'One-time $60 fee for the extra time these yards take.', on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
+      lastOpts: lasts.map((l) => ({ label: l[1], hasNote: ['1to3m', '3mplus', 'unsure'].includes(l[0]) && !once && !free, note: 'One-time $60 fee for the extra time these yards take.', on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
       lastLead: once ? 'This helps us give you a fair price. Tap one.' : 'This helps us plan your first visit. Tap one.',
       lastNote: 'A one time cleanup starts at $' + this._price('once') + ', depending on job size. We text or call you with your price before we come.',
       aboutLead: quote ? 'We use this to send your price and set your day and time.' : 'We use this to reach you and set your day and time.',

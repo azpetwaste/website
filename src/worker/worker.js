@@ -73,17 +73,18 @@ const CALL_BILLING = 'To change your card, see a bill or cancel, call or text 62
 const LAST_CLEANUP = { week: 'Within the last week', '1to4w': '1 to 4 weeks', '1to3m': '1 to 3 months', '3mplus': '3+ months', unsure: 'Never / not sure' };
 const HEAVY_YARD = ['1to3m', '3mplus', 'unsure'];
 const lastCleanupLine = (k) => (own(LAST_CLEANUP, k) ? 'Last cleanup: ' + LAST_CLEANUP[k] + '.' + (HEAVY_YARD.includes(k) ? ' Plan extra time.' : '') : '');
-// Overdue yard fee (Joe, Dec 8, 2026): a yard that was last cleaned 1 to 3 months ago takes Juan about 2.5 hours, so a NEW
-// plan sign up that picks "1 to 3 months" pays a one-time $60 on its first bill, on top of the first month. It is a second
+// Overdue yard fee (Joe, Dec 8, 2026): a yard that has not been cleaned in a long time takes Juan about 2.5 hours, so a NEW
+// plan sign up that picks "1 to 3 months", "3+ months" or "Never / not sure" pays a one-time $60 on its first bill, on top of the first month. It is a second
 // line in Stripe's card form (a one time price next to the plan price), so it is charged with the first month and
 // shows on the receipt. Only the server decides it, from the saved answer: nothing a page sends can add or remove it.
 // No other answer has a fee, and it is never added to a free month sign up or a one time cleanup (no card is charged then).
 // The crew sees it in the customer's office notes (booked). Price words are the ones on the form and in Stripe.
 const OVERDUE_FEE_CENTS = 6000;
 const OVERDUE_FEE_KEY = 'apw_overdue_yard_60';
-const OVERDUE_FEE_NAME = 'One-time fee for the extra time (yard last cleaned 1 to 3 months ago)';
-const overdueFee = (last, free) => (!free && last === '1to3m' ? OVERDUE_FEE_CENTS : 0);
-const OVERDUE_NOTE = 'Overdue yard (1 to 3 months): one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.';
+const OVERDUE_FEE_NAME = 'One-time fee for the extra time (yard not cleaned recently)';
+const OVERDUE_LAST = ['1to3m', '3mplus', 'unsure'];
+const overdueFee = (last, free) => (!free && OVERDUE_LAST.includes(last) ? OVERDUE_FEE_CENTS : 0);
+const overdueNote = (last) => 'Overdue yard (' + LAST_CLEANUP[last] + '): one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.';
 const NO_PREPAID = 'Credit or debit card required. Prepaid and gift cards aren\u2019t accepted.';
 const PREPAID_OK = ['cus_VfcvBMqaFWKvi3'];
 const isPrepaid = (card) => !!(card && card.card && card.card.funding === 'prepaid');
@@ -1089,7 +1090,8 @@ async function booked(env, ctx, uid, sub, customer, card, s) {
   // Overdue yard fee: say so where the crew and the office read it (the stop card shows office notes as "From the
   // office"). Once, because only the call that moves the row out of "checkout" gets here.
   if (parseInt(meta.overdue_fee || '', 10) > 0) {
-    const notes = OVERDUE_NOTE + (c.office_notes ? ' ' + c.office_notes : '');
+    // The note names the answer they picked ("1 to 3 months", "3+ months" or "Never / not sure"), from the saved row.
+    const notes = (own(LAST_CLEANUP, c.last_cleanup) ? overdueNote(c.last_cleanup) : 'Overdue yard: one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.') + (c.office_notes ? ' ' + c.office_notes : '');
     try { await db(env, 'PATCH', 'customers?id=eq.' + uid, { office_notes: notes }, 'return=minimal'); c = Object.assign({}, c, { office_notes: notes }); }
     catch (e) { ctx.waitUntil(logError(env, 'server', '/api/checkout', 'The overdue yard note could not be saved on a new customer (the $60 fee was still charged)', uid + ' ' + clean(e && e.message, 200))); }
   }

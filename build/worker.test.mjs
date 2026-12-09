@@ -1719,7 +1719,7 @@ head('No free month: the first month is paid in the card form, and that day is t
 }
 
 /* ---------- overdue yard fee (Joe, Dec 8, 2026) ---------- */
-head('Overdue yard: "1 to 3 months" adds a one-time $60 to the first bill, and nothing else changes');
+head('Overdue yard: "1 to 3 months", "3+ months" and "Never / not sure" add a one-time $60 to the first bill, and nothing else changes');
 {
   const wipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; S.expired.length = 0; reset(); };
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
@@ -1736,12 +1736,21 @@ head('Overdue yard: "1 to 3 months" adds a one-time $60 to the first bill, and n
     ok('the monthly total is still the plan price ($115), never $175', o.text.includes('$115 a month') && !o.text.includes('$175 a month')); }
   ok('the same event again does not write the note twice', (await hook(paidEvt(s.id))) === 200 && (row(U1).office_notes.match(/Overdue yard/g) || []).length === 1);
 
-  for (const last of ['week', '1to4w', '3mplus', 'unsure', undefined]) {
+  for (const last of ['week', '1to4w', undefined]) {
     wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3 }, last ? { last } : {}), 'good'); f = S.sessions[r.d.session].form;
     ok('no fee for ' + last + ': one line, no overdue_fee, plain price line', !f.has('line_items[1][price]') && !f.has('subscription_data[metadata][overdue_fee]') && /^\$115 today\. Then \$115 a month\./.test(r.d.line), [last, r.d.line]);
   }
   wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m', fee: 0, overdue_fee: 0, noFee: true }), 'good');
   ok('a page cannot remove the fee, and a page cannot add one with another answer', S.sessions[r.d.session].form.has('line_items[1][price]'));
+  // Joe, Dec 8, 2026 5:10p: the same $60 for "3+ months" and "Never / not sure", and the crew note names the answer.
+  for (const [last, label] of [['3mplus', '3+ months'], ['unsure', 'Never / not sure']]) {
+    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last }), 'good'); s = S.sessions[r.d.session]; f = s.form;
+    ok(last + ': the card form has the plan line and the $60 one time line, and the price line says $175 today',
+      f.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && f.get('subscription_data[metadata][overdue_fee]') === '6000' && /^\$175 today: \$115 first month \+ \$60 one-time fee for the extra time\./.test(r.d.line), [last, r.d.line]);
+    payNow(s.id); reset();
+    await hook(paidEvt(s.id));
+    ok(last + ': the crew note names the answer picked (' + label + ')', row(U1).office_notes === 'Overdue yard (' + label + '): one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.', row(U1).office_notes);
+  }
   // With a free month nothing is charged at the card step, so no fee is added.
   env = Object.assign({}, baseEnv); wipe();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
@@ -2316,7 +2325,8 @@ head('Book now asks how long it has been since the last cleanup, and the owner i
     && !S.calls.some((c) => c.p === 'invoiceitems') && ![...s.form.keys()].some((k) => /line_items\[1\]|add_invoice_items/.test(k)), [s.metadata, r.d.line]);
   env = Object.assign({}, baseEnv, SALE_OVER); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2, last: '3mplus' }), 'good'); s = S.sessions[r.d.session];
-  ok('with no free month too: one line, the month price, nothing added for a heavy yard', s.form.get('mode') === 'subscription' && !!s.form.get('line_items[0][price]') && !s.form.has('line_items[1][price]') && /^\$99 today\./.test(r.d.line)
+  // Joe, Dec 8, 2026: with no free month a heavy yard ("3+ months") now adds the one-time $60 (second line), $159 today.
+  ok('with no free month: the month price plus the one-time $60 for a heavy yard (Joe, Dec 8)', s.form.get('mode') === 'subscription' && !!s.form.get('line_items[0][price]') && s.form.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && /^\$159 today: \$99 first month \+ \$60 one-time fee for the extra time\./.test(r.d.line)
     && ![...s.form.keys()].some((k) => /add_invoice_items/.test(k)), [String(s.form), r.d.line]);
   env = Object.assign({}, baseEnv); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good'); s = S.sessions[r.d.session];
