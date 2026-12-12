@@ -678,23 +678,36 @@ body.sun .tag.acc{color:#B8320F}
   }
 
   /* ---------- GPS and screen awake while a route is live ---------- */
-  var gps = { id: null, last: 0, pos: null, lock: null };
-  function startGps() {
-    if (DEMO || gps.id != null || !navigator.geolocation) return;
+  var gps = { id: null, last: 0, pos: null, at: 0, lock: null };
+  function sendPos(c, keep) {
+    gps.last = Date.now();
+    return api('POST', '/api/crew/ping', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed, heading: c.heading }, keep).catch(function () { });
+  }
+  function watchGps() {
     gps.id = navigator.geolocation.watchPosition(function (p) {
-      gps.pos = p.coords;
-      var now = Date.now();
-      if (now - gps.last >= 15000) {
-        gps.last = now;
-        api('POST', '/api/crew/ping', { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, speed: p.coords.speed, heading: p.coords.heading }).catch(function () { });
-      }
+      gps.pos = p.coords; gps.at = Date.now();
+      if (gps.at - gps.last >= 15000) sendPos(p.coords);
       autoArrive();
     }, function () { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+  function startGps() {
+    if (DEMO || gps.id != null || !navigator.geolocation) return;
+    watchGps();
     keepAwake();
   }
   function stopGps() { if (gps.id != null) navigator.geolocation.clearWatch(gps.id); gps.id = null; if (gps.lock) { gps.lock.release().catch(function () { }); gps.lock = null; } }
   async function keepAwake() { try { if ('wakeLock' in navigator && !gps.lock) { gps.lock = await navigator.wakeLock.request('screen'); gps.lock.addEventListener('release', function () { gps.lock = null; }); } } catch (e) { } }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && gps.id != null) { keepAwake(); if (S.view === 'route' || S.tab === 'route') refreshRoute(); } });
+  // The phone stops sending its place while another app (Google Maps) is on screen. So: one last spot as the app leaves
+  // the screen, and the moment it is back, a fresh spot right away and a new watch (a phone can drop the old one quietly).
+  document.addEventListener('visibilitychange', function () {
+    if (gps.id == null) return;
+    if (document.visibilityState === 'hidden') { if (gps.pos && Date.now() - gps.at < 30000) sendPos(gps.pos, true); return; }
+    keepAwake();
+    try { navigator.geolocation.clearWatch(gps.id); } catch (e) { }
+    watchGps();
+    navigator.geolocation.getCurrentPosition(function (p) { gps.pos = p.coords; gps.at = Date.now(); sendPos(p.coords); autoArrive(); }, function () { }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    if (S.view === 'route' || S.tab === 'route') refreshRoute();
+  });
   function meters(a, b) { var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r; var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2); return 6371000 * 2 * Math.asin(Math.sqrt(x)); }
   function autoArrive() {
     var cur = current(); if (!cur || cur.status !== 'on_the_way' || !gps.pos || S.busy) return;
@@ -976,7 +989,11 @@ body.sun .tag.acc{color:#B8320F}
     var st = (route().stops || []).filter(function (x) { return String(x.id) === String(id); })[0], r = route().route;
     if (!st || st.status !== 'scheduled' || !r || r.status !== 'live') return;
     try { localStorage.setItem(NAVKEY, JSON.stringify({ sid: st.id, day: route().day, at: Date.now() })); } catch (e) { }
-    api('POST', '/api/crew/onway', { stopId: st.id }, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function () { });
+    // Where the phone is right now goes with the tap: Google Maps opens in the same tap and this page stops sending its
+    // place, so this spot gives the customer a truck on the map and an arrival time that counts down.
+    var body = { stopId: st.id }, c = gps.pos;
+    if (c && Date.now() - gps.at < 60000) { body.lat = c.latitude; body.lng = c.longitude; body.accuracy = c.accuracy; body.speed = c.speed; body.heading = c.heading; }
+    api('POST', '/api/crew/onway', body, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function () { });
   }
   function navCheck() {
     var n = null; try { n = JSON.parse(localStorage.getItem(NAVKEY) || 'null'); } catch (e) { }

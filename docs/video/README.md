@@ -16,7 +16,8 @@ python3 docs/video/build.py WORK/s WORK/voice FONT.ttf WORK/out.mp4
 
 - `lines.json` is what the voice says, one line for each clip. `clips.json` is the title and the screen of each clip, in the same order. Change both together.
 - `shots.py` is the list of taps that gets to each screen. When a screen or a button changes, change the taps there. Look at every screen before building: `DEBUG=1` prints the buttons of each pop up.
-- `customer.png` is one whole frame kept from the video before, for "What the customer sees". The truck link needs the live Google map, so it is not retaken. Replace the file by hand if the truck link changes.
+- "What the customer sees" is the real truck link page with a made up visit (`shots.py` answers `/api/track` itself and `maps_shim.js` draws the map), so it is retaken with every rebuild. Until Dec 11, 2026 it was an old frame kept as `customer.png`.
+- Since Dec 11, 2026 the video is "New app. Watch this first.": the scooper's day first, one screen for the office. The words the voice says are printed under each screen (`build.py`), and the button to tap has a blue ring (`ring` in `shots.py`).
 - Publish. Copy the mp4 to `static/crew/how-it-works.mp4` and `static/staff-73d752e4/training.mp4`. Make the posters (540 by 960) from the frame at 3 seconds. Update the written steps on the training page.
 - The maps in the video have no street names, since they are not Google's. The real app shows the Google street map.
 

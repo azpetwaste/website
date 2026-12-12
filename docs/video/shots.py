@@ -3,13 +3,13 @@
     npm run build && node build/serve.mjs &          (PORT=8788)
     python3 docs/video/shots.py OUT_DIR [FONT_DIR]
 
-Writes OUT_DIR/s01.png ... one screen for each line of lines.json that shows a screen (clips.json names them;
-customer.png is kept from an older video). Since Dec 11, 2026 the video is "New app. Watch this first.": the
+Writes OUT_DIR/s01.png ... one screen for each line of lines.json that shows a screen (clips.json names them). The
+customer's truck link (s16) is the real page with a made up visit, since Dec 11, 2026. Since Dec 11, 2026 the video is "New app. Watch this first.": the
 scooper's day first, then one screen for the office. The button to tap on each screen has a blue ring (`ring`), so a
 scooper who does not read well can follow the taps. The Google Maps script is answered with maps_shim.js, and the
 demo is told it has a maps key, so the route map draws. FONT_DIR is the "files" folder of the npm package
 @fontsource-variable/schibsted-grotesk: with it the screens use the app's real font."""
-import asyncio, json, os, sys
+import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1]; FONTS = sys.argv[2] if len(sys.argv) > 2 else ''
@@ -127,5 +127,24 @@ async def main():
         await pg.click('[data-a="photo"]')
         await pg.wait_for_timeout(9000)   # three tries fail before the app says Photo not sent
         await top(); await shot(12, 100, ring='[data-a="resend"]')
+        await pg.close()
+        # 16 what the customer sees: the truck link on the way, with a made up visit (the page is the real one; only its
+        # answer from /api/track is made up, so the truck and the home are not anyone's).
+        pg = await ctx.new_page()
+        now = time.time()
+        iso = lambda s: time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime(now + s))
+        visit = {'status': 'on_the_way', 'signal': 'live', 'day': time.strftime('%Y-%m-%d'), 'dayName': 'Tuesday', 'scooper': 'Juan', 'routeLive': True,
+                 'stopsAway': 1, 'miles': 2.4, 'eta': iso(7 * 60 + 20), 'seen': iso(-12), 'progress': 0.4, 'mapsKey': 'video',
+                 'truck': {'lat': 33.6347, 'lng': -112.3631, 'heading': 250}, 'home': {'lat': 33.6292, 'lng': -112.3955}}
+        async def maps(route): await route.fulfill(status=200, content_type='text/javascript', body=SHIM)
+        async def track(route): await route.fulfill(status=200, content_type='application/json', body=json.dumps(visit))
+        async def css(route): await route.fulfill(status=200, content_type='text/css', body="@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 900;src:url(https://fonts.gstatic.com/sg.woff2) format('woff2')}" if FONTS else '')
+        async def font(route): await route.fulfill(status=200, content_type='font/woff2', headers={'access-control-allow-origin': '*'}, body=open(os.path.join(FONTS, 'schibsted-grotesk-latin-wght-normal.woff2'), 'rb').read())
+        await pg.route('https://maps.googleapis.com/**', maps)
+        await pg.route('**/api/track/**', track)
+        await pg.route('https://fonts.googleapis.com/**', css)
+        await pg.route('https://fonts.gstatic.com/**', font)
+        await pg.goto(BASE + '/t/ABC123'); await pg.wait_for_timeout(2500)
+        await shot(16, 100)
         await b.close()
 asyncio.run(main())

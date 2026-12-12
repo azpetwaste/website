@@ -8,58 +8,79 @@
 <title>Your visit · Arizona Pet Waste</title>
 <link rel="icon" href="/assets/img/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
 <style>
-:root{--ink:#FFF;--mute:#8B90A3;--dim:#3A3F52;--line:rgba(255,255,255,.12);--accent:#FF4A1C;--ok:#3DDC97;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+/* The customer's truck link (Dec 11, 2026 look, row C of the redesign). Customers are often older: nothing they read is
+   under 15 px and every button is 52 px tall or more. One job per screen, the phone number always one tap away. */
+:root{--ink:#FFF;--soft:#C9CCD6;--mute:#9BA0B2;--dim:#2A2F3E;--panel:#12151F;--line:rgba(255,255,255,.12);--accent:#FF4A1C;--ok:#3DDC97;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
 html,body{margin:0;background:#000;color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.w{max-width:480px;margin:0 auto;padding:22px 22px calc(28px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;justify-content:space-between}
+.w{max-width:480px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .top img{height:26px;width:auto;display:block}
-.lbl{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
-.pill{border:1px solid var(--accent);color:var(--accent);padding:5px 9px}
-h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56px 0 0}
-.eta{font-family:var(--mono);font-size:64px;font-weight:500;letter-spacing:-.02em;line-height:1;margin-top:28px}
-.sub{color:var(--mute);font-size:17px;line-height:1.5;margin:14px 0 0}
-.track{position:relative;height:56px;margin:40px 0 0}
-.track .ln{position:absolute;left:0;right:0;top:27px;height:2px;background:var(--dim)}
-.track .fill{position:absolute;left:0;top:27px;height:2px;background:var(--accent);transition:width 1s ease}
-.track .home{position:absolute;right:-6px;top:16px;width:24px;height:24px}
-.track .truck{position:absolute;top:13px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--accent);display:grid;place-items:center;transition:left 1s ease;animation:p 1.8s ease-out infinite}
-@keyframes p{0%{box-shadow:0 0 0 0 rgba(255,74,28,.55)}70%{box-shadow:0 0 0 14px rgba(255,74,28,0)}100%{box-shadow:0 0 0 0 rgba(255,74,28,0)}}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:40px}
-.steps div{border-top:2px solid var(--dim);padding-top:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.7);font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.chip.live{border-color:rgba(61,220,151,.55)}.chip.live i{background:var(--ok);animation:p2 1.8s ease-out infinite}
+.chip.wait{border-color:rgba(255,74,28,.55)}.chip.wait i{background:var(--accent)}
+.chip.demo{border-color:var(--accent);color:var(--accent)}
+h1{font-size:36px;line-height:1.08;letter-spacing:-.035em;font-weight:800;margin:40px 0 0}
+.big{font-family:var(--mono);font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:14px;color:var(--accent)}
+.big.white{color:var(--ink)}
+.lbl{display:block;font-size:16px;color:var(--mute);margin-top:22px}
+.lbl+.big{margin-top:4px}
+.sub{color:var(--soft);font-size:17px;line-height:1.5;margin:14px 0 0}
+.note{margin-top:16px;padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:16px;line-height:1.45;color:var(--soft)}
+.who{display:flex;align-items:center;gap:14px;margin-top:24px}
+.who div>b{display:block;font-size:19px}.who div>span{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.av{width:48px;height:48px;border-radius:50%;background:#1C2030;border:2px solid var(--accent);color:var(--ink);display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
+.h2{font-size:17px;font-weight:700;margin:26px 0 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tiles div{display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:16px;font-weight:700;line-height:1.25}
+.tiles svg{flex:none}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:26px}
+.steps div{border-top:3px solid var(--dim);padding-top:7px;font-size:15px;line-height:1.2;color:var(--mute)}
 .steps div.on{border-top-color:var(--accent)}
-.steps .lbl{font-size:10px;letter-spacing:.1em}
-.steps div.on .lbl{color:var(--ink)}
-.photo{width:100%;display:block;margin-top:28px;border:1px solid var(--line)}
-.grow{flex:1}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;margin-top:32px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+.steps div.now{color:var(--ink);font-weight:700}
+.list{margin-top:22px;display:grid;gap:10px}
+.list div{display:flex;align-items:center;gap:12px;font-size:17px;line-height:1.35}
+.list b{width:30px;height:30px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;flex:none}
+figure{margin:20px 0 0}
+.photo{width:100%;display:block;border-radius:18px;border:1px solid var(--line);background:#111}
+figcaption{font-size:15px;color:var(--mute);margin-top:8px}
+.grow{flex:1;min-height:18px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:12px;border-radius:16px;border:1px solid rgba(255,255,255,.24);color:var(--ink);text-decoration:none;font-size:18px;font-weight:700}
 .btn.acc{background:var(--accent);border-color:var(--accent);color:#000}
-.foot{margin-top:18px;text-align:center}
-.foot a{color:var(--mute);font-size:14px}
-/* live: the map is the whole screen, one card says when we get there */
-.w.live{max-width:none;padding:0;display:block;height:100dvh;min-height:0;overflow:hidden;position:relative}
+.link{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:4px;color:var(--soft);font-size:16px;font-weight:600}
+/* On the way with a truck on the map: the map is the whole screen, one card at the foot says when we get there. */
+.w.live{max-width:none;padding:0;display:block;height:100vh;height:100dvh;min-height:0;overflow:hidden;position:relative}
 .w.live .mapwrap{position:absolute;inset:0;background:#0B0D14}
 #gmap{position:absolute;inset:0}
-.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(16px + env(safe-area-inset-top)) 20px 34px;background:linear-gradient(#000 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,0) 100%);pointer-events:none}
-.card{position:absolute;z-index:2;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:rgba(0,0,0,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:20px 22px calc(18px + env(safe-area-inset-bottom))}
-@media (min-width:560px){.card{bottom:22px;border:1px solid var(--line)}}
-.card h1{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0;line-height:1.4}
-.card h1 i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:9px;animation:p 1.8s ease-out infinite}
-.mins{display:flex;align-items:baseline;gap:10px;margin-top:10px;font-family:var(--mono);line-height:.9}
-.mins b{font-size:92px;font-weight:500;letter-spacing:-.05em}
-.mins span{font-size:20px;color:var(--mute);letter-spacing:.14em;text-transform:uppercase}
-.meta{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.meta div{padding:12px 0}
+.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 18px 40px;background:linear-gradient(#000 0%,rgba(0,0,0,.7) 45%,rgba(0,0,0,0) 100%);pointer-events:none}
+.card{position:absolute;z-index:2;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:rgba(0,0,0,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 22px calc(16px + env(safe-area-inset-bottom))}
+@media (min-width:560px){.card{bottom:22px;border:1px solid var(--line);border-radius:22px}}
+.card .who{margin-top:0}.card .who h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
+.mins{display:flex;align-items:baseline;gap:10px;margin-top:10px;font-family:var(--mono);line-height:.95}
+.mins b{font-size:84px;font-weight:500;letter-spacing:-.05em}
+.mins span{font-size:20px;color:var(--mute)}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.meta div{padding:10px 0;min-width:0}
 .meta div+div{border-left:1px solid var(--line);padding-left:16px}
-.meta b{display:block;font-family:var(--mono);font-size:20px;font-weight:500;margin-top:4px}
-.bar{height:2px;background:var(--dim);margin-top:16px}
-.bar i{display:block;height:2px;width:0;background:var(--accent);transition:width 1.2s linear}
-.card .sub{font-size:15px;margin-top:14px}
-.card .btn{min-height:50px;margin-top:14px}
-@media (max-height:640px){.mins b{font-size:68px}.card .sub{display:none}}
-@media (prefers-reduced-motion:reduce){.track .truck,.card h1 i{animation:none}}
+.meta span{display:block;font-size:15px;color:var(--mute)}
+.meta b{display:block;font-family:var(--mono);font-size:22px;font-weight:600;margin-top:2px}
+.card .big{font-size:46px;margin-top:2px}
+.card .lbl{margin-top:12px}
+.card .steps{margin-top:14px}
+.card .sub{font-size:16px;margin-top:12px}
+.card .note{margin-top:12px;font-size:15px;padding:12px 14px}
+.seen{font-size:15px;color:var(--mute);margin:6px 0 0}
+.card .btn{min-height:52px;margin-top:12px}
+@keyframes p2{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}70%{box-shadow:0 0 0 9px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+@media (max-height:700px){.mins b{font-size:64px}.card .sub{display:none}}
+@media (max-height:600px){.card .steps,.card .stepn{display:none}}
+.stepn{display:none;margin:8px 0 0;font-size:15px;color:var(--mute)}.stepn b{color:var(--ink)}
+@media (max-width:380px){.steps div{font-size:0;padding-top:0}.stepn{display:block}}
+@media (max-width:360px){h1{font-size:31px}.big{font-size:38px}.w{padding-left:18px;padding-right:18px}.tiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.chip.live i{animation:none}}
 </style>
 </head>
 <body>
@@ -70,7 +91,7 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
   var v = document.getElementById('v');
   var code = (location.pathname.split('/')[2] || location.hash.slice(1) || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
   var TEXT = 'sms:+16233096104';
-  var demo = false, mode = '', etaAt = 0;
+  var demo = false, mode = '', etaAt = 0, seenAt = 0;
   // Crashes on this page go to the office so we can fix them.
   var sent = 0;
   function report(msg, detail) { if (sent++ > 2) return; try { fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: 'truck', path: demo ? '/t/DEMO' : '/t', message: String(msg).slice(0, 300), detail: String(detail || '').slice(0, 1200) }), keepalive: true }); } catch (e) { } }
@@ -78,70 +99,90 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
   window.addEventListener('unhandledrejection', function (e) { report('Promise: ' + ((e.reason && e.reason.message) || e.reason), e.reason && e.reason.stack); });
   function h(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function t(iso) { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }); }
-  var HOME = '<svg class="home" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>';
-  var TRUCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#000" aria-hidden="true"><path d="M2 6h11v9H2zM13 9h4l3 3v3h-7z"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>';
+  function day(iso) { return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Phoenix' }); }
+  var LOCK = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF4A1C" stroke-width="2" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2"/></svg>';
+  var DOGS = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF4A1C" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>';
+  var SMS = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
   function steps(n) {
-    return '<div class="steps">' + ['Scheduled', 'On the way', 'Here', 'Done'].map(function (s, i) { return '<div class="' + (i <= n ? 'on' : '') + '"><span class="lbl">' + s + '</span></div>'; }).join('') + '</div>';
+    var L = ['Scheduled', 'On the way', 'Here', 'Done'];
+    return '<div class="steps" aria-label="Step ' + (n + 1) + ' of 4: ' + L[n] + '">' + L.map(function (s, i) { return '<div class="' + (i <= n ? 'on' : '') + (i === n ? ' now' : '') + '">' + s + '</div>'; }).join('') + '</div>' +
+      '<p class="stepn" aria-hidden="true">Step ' + (n + 1) + ' of 4: <b>' + L[n] + '</b></p>';
   }
-  function top() { return '<div class="top"><img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste"><span class="lbl' + (demo ? ' pill' : '') + '">' + (demo ? 'Demo' : 'Your visit') + '</span></div>'; }
-  function foot(extra) { return '<div class="grow"></div>' + (extra || '') + '<a class="btn" href="' + TEXT + '">Text us</a><div class="foot"><a href="/account/">My Yard</a></div>'; }
+  function chip(kind, words) { return '<span class="chip ' + kind + '"><i></i>' + h(words) + '</span>'; }
+  function top(c) { return '<div class="top"><img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste">' + (demo ? '<span class="chip demo">Demo</span>' : (c || '<span class="chip">Your visit</span>')) + '</div>'; }
+  function av(who) { return '<span class="av" aria-hidden="true">' + h(String(who || 'A').charAt(0).toUpperCase()) + '</span>'; }
+  function before() { return '<p class="h2">Before we come</p><div class="tiles"><div>' + LOCK + 'Unlock the gate</div><div>' + DOGS + 'Keep your dogs inside</div></div>'; }
+  function foot(yard) { return '<div class="grow"></div><a class="btn" href="' + TEXT + '">' + SMS + 'Text us</a><a class="link" href="/account/">' + (yard || 'Open My Yard') + '</a>'; }
+  function ago(ms) { var s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + (s === 1 ? ' second' : ' seconds') + ' ago'; var m = Math.round(s / 60); return m + (m === 1 ? ' minute' : ' minutes') + ' ago'; }
   function minsLeft() { return Math.max(1, Math.ceil((etaAt - Date.now()) / 60000)); }
-  function tick() { var m = document.getElementById('mn'); if (m && etaAt) m.textContent = minsLeft(); }
+  function tick() {
+    var m = document.getElementById('mn'); if (m && etaAt) m.textContent = minsLeft();
+    var s = document.getElementById('sn'); if (s && seenAt) s.textContent = 'Truck seen ' + ago(Date.now() - seenAt);
+  }
   setInterval(tick, 1000);
   function draw(d) {
     var who = d.scooper ? h(d.scooper) : 'Your scooper';
     demo = !!d.demo;
-    var live = d.status === 'on_the_way' && !!(d.mapsKey && d.truck && d.home);
-    if (live) return drawLive(d, who);
-    mode = d.status; etaAt = 0;
+    var onMap = d.status === 'on_the_way' && !!(d.mapsKey && d.truck && d.home) && d.signal !== 'lost';
+    if (onMap) return drawLive(d, who);
+    mode = d.status; etaAt = 0; seenAt = 0;
     v.classList.remove('live');
-    if (d.expired) { v.innerHTML = top() + '<h1>This link has ended.</h1><p class="sub">' + h(d.message) + '</p>' + foot('<a class="btn acc" href="/account/">Open My Yard</a>'); return; }
+    if (d.expired) { v.innerHTML = top() + '<h1>This link has ended.</h1><p class="sub">' + h(d.message) + '</p>' + foot(); return; }
     if (d.status === 'scheduled') {
       v.innerHTML = top() + '<h1>You are on ' + (d.dayName ? h(d.dayName) + '\'s' : 'our') + ' route.</h1>' +
-        (d.around ? '<div class="eta">' + h(/^around/.test(d.around) ? 'A' + d.around.slice(1) : d.around) + '</div>' : '') +
-        '<p class="sub">' + who + ' is your scooper. We text you when we head your way. This page shows our truck then.</p>' + steps(0) + foot();
+        (d.around ? '<div class="big">' + h(/^around/.test(d.around) ? 'A' + d.around.slice(1) : d.around) + '</div>' : '') +
+        '<div class="who">' + av(d.scooper) + '<div><b>' + who + ' is your scooper</b><span>Insured and bonded.</span></div></div>' +
+        before() + steps(0) + '<p class="sub">We text you when we head your way. This page shows our truck then.</p>' + foot();
     } else if (d.status === 'on_the_way') {
-      var p = typeof d.progress === 'number' ? d.progress : 0.15;
-      v.innerHTML = top() + '<h1>' + who + ' is on the way.</h1><div class="eta">' + h(t(d.eta)) + '</div>' +
-        '<p class="sub">' + (d.miles != null ? h(d.miles) + ' miles away. ' : '') + 'Please unlock the gate and keep your dogs inside.</p>' +
-        '<div class="track" aria-hidden="true"><div class="ln"></div><div class="fill" style="width:' + Math.round(p * 100) + '%"></div><div class="truck" style="left:' + Math.round(p * 100) + '%">' + TRUCK + '</div>' + HOME + '</div>' +
-        steps(1) + (d.seen ? '<p class="lbl" style="margin-top:16px">Updated ' + h(t(d.seen)) + '</p>' : '') + foot();
+      // No truck on the map: the phone has had no signal for a while, or the map cannot show. Say when, honestly.
+      v.innerHTML = top(chip('wait', 'On the way')) + '<div class="who" style="margin-top:34px">' + av(d.scooper) + '<div><b>' + who + ' is on the way.</b></div></div>' +
+        (d.eta && !d.late ? '<span class="lbl">Arrives about</span><div class="big white">' + h(t(d.eta)) + '</div>'
+          : d.late ? '<div class="big white" style="font-size:34px;font-family:inherit;margin-top:24px">Running a little behind.</div>' : '') +
+        (d.signal === 'lost' ? '<div class="note">' + (d.late ? who + ' is still on the way to you. ' : '') + 'The map shows our truck again as soon as his phone has signal.' + (d.seen ? ' Truck seen ' + h(ago(Date.now() - Date.parse(d.seen))) + '.' : '') + '</div>' : '') +
+        before() + steps(1) + foot();
     } else if (d.status === 'here') {
-      v.innerHTML = top() + '<h1>' + who + ' is in your yard.</h1><p class="sub">Since ' + h(t(d.arrivedAt)) + '. We latch the gate and send a photo when we finish.</p>' + steps(2) + foot();
+      v.innerHTML = top(chip('live', 'Here now')) + '<div class="who" style="margin-top:34px">' + av(d.scooper) + '<div><b>' + who + ' is in your yard.</b></div></div>' +
+        (d.arrivedAt ? '<span class="lbl">Here since</span><div class="big white">' + h(t(d.arrivedAt)) + '</div>' : '') + steps(2) +
+        '<div class="list"><div><b>1</b>We pick up every pile and spray.</div><div><b>2</b>We latch your gate.</div><div><b>3</b>We send you a photo of the latched gate.</div></div>' + foot();
     } else if (d.status === 'done') {
       v.innerHTML = top() + '<h1>Your yard is done.</h1><p class="sub">Finished at ' + h(t(d.doneAt)) + '. ' + (d.photo ? 'Here is your latched gate.' : 'No gate photo this time, so this visit is free.') + '</p>' +
-        (d.photo ? '<img class="photo" src="' + h(d.photo) + '" alt="Your latched gate">' + (d.photoAt ? '<p class="sub" style="margin-top:8px">Photo taken at ' + h(t(d.photoAt)) + (d.timeTyped ? '. Our scooper typed this time in by hand.' : '.') + '</p>' : '') : '') + steps(3) +
-        '<p class="sub">Missed a pile? Text us and we come back within 24 hours.</p>' + foot();
+        (d.photo ? '<figure><img class="photo" src="' + h(d.photo) + '" alt="Your latched gate">' + (d.photoAt ? '<figcaption>Latched · ' + h(day(d.photoAt)) + ' · ' + h(t(d.photoAt)) + (d.timeTyped ? '. Our scooper typed this time in by hand.' : '') + '</figcaption>' : '') + '</figure>' : '') +
+        steps(3) + '<p class="sub">Missed a pile? Text us and we come back within 24 hours.</p>' + foot('See every visit in My Yard');
     } else if (d.status === 'cant') {
       v.innerHTML = top() + '<h1>We could not get in today.</h1><p class="sub">The reason: ' + h(d.reason) + '. Text us and we will set a time.</p>' + foot();
     } else {
       v.innerHTML = top() + '<h1>No visit today.</h1><p class="sub">This visit was skipped. Questions? Text us.</p>' + foot();
     }
   }
-  /* ---------- live: full screen map and one card ---------- */
+  /* ---------- on the way: the map is the whole screen, one card says when ---------- */
   function drawLive(d, who) {
-    etaAt = Date.parse(d.eta);
-    if (mode !== 'live') {
-      mode = 'live'; gm.pos = null; gm.fitted = false;
+    var live = d.signal !== 'stale';
+    etaAt = live && d.eta ? Date.parse(d.eta) : 0;
+    seenAt = d.seen ? Date.parse(d.seen) : 0;
+    var want = live ? 'live' : 'stale';
+    if (mode !== want) {
+      if (mode !== 'live' && mode !== 'stale') { gm.pos = null; gm.fitted = false; }
+      mode = want;
       v.classList.add('live');
-      v.innerHTML = '<div class="mapwrap" id="mapslot" aria-label="Map of our truck on the way to you"></div>' + top() +
-        '<section class="card"><h1><i></i>' + who + ' is on the way</h1>' +
-        '<div class="mins"><b id="mn"></b><span>min away</span></div>' +
-        '<div class="meta"><div><span class="lbl">Arrives</span><b id="at"></b></div><div><span class="lbl">Miles</span><b id="mi"></b></div></div>' +
-        '<div class="bar"><i id="pg"></i></div>' +
-        '<p class="sub">Please unlock the gate and keep your dogs inside.</p>' +
-        '<a class="btn" href="' + TEXT + '">Text us</a></section>';
+      v.innerHTML = '<div class="mapwrap" id="mapslot" aria-label="Map of our truck on the way to you"></div>' + top(live ? chip('live', 'Live') : chip('wait', 'Updating')) +
+        '<section class="card"><div class="who">' + av(d.scooper) + '<h2>' + who + ' is on the way</h2></div>' +
+        (live
+          ? '<div class="mins"><b id="mn"></b><span>min away</span></div><div class="meta"><div><span>Arrives about</span><b id="at"></b></div><div><span>Miles</span><b id="mi"></b></div></div>'
+          : '<span class="lbl">Arrives about</span><div class="big white" id="at"></div><div class="note" id="nt"></div>') +
+        steps(1) + '<p class="sub">Please unlock the gate and keep your dogs inside.</p><p class="seen" id="sn"></p>' +
+        '<a class="btn" href="' + TEXT + '">' + SMS + 'Text us</a></section>';
     }
+    var at = document.getElementById('at'), mi = document.getElementById('mi'), nt = document.getElementById('nt');
+    if (live) { at.textContent = d.eta ? t(d.eta) : ''; if (mi) mi.textContent = d.miles != null ? d.miles : ''; }
+    else if (d.late) { at.textContent = 'Soon'; nt.textContent = 'We lost the truck\'s signal for a minute. He is running a little behind and is still on the way.'; }
+    else { at.textContent = d.eta ? t(d.eta) : ''; nt.textContent = 'We lost the truck\'s signal for a minute.' + (d.eta ? ' ' + t(d.eta) + ' is our last time estimate.' : ''); }
     tick();
-    document.getElementById('at').textContent = t(d.eta);
-    document.getElementById('mi').textContent = d.miles != null ? d.miles : '';
-    document.getElementById('pg').style.width = Math.round((typeof d.progress === 'number' ? d.progress : 0.1) * 100) + '%';
-    liveMap(d);
+    liveMap(d, live);
   }
-  var gm = { el: null, map: null, truck: null, halo: null, home: null, line: null, glow: null, anim: null, pos: null, ready: null, fitted: false, key: '' };
+  var gm = { el: null, map: null, truck: null, halo: null, home: null, line: null, glow: null, anim: null, pos: null, ready: null, fitted: false, key: '', live: null };
   var DARK = [
     { elementType: 'geometry', stylers: [{ color: '#0b0d14' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#6b7186' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#7a8096' }] },
     { elementType: 'labels.text.stroke', stylers: [{ color: '#0b0d14' }] },
     { featureType: 'poi', stylers: [{ visibility: 'off' }] },
     { featureType: 'transit', stylers: [{ visibility: 'off' }] },
@@ -168,12 +209,15 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
     });
     return gm.ready;
   }
-  function easeTo(to, heading, dur) {
+  function truckIcon(live, heading) {
+    return live
+      ? { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 7, rotation: heading || 0 }
+      : { path: google.maps.SymbolPath.CIRCLE, fillColor: '#0B0D14', fillOpacity: 1, strokeColor: '#9BA0B2', strokeWeight: 3, scale: 11 };
+  }
+  function easeTo(to, dur) {
     var from = gm.pos || to, t0 = performance.now();
     if (!gm.pos) dur = 0;
     if (gm.anim) cancelAnimationFrame(gm.anim);
-    if (heading == null && gm.pos && google.maps.geometry) heading = google.maps.geometry.spherical.computeHeading(new google.maps.LatLng(from), new google.maps.LatLng(to));
-    if (heading != null) { var ic = gm.truck.getIcon(); ic.rotation = heading; gm.truck.setIcon(ic); }
     (function step(now) {
       var k = dur ? Math.min(1, (now - t0) / dur) : 1;
       var p = { lat: from.lat + (to.lat - from.lat) * k, lng: from.lng + (to.lng - from.lng) * k };
@@ -193,7 +237,7 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
       requestAnimationFrame(step);
     })(t0);
   }
-  async function liveMap(d) {
+  async function liveMap(d, live) {
     var slot = document.getElementById('mapslot');
     if (!slot) return;
     if (!gm.el) { gm.el = document.createElement('div'); gm.el.id = 'gmap'; }
@@ -206,24 +250,33 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
     if (!gm.map) {
       gm.map = new maps.Map(gm.el, { center: tr, zoom: 14, styles: DARK, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, backgroundColor: '#0b0d14', keyboardShortcuts: false });
       gm.glow = new maps.Polyline({ map: gm.map, strokeColor: '#FF4A1C', strokeOpacity: 0.22, strokeWeight: 14 });
-      gm.line = new maps.Polyline({ map: gm.map, strokeColor: '#FF4A1C', strokeOpacity: 1, strokeWeight: 4 });
+      gm.line = new maps.Polyline({ map: gm.map, strokeColor: '#FF4A1C', strokeOpacity: 1, strokeWeight: 5 });
       gm.home = new marker.Marker({ map: gm.map, position: home, title: 'Your home', zIndex: 1,
-        icon: { path: 'M -9 1 L 0 -8 L 9 1 L 9 10 L -9 10 Z', fillColor: '#ffffff', fillOpacity: 1, strokeColor: '#000000', strokeWeight: 2, scale: 1.3, anchor: new google.maps.Point(0, 10) } });
+        icon: { path: 'M -9 1 L 0 -8 L 9 1 L 9 10 L -9 10 Z', fillColor: '#ffffff', fillOpacity: 1, strokeColor: '#000000', strokeWeight: 2, scale: 1.4, anchor: new google.maps.Point(0, 10) } });
       gm.halo = new marker.Marker({ map: gm.map, position: tr, clickable: false, zIndex: 2,
         icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#FF4A1C', fillOpacity: 0.3, strokeWeight: 0, scale: 12 } });
-      gm.truck = new marker.Marker({ map: gm.map, position: tr, title: 'Our truck', zIndex: 3,
-        icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 7, rotation: d.truck.heading || 0 } });
+      gm.hd = d.truck.heading;
+      gm.truck = new marker.Marker({ map: gm.map, position: tr, title: 'Our truck', zIndex: 3, icon: truckIcon(live, gm.hd) });
+      gm.live = live;
       pulse();
     }
-    var path = d.polyline && google.maps.geometry.encoding ? google.maps.geometry.encoding.decodePath(d.polyline) : [tr, home];
-    if (d.polyline !== gm.key) { gm.key = d.polyline; gm.line.setPath(path); gm.glow.setPath(path); gm.fitted = false; }
-    easeTo(tr, d.truck.heading, ((d.poll || 15) * 1000) - 400);
-    if (!gm.fitted || !gm.map.getBounds() || !gm.map.getBounds().contains(tr)) {
+    var hd = d.truck.heading;
+    if (hd == null && gm.pos && google.maps.geometry && google.maps.geometry.spherical && (gm.pos.lat !== tr.lat || gm.pos.lng !== tr.lng)) hd = google.maps.geometry.spherical.computeHeading(new google.maps.LatLng(gm.pos), new google.maps.LatLng(tr));
+    if (hd != null) gm.hd = hd;
+    if (gm.live !== live || live) { gm.live = live; gm.truck.setIcon(truckIcon(live, gm.hd)); }
+    if (!live) { var hi = gm.halo.getIcon(); hi.fillOpacity = 0; gm.halo.setIcon(hi); }
+    gm.line.setOptions({ strokeOpacity: live ? 1 : 0.45 }); gm.glow.setOptions({ strokeOpacity: live ? 0.22 : 0 });
+    var path = d.polyline && google.maps.geometry && google.maps.geometry.encoding ? google.maps.geometry.encoding.decodePath(d.polyline) : [tr, home];
+    var key = d.polyline || (tr.lat + ',' + tr.lng);
+    if (key !== gm.key) { gm.key = key; gm.line.setPath(path); gm.glow.setPath(path); gm.fitted = false; }
+    easeTo(tr, live ? ((d.poll || 15) * 1000) - 400 : 0);
+    var bounds = gm.map.getBounds && gm.map.getBounds();
+    if (!gm.fitted || !bounds || !bounds.contains(tr)) {
       var b = new google.maps.LatLngBounds();
       b.extend(tr); b.extend(home);
       path.forEach(function (pt) { b.extend(pt); });
       var card = document.querySelector('.card');
-      gm.map.fitBounds(b, { top: 90, left: 44, right: 44, bottom: (card ? card.offsetHeight : 260) + 40 });
+      gm.map.fitBounds(b, { top: 90, left: 44, right: 44, bottom: (card ? card.offsetHeight : 300) + 40 });
       gm.fitted = true;
     }
   }
@@ -238,8 +291,8 @@ h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:56
       draw(d);
       if (!d.expired && (d.demo || ['scheduled', 'on_the_way', 'here'].indexOf(d.status) >= 0)) timer = setTimeout(load, d.poll ? d.poll * 1000 : d.status === 'on_the_way' ? 15000 : 60000);
     } catch (e) {
-      if (mode !== 'live') v.innerHTML = top() + '<h1>We could not load your visit.</h1><p class="sub">Check your connection and try again.</p>' + foot();
-      timer = setTimeout(load, mode === 'live' ? 8000 : 30000);
+      if (mode !== 'live' && mode !== 'stale') { v.classList.remove('live'); v.innerHTML = top() + '<h1>We could not load your visit.</h1><p class="sub">Check your connection and try again.</p>' + foot(); }
+      timer = setTimeout(load, mode === 'live' || mode === 'stale' ? 8000 : 30000);
     }
   }
   if (code.length !== 6) { v.innerHTML = top() + '<h1>This link is not active.</h1><p class="sub">See every visit in My Yard.</p>' + foot(); return; }

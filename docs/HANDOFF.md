@@ -1432,3 +1432,9 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
 - Tests: `build/nav.test.py` (new route flow), `build/desk.test.mjs` (a block for `crewOrder`; and two old checks fixed: `msgs` counts texts only now that schedule emails are logged in `messages`, and the no Twilio check picks a day Joe is not already on, since on a Friday the rebuilt week puts him on Monday).
 - Video and training page rebuilt.
 - **For the website session:** no public page, price, Stripe or sign up change. The settings table now also holds rows named `hand:...`: leave them, they clear themselves after a week.
+
+## Dec 11, 2026, evening: truck link tracking fixes and the new truck link page (live)
+- `worker.js`: `track` answers `signal` (live, stale, lost), holds the arrival time (`heldEta`, `etaFromTap`) and says `late`; `crewOnWay` saves the spot sent with Navigate; `trackDemo` answers `signal` and the slot.
+- `static/t/index.html` rebuilt (row C look). `static/crew/index.html`: `sendPos`, `watchGps`, a spot as the app leaves and comes back, Navigate sends the spot.
+- Video rebuilt again (new customer screen, one voice line). `docs/video/maps_shim.js` draws markers, arrows and paths and takes `fitBounds` padding as an object.
+- **For the website session:** nothing of yours changed. `/t/` is still served by the worker, with no new outside host.

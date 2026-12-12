@@ -3,8 +3,7 @@
 One clip for each line of lines.json: a short title on top, the screen from clips.json (from shots.py, 750 by 1624,
 shown 640 wide) on a black 1080 by 1920 frame, and under it the words the voice says, in big letters, so a scooper
 can read along (Joe, Dec 11, 2026: "so he can read the video"). The wav is the sound, and the clip is as long as the
-wav plus 0.7 seconds. "card" is a title card. customer.png is a whole frame kept from an older video (the customer
-truck link, which needs the live map): it is shown inside the same frame as the other screens."""
+wav plus 0.7 seconds. "card" is a title card."""
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,12 +54,7 @@ for i, c in enumerate(clips):
         f = font(54, 800); tw = d.textlength(c['title'], font=f)
         d.text(((W - tw) / 2, 62), c['title'], font=f, fill=WHITE)
         d.rectangle((W / 2 - 40, 150, W / 2 + 40, 156), fill=ORANGE)
-        if c['screen'] == 'customer.png':
-            # An older whole frame: cut its phone screen out (it sat at 165,232, 750 by 1624) and show it like the rest.
-            old = Image.open(os.path.join(HERE, 'customer.png')).convert('RGB').resize((W, H))
-            s = old.crop((165, 232, 165 + 750, 232 + 1624))
-        else:
-            s = Image.open(os.path.join(SH, c['screen'])).convert('RGB')
+        s = Image.open(os.path.join(SH, c['screen'])).convert('RGB')
         s = s.resize((SW, SHH), Image.LANCZOS)
         x = (W - SW) // 2
         im.paste(s, (x, SY)); d.rounded_rectangle((x - 2, SY - 2, x + SW + 1, SY + SHH + 1), radius=6, outline=(60, 64, 78), width=2)

@@ -3223,11 +3223,20 @@ async function startStop(env, routeId, stopId) {
 }
 // "Start next house": the tap for one yard.
 async function crewOnWay(s, env, b) {
+  b = b && typeof b === 'object' ? b : {};
   const st = await myStop(s, env, b.stopId);
   if (!st) return fail(404, 'That stop is not on your route today.');
   if (st.status !== 'scheduled') return crewToday(s, env);
   if (!st.route || st.route.status !== 'live') return fail(400, 'Tap Start route first.');
-  await startStop(env, st.route.id, st.id);
+  const started = await startStop(env, st.route.id, st.id);
+  // Navigate sends where the phone is at the tap (Dec 11, 2026). Google Maps opens in the same tap and the crew page stops
+  // sending its place, so this spot, saved just after the tap, is often the only one the customer's link gets for a
+  // while: it gives them a truck on the map and an arrival time that counts down.
+  const lat = Number(b.lat), lng = Number(b.lng), acc = Number(b.accuracy);
+  if (started && isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(acc > 200)) {
+    const n = (v) => (isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+    try { await db(env, 'POST', 'positions', [{ route_id: st.route.id, lat, lng, accuracy: n(b.accuracy), speed: n(b.speed), heading: n(b.heading), at: new Date().toISOString() }], 'return=minimal'); } catch (e) { console.error('tap spot', e); }
+  }
   return crewToday(s, env);
 }
 async function crewStart(s, env, b) {
@@ -4958,6 +4967,27 @@ async function roadRoute(env, st, p, home) {
   } catch (e) { console.error('routes api', e); return null; }
 }
 
+/* ---------- the held arrival time on a truck link ---------- */
+// When the truck's signal is old, the arrival time is worked out once from the last spot and the time of that spot, so it
+// stays put and counts down. The road time Google gave from a spot that new or newer wins over the straight line guess.
+function heldEta(st, p, home) {
+  if (st.eta_at && st.route_at && Date.parse(st.route_at) >= Date.parse(p.at) - 5e3) return st.eta_at;
+  return new Date(Date.parse(p.at) + driveMin(miles(p, home)) * 60e3).toISOString();
+}
+// No spot at all since the tap (he tapped Navigate and the phone went straight to Google Maps): from the tap time and
+// the yard he left (the last one done on this route), else from the truck start. Never shown as a place, only a time.
+async function etaFromTap(env, st, home) {
+  if (!st.on_way_at) return null;
+  let from = null;
+  try {
+    const prev = (await db(env, 'GET', 'stops?route_id=eq.' + st.route_id + '&done_at=not.is.null&done_at=lte.' + enc(st.on_way_at) + '&select=customer:customers(lat,lng)&order=done_at.desc&limit=1'))[0];
+    if (prev && prev.customer && pinned(prev.customer)) from = prev.customer;
+  } catch (e) { }
+  if (!from) from = routeStart(env);
+  if (!from) return null;
+  return new Date(Date.parse(st.on_way_at) + driveMin(miles(from, home)) * 60e3).toISOString();
+}
+
 /* ---------- customer truck link: arizonapetwaste.com/t/CODE ---------- */
 // Shows only this one visit: status, arrival time, how far away, the scooper's first name and, when done, the gate photo.
 // It never shows other homes, and it ends 2 hours after the visit.
@@ -4985,25 +5015,43 @@ async function track(raw, env) {
     // Only a truck position from this leg, after the tap for this house. One from before it was taken at or near
     // another customer's house.
     const p = (await db(env, 'GET', 'positions?route_id=eq.' + st.route_id + (st.on_way_at ? '&at=gte.' + enc(st.on_way_at) : '') + '&select=lat,lng,heading,at&order=at.desc&limit=1'))[0];
-    if (home && p && now - Date.parse(p.at) < 10 * 60e3) {
+    // The truck's signal, told honestly (Joe, Dec 11, 2026). A phone only sends its place while the crew app is on
+    // screen, so when the scooper drives with Google Maps open the spots stop. Before, the link then said "15 minutes"
+    // on every check, so the time never counted down. Now:
+    //   live  a spot under 2 minutes old: the truck moves on the map, minutes count down.
+    //   stale 2 to 10 minutes: the truck stays where it was last seen, marked as such, and the arrival time is HELD
+    //         (worked out from that spot and its time), so it counts down too.
+    //   lost  no spot for 10 minutes, or none since the tap: no truck on the map, only "Arrives about" with the held time.
+    const age = p ? now - Date.parse(p.at) : Infinity;
+    out.signal = age < 2 * 60e3 ? 'live' : age < 10 * 60e3 ? 'stale' : 'lost';
+    if (p) out.seen = p.at;
+    if (home && p && out.signal !== 'lost') {
       const mi = miles(p, home);
       out.miles = Math.round(mi * 10) / 10;
-      out.eta = new Date(now + driveMin(mi) * 60e3).toISOString();
       const startP = st.on_way_at && (await db(env, 'GET', 'positions?route_id=eq.' + st.route_id + '&at=gte.' + enc(st.on_way_at) + '&select=lat,lng&order=at&limit=1'))[0];
       const startMi = startP ? miles(startP, home) : mi;
       out.progress = startMi > 0.05 ? Math.max(0, Math.min(1, 1 - mi / startMi)) : 0.9;
-      out.seen = p.at;
       // Only while we head to this yard: the truck, this home, and the road route between them.
       out.truck = { lat: p.lat, lng: p.lng, heading: p.heading };
       out.home = home;
-      const road = await roadRoute(env, st, p, home);
-      if (road) {
-        out.eta = road.eta;
-        out.polyline = road.polyline;
-        if (road.meters != null) out.miles = Math.round(road.meters / 160.934) / 10;
+      if (out.signal === 'live') {
+        out.eta = new Date(now + driveMin(mi) * 60e3).toISOString();
+        const road = await roadRoute(env, st, p, home);
+        if (road) {
+          out.eta = road.eta;
+          out.polyline = road.polyline;
+          if (road.meters != null) out.miles = Math.round(road.meters / 160.934) / 10;
+        }
+      } else {
+        out.eta = heldEta(st, p, home);
+        if (st.route_polyline) out.polyline = st.route_polyline;
       }
-    } else out.eta = new Date(now + 15 * 60e3).toISOString();
-    if (env.GOOGLE_MAPS_BROWSER_KEY) out.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY;
+    } else if (home) {
+      out.eta = p ? heldEta(st, p, home) : await etaFromTap(env, st, home);
+    }
+    if (out.eta && Date.parse(out.eta) < now) out.late = true;
+    if (!out.eta) delete out.eta;
+    if (env.GOOGLE_MAPS_BROWSER_KEY && out.truck) out.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY;
   }
   if (st.status === 'here') out.arrivedAt = st.arrived_at;
   if (st.status === 'done') { out.doneAt = st.done_at; out.photo = await photoUrl(env, st.photo_path); out.noPhoto = !!st.no_photo; const w = photoWhen(st.photo_path); if (w) { out.photoAt = w.at; out.timeTyped = w.manual; } }
@@ -5064,10 +5112,10 @@ function along(pts, k) {
 async function trackDemo(env) {
   const now = Date.now(), t = (now / 1000) % 180, today = azToday();
   const out = { demo: true, poll: 3, day: today, dayName: DAYS[weekday(today)], scooper: 'Sam', routeLive: true };
-  if (t < 10) return ok(Object.assign(out, { status: 'scheduled', stopsAway: 1, eta: new Date(now + 20 * 60e3).toISOString() }));
+  if (t < 10) return ok(Object.assign(out, { status: 'scheduled', around: '8 AM to 12 PM' }));
   if (t < 130) {
     const road = await demoRoad(env), k = (t - 10) / 120, left = 1 - k;
-    Object.assign(out, { status: 'on_the_way', stopsAway: 1, progress: k, seen: new Date(now).toISOString(), home: DEMO_HOME, truck: along(road.pts, k),
+    Object.assign(out, { status: 'on_the_way', signal: 'live', stopsAway: 1, progress: k, seen: new Date(now).toISOString(), home: DEMO_HOME, truck: along(road.pts, k),
       miles: Math.round(road.meters * left / 160.934) / 10, eta: new Date(now + road.secs * left * 1000).toISOString() });
     if (road.polyline) out.polyline = road.polyline;
     if (env.GOOGLE_MAPS_BROWSER_KEY) out.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY;

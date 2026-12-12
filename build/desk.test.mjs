@@ -511,8 +511,26 @@ console.log('\nThe scooper moves his own yards, and Navigate is the tap (Joe, De
   await db.query('update staff set location_ok_at = now() where id = $1', [rio.id]);
   r = await call('/api/crew/start', 'POST', { wait: true }, rt);
   ok('Start route with the new app: the route is live and yard 1 still waits, with no text', r.status === 200 && r.d.route.status === 'live' && r.d.stops.every((x) => x.status === 'scheduled') && (await db.query(`select count(*)::int as n from messages where stop_id = any($1::bigint[])`, [order0])).rows[0].n === 0, r.d.stops.map((x) => x.status));
-  r = await call('/api/crew/onway', 'POST', { stopId: order0[0] }, rt);
+  r = await call('/api/crew/onway', 'POST', { stopId: order0[0], lat: 33.452, lng: -112.372, accuracy: 9, heading: 90 }, rt);
   const onA = (await db.query(`select count(*)::int as n from messages where stop_id = $1 and kind = 'on_the_way'`, [order0[0]])).rows[0].n;
+  { // The truck link after the tap (Dec 11, 2026): the spot sent with Navigate, then an honest signal and a held time.
+    const code1 = r.d.stops.find((x) => x.id === order0[0]).code;
+    const tapRows = (await db.query('select lat, lng, at from positions where route_id = $1', [routeId])).rows;
+    ok('Navigate saves where the phone was at the tap, after the tap', tapRows.length === 1 && tapRows[0].lat === 33.452 && Date.parse(tapRows[0].at) >= Date.parse((await db.query('select on_way_at from stops where id = $1', [order0[0]])).rows[0].on_way_at), tapRows);
+    let tr = await call('/api/track/' + code1, 'GET');
+    ok('right after the tap the link has the truck, live, with an arrival time', tr.d.status === 'on_the_way' && tr.d.signal === 'live' && tr.d.truck && tr.d.truck.lat === 33.452 && !!tr.d.eta && !tr.d.late, tr.d);
+    await db.query(`update stops set on_way_at = now() - interval '6 minutes' where id = $1`, [order0[0]]);
+    await db.query(`update positions set at = now() - interval '5 minutes' where route_id = $1`, [routeId]);
+    tr = await call('/api/track/' + code1, 'GET');
+    await new Promise((res) => setTimeout(res, 1100));
+    const tr2 = await call('/api/track/' + code1, 'GET');
+    ok('no new spot for 5 minutes (Google Maps on screen): the truck stays where it was seen, marked stale, and the time is held, not pushed out', tr.d.signal === 'stale' && tr.d.truck && tr.d.eta && tr.d.eta === tr2.d.eta && tr.d.seen, [tr.d.signal, tr.d.eta, tr2.d.eta]);
+    await db.query(`update stops set on_way_at = now() - interval '13 minutes' where id = $1`, [order0[0]]);
+    await db.query(`update positions set at = now() - interval '12 minutes' where route_id = $1`, [routeId]);
+    tr = await call('/api/track/' + code1, 'GET');
+    ok('no spot for 12 minutes: no truck on the map, the held time stays, and it says the visit is running behind once that time has passed', tr.d.signal === 'lost' && tr.d.truck === undefined && tr.d.mapsKey === undefined && !!tr.d.eta && tr.d.late === true, tr.d);
+    await db.query(`delete from positions where route_id = $1`, [routeId]);
+  }
   ok('Navigate on yard 1: it is on the way' + (OLD ? '' : ', and that customer gets one on the way text'), r.d.stops.find((x) => x.id === order0[0]).status === 'on_the_way' && onA === (OLD ? 0 : 1), onA);
   r = await call('/api/crew/onway', 'POST', { stopId: order0[0] }, rt);
   ok('Navigate again (back from the map): no second text', (await db.query(`select count(*)::int as n from messages where stop_id = $1 and kind = 'on_the_way'`, [order0[0]])).rows[0].n === onA);
@@ -524,6 +542,8 @@ console.log('\nThe scooper moves his own yards, and Navigate is the tap (Joe, De
   r = await call('/api/track/' + a.code, 'GET');
   ok('yard 1\'s truck link no longer shows the truck', r.status === 200 && r.d.status === 'scheduled' && r.d.truck === undefined, r.d.status);
   r = await call('/api/crew/onway', 'POST', { stopId: order0[3] }, rt);
+  { const tr = await call('/api/track/' + r.d.stops.find((x) => x.id === order0[3]).code, 'GET');
+    ok('a tap with no spot at all: the link says on the way with no truck and makes up no time (no yard done yet, no truck start set)', tr.d.status === 'on_the_way' && tr.d.signal === 'lost' && tr.d.truck === undefined && tr.d.eta === undefined, tr.d); }
   r = await call('/api/crew/arrive', 'POST', { stopId: order0[3] }, rt);
   r = await call('/api/crew/order', 'POST', { next: order0[2] }, rt);
   ok('Do next while he is in a yard: refused in plain words', r.status === 409 && /Finish the yard/.test(r.d.error), r);
