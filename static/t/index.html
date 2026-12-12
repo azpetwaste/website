@@ -10,7 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
 <style>
-/* The customer's truck link (Dec 11, 2026 look, row C of the redesign). Customers are often older: nothing they read is
+/* The customer's truck link (Dec 11, 2026 look, row C of the redesign). Streets on the map are a little brighter than
+   before so they can be read. Customers are often older: nothing they read is
    under 15 px and every button is 52 px tall or more. One job per screen, the phone number always one tap away. */
 :root{--ink:#FFF;--soft:#C9CCD6;--mute:#9BA0B2;--dim:#2A2F3E;--panel:#12151F;--line:rgba(255,255,255,.12);--accent:#FF4A1C;--ok:#3DDC97;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
@@ -182,16 +183,16 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
   var gm = { el: null, map: null, truck: null, halo: null, home: null, line: null, glow: null, anim: null, pos: null, ready: null, fitted: false, key: '', live: null };
   var DARK = [
     { elementType: 'geometry', stylers: [{ color: '#0b0d14' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#7a8096' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#a3a9bb' }] },
     { elementType: 'labels.text.stroke', stylers: [{ color: '#0b0d14' }] },
     { featureType: 'poi', stylers: [{ visibility: 'off' }] },
     { featureType: 'transit', stylers: [{ visibility: 'off' }] },
     { featureType: 'landscape.man_made', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1a1f2e' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#262d40' }] },
     { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'simplified' }] },
     { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#232a3d' }] },
-    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#2c3450' }] },
+    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#333c55' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3f4a69' }] },
     { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#05070f' }] },
     { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
     { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] }
