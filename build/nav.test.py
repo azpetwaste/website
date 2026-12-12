@@ -41,7 +41,7 @@ def watch(page, label):
 
 def state(page):
     return page.evaluate("""() => ({
-        h2: (document.querySelector('.daynav h2') || {}).textContent || '',
+        h2: (document.querySelector('.wk button.on') || {}).getAttribute ? document.querySelector('.wk button.on').getAttribute('data-goto') : '',
         tab: (document.querySelector('.tab.on') || {}).textContent || '',
         back: !!document.getElementById('bk'),
         drawer: !!document.querySelector('.drawer'), sheet: !!document.querySelector('.sheet'),

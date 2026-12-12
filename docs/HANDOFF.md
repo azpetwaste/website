@@ -1438,3 +1438,8 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
 - `static/t/index.html` rebuilt (row C look). `static/crew/index.html`: `sendPos`, `watchGps`, a spot as the app leaves and comes back, Navigate sends the spot.
 - Video rebuilt again (new customer screen, one voice line). `docs/video/maps_shim.js` draws markers, arrows and paths and takes `fitBounds` padding as an object.
 - **For the website session:** nothing of yours changed. `/t/` is still served by the worker, with no new outside host.
+
+## Dec 11, 2026, night: office revamp of the crew app (live)
+- `static/crew/index.html` only, plus the video and the training page. Light look for every screen, `phead`, `.panel`, `.avatar`, grouped rail (`GROUPS`), `BRAND`. No server change.
+- `build/nav.test.py` reads the open day from the day strip (`.wk button.on`), since the Schedule has no h2 any more.
+- **For the website session:** nothing of yours changed.

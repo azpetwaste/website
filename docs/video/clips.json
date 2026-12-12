@@ -72,6 +72,14 @@
   "screen": "s17.png"
  },
  {
+  "title": "Customers",
+  "screen": "s18.png"
+ },
+ {
+  "title": "Everything else is in More",
+  "screen": "s19.png"
+ },
+ {
   "title": "",
   "screen": "card"
  }

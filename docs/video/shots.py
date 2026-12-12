@@ -50,9 +50,10 @@ async def main():
             if not toast: await pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())")
             # Texts send on their own on the live site (Twilio is on), so the "Send text" row of the demo is not shown.
             await pg.evaluate("document.querySelectorAll('.sendrow').forEach(t => t.remove())")
+            await pg.evaluate("document.querySelectorAll('[data-vring]').forEach(e => { e.style.outline = ''; e.removeAttribute('data-vring'); })")
             if ring:
                 found = await pg.evaluate("""([s, c]) => { var e = document.querySelector(s); if (!e) return false;
-                  e.style.outline = '5px solid ' + c; e.style.outlineOffset = '4px'; e.style.borderRadius = e.style.borderRadius || '14px'; return true; }""", [ring, RING])
+                  e.setAttribute('data-vring', '1'); e.style.outline = '5px solid ' + c; e.style.outlineOffset = '4px'; e.style.borderRadius = e.style.borderRadius || '14px'; return true; }""", [ring, RING])
                 if not found: print('  no ring for', ring)
             await pg.screenshot(path=os.path.join(OUT, 's%02d.png' % n)); print('shot', n)
         async def dump(tag):
@@ -63,8 +64,16 @@ async def main():
         async def consent():
             if await pg.query_selector('.sheet #qy'): await pg.click('.sheet #qy'); await pg.wait_for_timeout(800)
 
-        # 17 the office: the Schedule, as before
-        await shot(17, 900)
+        # 17 the office: the Schedule is home (the Dec 11, 2026 revamp)
+        await pg.wait_for_timeout(900); await into('[data-preopen]', 420)
+        await shot(17, 100, ring='[data-preopen]')
+        # 18 Customers: search, then tap a house
+        await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200); await top()
+        await shot(18, 300, ring='#q')
+        # 19 More: Leads, Team, Money, Health
+        await pg.click('#mo'); await pg.wait_for_timeout(500)
+        await shot(19, 200)
+        await pg.click('.sheet [data-k="x"]'); await pg.wait_for_timeout(300)
         # 1 the scooper's day: My route before Start route
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(2500); await top(); await dump('ready'); await shot(1, 900)
         # 2 Change the order: the arrows and Do next
