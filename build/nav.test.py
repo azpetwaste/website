@@ -47,7 +47,7 @@ def state(page):
         drawer: !!document.querySelector('.drawer'), sheet: !!document.querySelector('.sheet'),
         plan: /Plan the week|Back to the schedule/i.test((document.querySelector('.wrap') || document.body).innerText) && !document.querySelector('.wk'),
         wide: document.documentElement.scrollWidth > window.innerWidth + 1,
-        toast: (document.querySelector('.toast') || {}).textContent || '', url: location.pathname + location.search + location.hash })""")
+        toast: ([...document.querySelectorAll('.toast')].pop() || {}).textContent || '', url: location.pathname + location.search + location.hash })""")
 
 
 def tab(page, name):
@@ -165,16 +165,38 @@ try:
 
             # My route inside the office: a full yard still works with the new header.
             tab(page, 'My route'); page.wait_for_timeout(500)
+            ok('My route uses the Daylight look, with Office at the top to go back', page.evaluate("() => document.body.classList.contains('sun')") and page.query_selector('#bk') is not None)
             page.click('[data-a="start"]'); page.wait_for_timeout(700)
             if page.query_selector('.sheet #qy'):
                 page.click('#qy'); page.wait_for_timeout(600)
+            ok('Start route starts the day, not the first house: the first yard waits for Navigate', page.query_selector('[data-nav]') is not None and 'Kai can see' not in page.inner_text('#app'))
+            with ctx.expect_page() as pop:
+                page.click('[data-nav]')
+            pop.value.close(); page.wait_for_timeout(900)
+            ok('Navigate opens the map and starts that house (the customer can see the truck)', 'can see your truck' in page.inner_text('#app'), page.inner_text('#app')[:200])
             page.click('[data-a="arrive"]'); page.wait_for_timeout(500)
+            ok('the photo button waits for the boxes', page.query_selector('[data-a="tophoto"]') is None)
             for k in page.evaluate("() => [...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
                 page.click('[data-ck="%s"]' % k); page.wait_for_timeout(120)
+            page.click('[data-a="tophoto"]'); page.wait_for_timeout(400)
             page.click('[data-a="photo"]'); page.wait_for_timeout(1800)
             page.wait_for_timeout(1500)
             txt = page.inner_text('#app')
-            ok('a yard still runs start to photo to the next yard', 'YARD 2 OF' in txt.upper(), txt[100:260])
+            ok('a finished yard shows Yard 1 done and the next house', 'YARD 1 DONE' in txt.upper() and page.query_selector('[data-a="nexthouse"]') is not None, txt[:260])
+            page.click('[data-a="nexthouse"]'); page.wait_for_timeout(700)
+            txt = page.inner_text('#app')
+            ok('Next house goes to yard 2', 'YARD 2 OF' in txt.upper(), txt[100:260])
+            page.click('[data-a="yards"]'); page.wait_for_timeout(300)
+            page.click('[data-o="edit"]'); page.wait_for_timeout(300)
+            before = page.evaluate("() => [...document.querySelectorAll('.yrow .ytap .a')].map(b => b.textContent)")
+            dn = page.query_selector('[data-o="down"]')
+            ok('Change the order shows arrows on the yards that wait', dn is not None)
+            if dn:
+                dn.click(); page.wait_for_timeout(700)
+                after = page.evaluate("() => [...document.querySelectorAll('.yrow .ytap .a')].map(b => b.textContent)")
+                ok('an arrow moves a yard and says what it costs in driving', after != before and 'driving' in state(page)['toast'].lower(), state(page)['toast'])
+                page.click('[data-o="best"]'); page.wait_for_timeout(700)
+                ok('Use the app\'s best order puts it back', 'best order' in state(page)['toast'].lower(), state(page)['toast'])
             page.go_back(); page.wait_for_timeout(350)
             ok('back from My route is the Schedule, and the route is not lost', state(page)['tab'].startswith('Schedule'))
 

@@ -458,6 +458,90 @@ ok('can\'t service recorded', r.d.stops.find((s) => s.id === patStop.id).status 
 r = await call('/api/crew/end', 'POST', {}, mt);
 ok('route closed', r.d.route.status === 'done');
 
+console.log('\nThe scooper moves his own yards, and Navigate is the tap (Joe, Dec 11, 2026)');
+{
+  r = await call('/api/office/team', 'POST', { name: 'Rio Route', email: 'rio@example.com', phone: '623-555-0177', role: 'scooper' }, owner);
+  const rio = r.d.team.find((t) => t.email === 'rio@example.com');
+  const pts = [[33.440, -112.360], [33.460, -112.380], [33.445, -112.365], [33.470, -112.390], [33.450, -112.370]];
+  const ids = [];
+  for (let i = 0; i < pts.length; i++) {
+    const id = await authUser('rio' + i + '@example.com'); ids.push(id);
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, service_day, scooper_id, lat, lng) values ($1,$2,$3,$4,$5,'85338','goodyear','week',2,'active',true,$6,$7,$8,$9)`,
+      [id, 'rio' + i + '@example.com', 'Rio Yard ' + i, '62355502' + (60 + i), (100 + i) + ' W Order St', wd, rio.id, pts[i][0], pts[i][1]]);
+    if (!OLD) await db.query(`update public.customers set service_time = '09:00' where id = $1`, [id]);
+  }
+  await call('/api/office/plan', 'POST', { date: today }, owner);
+  codes['rio@example.com'] = '123456';
+  await call('/api/staff/code', 'POST', { email: 'rio@example.com' });
+  const rt = (await call('/api/staff/verify', 'POST', { email: 'rio@example.com', code: '123456' })).d.session.access_token;
+  r = await call('/api/crew/today', 'GET', null, rt);
+  ok('Rio has his five yards, in the app\'s order, and no hand order yet', r.status === 200 && r.d.stops.length === 5 && r.d.hand === false, { n: r.d.stops && r.d.stops.length, hand: r.d.hand });
+  const order0 = r.d.stops.map((x) => x.id);
+  const routeId = r.d.route.id;
+
+  // Who may move what.
+  r = await call('/api/crew/order', 'POST', { down: order0[0] });
+  ok('nobody signed in: refused', r.status === 401, r.status);
+  r = await call('/api/crew/order', 'POST', { down: order0[0] }, mt);
+  ok('another scooper cannot move Rio\'s yards', r.status === 404 && (await db.query('select position from stops where id = $1', [order0[0]])).rows[0].position === 1, r.d);
+  for (const bad of [{ down: 'abc' }, { down: '1 or 1=1' }, { up: -5 }, { next: { id: order0[0] } }, {}]) {
+    r = await call('/api/crew/order', 'POST', bad, rt);
+    if (r.status !== 404) { ok('a made up yard id is refused: ' + JSON.stringify(bad), false, r); break; }
+  }
+  for (const raw of ['', 'null', '7', '"down"', '[1,2]']) {
+    const res = await worker.fetch(new Request('https://arizonapetwaste.com/api/crew/order', { method: 'POST', body: raw || undefined, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + rt } }), env, ctx);
+    if (res.status !== 404) { ok('a body that is not a yard is refused without a crash: ' + JSON.stringify(raw), false, res.status); break; }
+  }
+  ok('made up and broken yard ids are refused with no change', (await call('/api/crew/today', 'GET', null, rt)).d.stops.map((x) => x.id).join() === order0.join());
+
+  // Before the day starts: the arrows.
+  r = await call('/api/crew/order', 'POST', { down: order0[0] }, rt);
+  ok('down: yard 1 and yard 2 swap, and the answer says what it does to the drive', r.status === 200 && r.d.stops[0].id === order0[1] && r.d.stops[1].id === order0[0] && r.d.order.kind === 'down' && typeof r.d.order.addMin === 'number' && r.d.hand === true, r.d.order);
+  r = await call('/api/crew/order', 'POST', { up: order0[1] }, rt);
+  ok('up on the first yard does nothing', r.status === 200 && r.d.stops[0].id === order0[1]);
+  const handOrder = r.d.stops.map((x) => x.id);
+  r = await call('/api/office/day?date=' + today + '&build=1', 'GET', null, owner);
+  r = await call('/api/crew/today', 'GET', null, rt);
+  ok('the office opening the day does not undo his order', r.d.stops.map((x) => x.id).join() === handOrder.join(), r.d.stops.map((x) => x.id));
+  r = await call('/api/crew/order', 'POST', { best: true }, rt);
+  ok('"Use the app\'s best order" goes back to the app\'s order and clears the hand order', r.status === 200 && r.d.order.best === true && r.d.hand === false && r.d.stops.map((x) => x.id).join() === order0.join(), r.d.stops.map((x) => x.id));
+  ok('no text went out for any of that', (await db.query(`select count(*)::int as n from messages where stop_id = any($1::bigint[])`, [order0])).rows[0].n === 0);
+
+  // Start route now only starts the day. Navigate (onway) is the tap for each house, yard 1 included.
+  await db.query('update staff set location_ok_at = now() where id = $1', [rio.id]);
+  r = await call('/api/crew/start', 'POST', { wait: true }, rt);
+  ok('Start route with the new app: the route is live and yard 1 still waits, with no text', r.status === 200 && r.d.route.status === 'live' && r.d.stops.every((x) => x.status === 'scheduled') && (await db.query(`select count(*)::int as n from messages where stop_id = any($1::bigint[])`, [order0])).rows[0].n === 0, r.d.stops.map((x) => x.status));
+  r = await call('/api/crew/onway', 'POST', { stopId: order0[0] }, rt);
+  const onA = (await db.query(`select count(*)::int as n from messages where stop_id = $1 and kind = 'on_the_way'`, [order0[0]])).rows[0].n;
+  ok('Navigate on yard 1: it is on the way' + (OLD ? '' : ', and that customer gets one on the way text'), r.d.stops.find((x) => x.id === order0[0]).status === 'on_the_way' && onA === (OLD ? 0 : 1), onA);
+  r = await call('/api/crew/onway', 'POST', { stopId: order0[0] }, rt);
+  ok('Navigate again (back from the map): no second text', (await db.query(`select count(*)::int as n from messages where stop_id = $1 and kind = 'on_the_way'`, [order0[0]])).rows[0].n === onA);
+
+  // While driving to yard 1 he picks yard 4.
+  r = await call('/api/crew/order', 'POST', { next: order0[3] }, rt);
+  const sa = r.d.stops, a = sa.find((x) => x.id === order0[0]);
+  ok('Do next while driving: yard 4 is first, yard 1 waits again right behind it', r.status === 200 && sa[0].id === order0[3] && sa[0].status === 'scheduled' && sa[1].id === order0[0] && a.status === 'scheduled' && r.d.order.back === order0[0], sa.map((x) => [x.id, x.status]));
+  r = await call('/api/track/' + a.code, 'GET');
+  ok('yard 1\'s truck link no longer shows the truck', r.status === 200 && r.d.status === 'scheduled' && r.d.truck === undefined, r.d.status);
+  r = await call('/api/crew/onway', 'POST', { stopId: order0[3] }, rt);
+  r = await call('/api/crew/arrive', 'POST', { stopId: order0[3] }, rt);
+  r = await call('/api/crew/order', 'POST', { next: order0[2] }, rt);
+  ok('Do next while he is in a yard: refused in plain words', r.status === 409 && /Finish the yard/.test(r.d.error), r);
+  r = await call('/api/crew/order', 'POST', { down: order0[3] }, rt);
+  ok('a yard he is in cannot move', r.status === 400 && /waiting/.test(r.d.error), r.d);
+  r = await call('/api/crew/order', 'POST', { down: order0[0] }, rt);
+  ok('a yard that waits still moves while he is in another one', r.status === 200 && r.d.stops.find((x) => x.status === 'here').id === order0[3], r.d.order);
+  // Take Rio and his yards out again, so the counts in the tests after this block do not change.
+  await db.query(`delete from settings where key like 'hand:%' or key like 'order:%'`);
+  await db.query(`delete from messages where stop_id = any($1::bigint[])`, [order0]);
+  await db.query(`delete from positions where route_id = $1`, [routeId]);
+  await db.query(`delete from stops where route_id = $1`, [routeId]);
+  await db.query(`delete from routes where id = $1`, [routeId]);
+  await db.query(`delete from customers where id = any($1::uuid[])`, [ids]);
+  await db.query(`update staff set active = false where id = $1`, [rio.id]);
+}
+
+
 console.log('\nTexts and office');
 r = await call('/api/office/texts', 'GET', null, owner);
 ok('with no Twilio settings the texts wait for the business phone: the done text. The unsent on the way text left the list when the yard was done', r.d.texts.map((x) => x.kind).sort().join() === 'done' && r.d.twilio === false && r.d.test === null, r.d.texts.map((x) => x.kind));
@@ -889,7 +973,8 @@ else {
   Object.assign(env, { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'twilio_token_test', TWILIO_MESSAGING_SERVICE_SID: 'MGtest', RESEND_API_KEY: 're_test', CRON_SECRET: 'cron-secret-for-tests-1234', SMS_HOURS: '0-24', ONE_TEXT: 'off' }); // ONE_TEXT off: these checks are about the day text itself. The one text rule has its own checks at the end.
   const settle = async () => { while (waits.length) await Promise.all(waits.splice(0)); };
   const mailsTo = (to) => mailBodies.map((b) => { try { return JSON.parse(b); } catch (e) { return null; } }).flat().filter((m) => m && [].concat(m.to).includes(to));
-  const msgs = async (cidX) => (await db.query('select * from public.messages where customer_id = $1 order by id', [cidX])).rows;
+  // Texts only. Since Nov 30, 2026 the schedule emails are written to messages too (channel email, logMail).
+  const msgs = async (cidX, all) => (await db.query("select * from public.messages where customer_id = $1" + (all ? '' : " and channel = 'sms'") + " order by id", [cidX])).rows;
   const twSign = (url, params) => crypto.createHmac('sha1', env.TWILIO_AUTH_TOKEN).update(url + Object.keys(params).sort().map((k) => k + params[k]).join('')).digest('base64');
   const tw = async (pathname, params, sig) => {
     const url = 'https://arizonapetwaste.com' + pathname;
@@ -1154,7 +1239,7 @@ else {
   w = await tw('/api/twilio/status', { MessageSid: doneTxt.sid, MessageStatus: 'undelivered', ErrorCode: '30003' });
   w = await tw('/api/twilio/status', { MessageSid: doneTxt.sid, MessageStatus: 'undelivered', ErrorCode: '30003' });
   const fb = mailsTo('today@example.com').slice(m0);
-  rows = await msgs(todayC);
+  rows = await msgs(todayC, true);
   ok('the done text did not reach the phone: the gate photo goes by email, once', fb.length === 1 && fb[0].subject === 'Your yard is done. Here is your gate photo.' && fb[0].text.includes('https://arizonapetwaste.com/t/' + stop.code)
     && rows.filter((x) => x.kind === 'done' && x.channel === 'email' && x.status === 'sent').length === 1, fb.map((x) => x.subject));
   const failedRow = rows.find((x) => x.kind === 'done' && x.channel === 'sms');
@@ -1212,7 +1297,9 @@ else {
   const keep = { a: env.TWILIO_ACCOUNT_SID };
   const mBefore0 = mailsTo('joe-test@example.com').length;
   delete env.TWILIO_ACCOUNT_SID; t0 = TW.sent.length;
-  r = await call('/api/office/customer', 'POST', { id: joe, service_day: otherDay }, owner);
+  // A day Joe is not on now: the rebuilt week above can put him on otherDay (on a Friday it is Monday, Goodyear's day).
+  const joeDay = (await db.query('select service_day from public.customers where id = $1', [joe])).rows[0].service_day;
+  r = await call('/api/office/customer', 'POST', { id: joe, service_day: joeDay === otherDay ? (otherDay + 1) % 7 : otherDay }, owner);
   ok('with no Twilio settings the customer card tells nobody about a day and time', TW.sent.length === t0 && r.d.told.off === true && r.d.told.mailed === false && mailsTo('joe-test@example.com').length === mBefore0, r.d.told);
   r = await call('/api/office/text/send', 'POST', { id: first1.id }, owner);
   ok('and "Resend text" says to send it by hand', r.status === 400 && /by hand/.test(r.d.error), r.d);
@@ -1272,7 +1359,7 @@ else {
   ok('the visits are on the Schedule for those days, with no button to press', st1.length === 2 && st2.length === 1 && st2[0].customer_id === pB, [st1.length, st2.length]);
   const tA = (ra.service_time || '').slice(0, 5), tC = (rc.service_time || '').slice(0, 5);
   ok('the route for that day runs in time order', (mins(tA) < mins(tC)) === (st1[0].customer_id === pA), [tA, tC, st1.map((x) => x.position)]);
-  const aTexts = TW.sent.filter((x) => x.to === '+16235550301').slice(-2).map((x) => x.body), aMsgs = await msgs(pA);
+  const aTexts = TW.sent.filter((x) => x.to === '+16235550301').slice(-2).map((x) => x.body), aMsgs = await msgs(pA, true);
   ok('test mode: the customer on the test list gets the day and time by text and by email', aTexts.some((b) => /Your service day is \w+, \d+ [AP]M to \d+ [AP]M/.test(b)) && mailsTo('pre-a@example.com').some((m) => /Your service day is/.test(m.subject)), aTexts);
   ok('and, since the evening run has gone by, the night before text and email for tomorrow', aTexts.some((b) => /We will be there tomorrow/.test(b)) && mailsTo('pre-a@example.com').some((m) => /^We will be there tomorrow, \d+ [AP]M to \d+ [AP]M$/.test(m.subject) && /between/.test(m.text) && /arizonapetwaste\.com\/t\//.test(m.text)) && r.d.done.night && r.d.done.night.emailed >= 1, r.d.done.night);
   ok('the night before email is in the log, once', aMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'email' && m.status === 'sent').length === 1 && aMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'sms').length === 1, aMsgs.map((m) => m.kind + ' ' + m.channel));
@@ -1287,9 +1374,9 @@ else {
   await settle();
   ok('a house added to a day that has yards goes after the last one, and nobody already set is moved', r.status === 200 && (await row(pA)).service_time.slice(0, 5) === tA && mins((await row(pD)).service_time.slice(0, 5)) > Math.max(mins(tA), mins(tC)), [(await row(pD)).service_time, tA, tC]);
   ok('a customer who said no to texts gets the email and no text', mailsTo('pre-d@example.com').length - mc === 1 && TW.sent.filter((x) => x.to === '+16235550304').length === tc && !(await msgs(pD)).some((m) => m.channel === 'sms'));
-  ok('before the evening run, confirming sends no night before message: the evening run does that', r.d.done.night === null && !(await msgs(pD)).some((m) => m.kind === 'night_before'), r.d.done);
+  ok('before the evening run, confirming sends no night before message: the evening run does that', r.d.done.night === null && !(await msgs(pD, true)).some((m) => m.kind === 'night_before'), r.d.done);
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
-  const dMsgs = await msgs(pD);
+  const dMsgs = await msgs(pD, true);
   ok('the evening run sends the night before email to a customer with no texts too', r.status === 200 && r.d.emailed >= 1 && dMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'email').length === 1 && mailsTo('pre-d@example.com').some((m) => /^We will be there tomorrow/.test(m.subject)), r.d);
   r = await call('/api/office/preplan', 'POST', { dates: [tomorrow] }, owner);
   ok('a planned house is off the waiting list, so a second plan does not touch it', !r.d.days[0].yards.some((y) => mine4.includes(y.id)));

@@ -1424,3 +1424,11 @@ Evie's check-in (Dec 8) saw Meta pixel stats of 12 StartTrial and 12 Subscribe f
 - Not changed: Skip, "Give this yard to" and "Change this visit's time" in the yard menu still need a visit that has not been arrived at. The move is still office and owner only (a person whose role is scooper gets 403).
 - Tests: `build/desk.test.mjs`, "A yard that has started can still move to another day". With no Postgres server on the machine it runs against PGlite: `npm i @electric-sql/pglite @electric-sql/pglite-socket pg` in a scratch folder, start a `PGLiteSocketServer` on a port, and set `DATABASE_URL` and `NODE_PATH`.
 
+
+## Dec 11, 2026: Field App, the Daylight route screens, Navigate is the tap, `/api/crew/order` (live on Joe's "push it live")
+Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every house gets its own start tap, The scooper changes the order, The Daylight look).
+- `worker.js`: `crewStart` takes `wait` (start the day only). New `crewOrder` and `POST /api/crew/order` (next, up, down, best). `reorderRoute` skips a route with a hand order (`hand:day:route` in settings) unless forced. `crewToday` answers `hand`. Nothing new is sent to customers.
+- `static/crew/index.html`: the route screens rewritten (`viewRoute` and the views under it, `navTap`, `navCheck`, `orderAct`, `sheetYard`), `body.sun` styles, the demo's first yard has a time and its sample photo gets the date stamp.
+- Tests: `build/nav.test.py` (new route flow), `build/desk.test.mjs` (a block for `crewOrder`; and two old checks fixed: `msgs` counts texts only now that schedule emails are logged in `messages`, and the no Twilio check picks a day Joe is not already on, since on a Friday the rebuilt week puts him on Monday).
+- Video and training page rebuilt.
+- **For the website session:** no public page, price, Stripe or sign up change. The settings table now also holds rows named `hand:...`: leave them, they clear themselves after a week.

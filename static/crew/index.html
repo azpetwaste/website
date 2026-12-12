@@ -169,6 +169,95 @@ table.t tr.click:hover td{background:var(--bg2)}
   .toast{bottom:28px}
   .homecta{grid-template-columns:repeat(2,minmax(0,320px))}
 }
+
+/* Daylight (Dec 11, 2026). Joe: "Let's do the built for the sun. One job per screen... super easy to understand." The
+   scooper's route screens are light with thick black lines, so they read outside in the Arizona sun. body.sun is on
+   while a route screen is open. The office screens keep the dark look. */
+html:has(body.sun){background:#F3F1EC}
+body.sun{--bg:#F3F1EC;--bg2:#FFFFFF;--bg3:#E9E6DF;--ink:#0B0D12;--mute:#4E5462;--dim:#6B6F7A;--line:#D5D1C8;--ok:#0B7A53;--warn:#8A5300;--bad:#C62828;color-scheme:light;background:#F3F1EC;color:#0B0D12}
+body.sun header.bar{background:#fff;border-bottom:2px solid var(--ink)}
+body.sun .bk{background:#fff;border:2px solid var(--ink)}
+body.sun .out{color:var(--ink)}
+body.sun .btn{border:2px solid var(--ink)}
+body.sun .btn:disabled{background:var(--bg);border:2px dashed #A9A498;color:var(--mute)}
+body.sun .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+body.sun .btn.dark{background:var(--ink);color:#fff}
+body.sun .link{color:var(--ink);font-weight:700}
+body.sun .card,body.sun .fold{background:#fff;border:2px solid var(--ink)}
+body.sun .fold{gap:10px}body.sun .fold>span{flex:none;white-space:nowrap;font-weight:600;color:var(--mute)}
+@media (max-width:380px){body.sun .fold{font-size:16px;padding:0 12px}body.sun .fold>span{font-size:15px}}
+body.sun .note{background:#fff;border:2px solid var(--ink);border-left:8px solid var(--warn)}
+body.sun .note.red{border-left-color:var(--bad)}body.sun .note.mine{border-left-color:var(--dim)}
+body.sun .check{background:#fff;border:2px solid var(--ink)}
+body.sun .check i{border-radius:8px;border-color:var(--ink)}
+body.sun .check.on{background:#DDF3E8;border-color:var(--ok)}
+body.sun .check.on i{background:var(--ok);border-color:var(--ok);color:#fff}
+body.sun .dock{background:#fff;border-top:2px solid var(--ink);margin:18px -16px 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+body.sun .toast{background:var(--ink);color:#fff;top:calc(66px + env(safe-area-inset-top));bottom:auto}
+body.sun .sheet{background:rgba(11,13,18,.45)}
+body.sun .sheet .pane{border:2px solid var(--ink);border-bottom:0}
+body.sun input.f,body.sun textarea.f{background:#fff;border:2px solid var(--ink)}
+body.sun .sendrow{background:#fff;border:2px solid #B8320F;color:#B8320F}
+.sendrow span:last-child{white-space:nowrap;flex:none}
+.newapp .btn{white-space:nowrap}
+body.sun .shot{border:2px solid var(--ink);max-height:52vh;width:auto;max-width:100%;margin:12px auto 0;object-fit:contain;background:#0B0D12}
+body.sun .rscreen{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr, 56px));min-height:calc(100dvh - var(--hdr, 56px))}
+body.sun .rscreen>.rbody{flex:1 0 auto}
+body.sun .tag.acc{color:#B8320F}
+.dsub{margin:8px 0 0;text-align:center;font-size:15px;color:var(--mute)}
+.h1{font-size:38px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:4px 0 0}
+.h1.sm{font-size:24px;line-height:1.2;letter-spacing:-.015em;margin-top:12px}
+.addr{font-size:34px;line-height:1.08;letter-spacing:-.03em;font-weight:800;margin:8px 0 0;overflow-wrap:anywhere}
+.addr.sm{font-size:26px;margin-top:14px}
+.who{font-size:17px;margin:6px 0 0;color:#2A2F3A}
+.lead{margin:20px 0 8px;font-size:16.5px;font-weight:800}
+.back{display:inline-flex;align-items:center;padding:8px 0 0;min-height:48px;text-decoration:none;font-size:17px;font-weight:800;color:var(--ink)}
+.sbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px}
+.sbar span{min-height:48px;border-radius:12px;border:2px solid #CFCAC0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:700;color:var(--mute)}
+.sbar b{font-family:var(--mono)}.sbar .on{background:var(--ink);border-color:var(--ink);color:#fff}.sbar .was{background:#DDF3E8;border-color:#DDF3E8;color:#08593D}
+.strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:12px;min-height:48px;padding:10px 14px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.3}
+.strip i{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor}
+.strip.ok{background:#DDF3E8;color:#08593D}.strip.wait{background:#FFF1D0;color:#5C3A00}
+.strip>span{flex:1 1 0;min-width:0}.strip .link{margin-left:auto;padding:0;min-height:44px;color:inherit}
+.ycard{background:#fff;border:2px solid var(--ink);border-radius:18px;padding:16px 18px;margin-top:12px}
+.yhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:15px;font-weight:700}
+.gchip{display:inline-flex;align-items:center;gap:10px;margin-top:12px;padding:6px 12px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px}
+.gchip b{font-family:var(--mono);font-size:22px}.gchip.none{background:var(--bg3);color:var(--ink)}
+.gband{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:92px;padding:0 20px;border-radius:18px;background:var(--ink);color:#fff}
+.gband span{font-size:17px;font-weight:700}.gband b{font-family:var(--mono);font-size:54px;font-weight:700;letter-spacing:.05em;color:#FFB59E;line-height:1}
+.gband.none b{font-family:inherit;font-size:20px;letter-spacing:0;color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.tiles div{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;min-width:0}
+.tiles span{display:block;font-size:13.5px;font-weight:700;color:var(--mute)}
+.tiles b{display:block;font-size:22px;font-weight:800;margin-top:2px;line-height:1.15}
+.mapbox{margin-top:12px;border:2px solid var(--ink);border-radius:16px;overflow:hidden}
+.ohead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}
+.ohead b{font-size:17px}.ohead .btn{min-height:48px;font-size:15.5px;padding:4px 14px}
+.yrows{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.yrow{background:#fff;border:2px solid #D5D1C8;border-radius:14px}
+.yrow.first{border-color:var(--ink)}
+.ytap{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.ytap .n{width:34px;height:34px;border-radius:10px;background:var(--bg3);display:grid;place-items:center;font-family:var(--mono);font-size:15px;font-weight:700;flex:0 0 34px}
+.yrow.first .n{background:var(--accent)}
+.ytap .yt{flex:1;min-width:0}.ytap .a{display:block;font-size:17.5px;font-weight:800;line-height:1.25}.ytap .s{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.ytap .chev{font-size:22px;color:var(--mute)}
+.octl{display:grid;grid-template-columns:60px 60px 1fr;gap:8px;padding:0 12px 12px}
+.octl .ib{min-height:48px;background:var(--bg);border:2px solid var(--ink);border-radius:12px;font-size:18px;font-weight:800;color:var(--ink)}
+.donep{margin:0 -16px;padding:24px 20px 20px;background:#DDF3E8;border-bottom:2px solid var(--ink)}
+.donep.bad{background:#FDE7E7}
+.donep .ic{width:56px;height:56px;border-radius:16px;background:var(--ok);display:grid;place-items:center}
+.donep.bad .ic{background:var(--bad)}
+.donep .h1{margin-top:12px}.donep .dp{margin:4px 0 0;font-size:16px}
+.donep ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;font-size:16px;font-weight:700;color:#08593D}
+.donep.bad ul{color:#8A1C1C}
+.rtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.rtile{min-height:112px;padding:14px;border-radius:16px;background:#fff;border:2px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;font-size:18px;font-weight:800;cursor:pointer;color:var(--ink)}
+.rtile svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rtile.on{background:#FFE3D9;border:3px solid var(--accent)}
+.newapp{margin-top:14px;padding:16px;border-radius:16px;background:#FFF1D0;border:2px solid var(--ink)}
+.newapp b{font-size:19px}.newapp p{margin:4px 0 12px;font-size:15.5px}
+.gatepic{display:block;width:100%;height:auto;margin-top:12px;border-radius:18px;border:2px solid var(--ink)}
+@media (max-width:380px){.h1{font-size:32px}.addr{font-size:28px}.gband b{font-size:44px}.tiles b{font-size:20px}}
 </style>
 </head>
 <body>
@@ -283,19 +372,20 @@ table.t tr.click:hover td{background:var(--bg2)}
       Object.assign(s, r.session); save(s); return s.access_token;
     } catch (e) { if (e.status === 401) signOut(); return null; }
   }
-  async function raw(method, path, body, t) {
+  // keep: the request goes on even if the page is put to sleep right after (Navigate opens the map app). Small bodies only.
+  async function raw(method, path, body, t, keep) {
     var headers = { 'content-type': 'application/json' };
     if (t) headers.authorization = 'Bearer ' + t;
-    var r = await fetch(path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined });
+    var r = await fetch(path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keep });
     var d = null; try { d = await r.json(); } catch (e) { }
     if (!r.ok) { var e = new Error((d && d.error) || 'Something went wrong. Try again.'); e.status = r.status; e.code = d && d.code; throw e; }
     return d || {};
   }
-  async function api(method, path, body) {
+  async function api(method, path, body, keep) {
     if (DEMO) return demoApi(method, path, body || {});
     var t = await token();
     if (!t) { signOut(); throw new Error('Please sign in again.'); }
-    try { return await raw(method, path, body, t); }
+    try { return await raw(method, path, body, t, keep); }
     catch (e) { if (e.status === 401) signOut(); throw e; }
   }
   function signOut() { if (DEMO) { location.href = '/crew/'; return; } try { localStorage.removeItem(KEY); } catch (e) { } stopGps(); S.view = 'signin'; render(); }
@@ -321,7 +411,7 @@ table.t tr.click:hover td{background:var(--bg2)}
         plan: i % 10 === 0 ? 'twice' : i % 7 === 0 ? 'eow' : 'week', status: i % 40 === 39 ? 'past_due' : i % 5 === 0 ? 'trialing' : 'active', lat: 33.43 + (i % 50) / 500, lng: -112.36 - (i % 30) / 300,
         service_day: 1 + (i % 5), service_time: String(8 + (i % 8)).padStart(2, '0') + (i % 2 ? ':30' : ':00'), service_time2: null, service_day2: null, eow_week: 0, stop_order: null, scooper_id: 's' + (2 + (i % 3)), texts_visit: i % 8 !== 7, texts_deals: false, pause_from: null, pause_until: null });
     }
-    cs[4].service_day = null; cs[4].service_time = null; cs[9].service_time = null; cs[17].service_time = null; cs[33].service_time = null; cs[4].scooper_id = null; cs[17].service_day = null; cs[17].scooper_id = null; cs[33].service_day = null; cs[33].scooper_id = null;
+    cs[4].service_day = null; cs[4].service_time = null; cs[29].service_time = null; cs[17].service_time = null; cs[33].service_time = null; cs[4].scooper_id = null; cs[17].service_day = null; cs[17].scooper_id = null; cs[33].service_day = null; cs[33].scooper_id = null;
     var runDay = wd >= 1 && wd <= 5 ? wd : 1;
     var routes = [2, 3, 4].map(function (n) { return { id: 'r' + (n - 1), status: 'planned', staff: { id: 's' + n, name: team[n - 1].name } }; });
     var stops = cs.filter(function (c) { return c.service_day === runDay && c.status !== 'past_due'; }).map(function (c, k) {
@@ -429,7 +519,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     return view;
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
-  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
+  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
   function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
@@ -444,7 +534,27 @@ table.t tr.click:hover td{background:var(--bg2)}
     var queued = function () { return D.texts.filter(function (t) { return t.status === 'queued'; }); };
     if (p === '/api/crew/today') return demoToday();
     if (p === '/api/crew/drive') { var dp = mine().filter(function (x) { return x.status === 'scheduled' && x.customer.lat != null; }).map(function (x) { return { lat: +x.customer.lat, lng: +x.customer.lng }; }), dm = 0; for (var di = 1; di < dp.length; di++) dm += meters(dp[di - 1], dp[di]) / 1609.34 * 1.35; return { start: null, miles: Math.round(dm * 10) / 10, minutes: Math.round(dm * 2), road: false, line: null, yards: dp.length }; }
-    if (p === '/api/crew/start') { D.route.status = 'live'; D.ping = new Date().toISOString(); if (!mine().some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; })) demoNext(); return demoToday(); }
+    if (p === '/api/crew/start') { D.route.status = 'live'; D.ping = new Date().toISOString(); if (!b.wait && !mine().some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; })) demoNext(); return demoToday(); }
+    // The scooper's own order, like the server's crewOrder: the yards that wait, after the ones started or done.
+    if (p === '/api/crew/order') {
+      var ms = mine(), wt = ms.filter(function (x) { return x.status === 'scheduled'; }), fx = ms.filter(function (x) { return x.status !== 'scheduled' && x.status !== 'skipped'; });
+      var from = fx.filter(function (x) { return x.customer.lat != null; }).pop();
+      var mins = function (list) { var at = from ? from.customer : null, m = 0; list.forEach(function (x) { if (at) m += meters(at, x.customer) / 1609.34 * 1.35 / 30 * 60; at = x.customer; }); return m; };
+      var put = function (list) { D.stops = D.stops.filter(function (x) { return list.indexOf(x) < 0; }).concat(list); };
+      if (b.best) { put(wt.slice().sort(function (x, y) { return (x.position || 0) - (y.position || 0); })); D.hand = false; return Object.assign(demoToday(), { order: { best: true } }); }
+      var tg = ms.filter(function (x) { return String(x.id) === String(b.next || b.up || b.down); })[0];
+      if (!tg) throw new Error('That yard is not on your route today.');
+      if (b.next && tg.status === 'on_the_way') return demoToday();
+      if (tg.status !== 'scheduled') throw new Error('Only a yard that is waiting can move.');
+      if (b.next && ms.some(function (x) { return x.status === 'here'; })) throw new Error('Finish the yard you are in first. Then pick your next yard.');
+      var was = wt.slice(), bk = null;
+      if (b.next) ms.forEach(function (x) { if (x.status === 'on_the_way') { x.status = 'scheduled'; x.on_way_at = null; bk = x; D.texts.forEach(function (t) { if (t.stop_id === x.id && t.kind === 'on_the_way' && t.status === 'queued') t.status = 'skipped'; }); } });
+      var nw = wt.filter(function (x) { return x !== tg; });
+      if (b.next) nw = [tg].concat(bk ? [bk] : [], nw);
+      else { nw = wt.slice(); var i0 = nw.indexOf(tg), j0 = b.up ? i0 - 1 : i0 + 1; if (j0 < 0 || j0 >= nw.length) return demoToday(); nw[i0] = nw[j0]; nw[j0] = tg; }
+      put(nw); D.hand = true;
+      return Object.assign(demoToday(), { order: { addMin: Math.round(mins(nw) - mins((bk ? [bk] : []).concat(was))), back: bk ? bk.id : null } });
+    }
     if (p === '/api/crew/onway') { if (st.status === 'scheduled' && !mine().some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; })) demoNext(); return demoToday(); }
     if (p === '/api/crew/arrive') { st.status = 'here'; st.arrived_at = new Date().toISOString(); D.ping = st.arrived_at; return demoToday(); }
     if (p === '/api/crew/photo') { await new Promise(function (r) { setTimeout(r, 500); }); if (D.photoFail > 0) { D.photoFail--; var pe = new Error('The photo did not save. Tap Send photo again.'); pe.status = 502; throw pe; } st.photo_path = 'demo'; return { ok: true }; }
@@ -607,11 +717,13 @@ table.t tr.click:hover td{background:var(--bg2)}
   async function refreshRoute() {
     try { S.data.today = await api('GET', '/api/crew/today'); } catch (e) { toast(e.message); }
     var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
+    var cur = current(); if (S.justDone && cur && cur.status !== 'scheduled') S.justDone = null; // the next yard was started from somewhere else
     render();
+    if (!DEMO) navCheck();
   }
   async function act(kind, body) {
     if (S.busy) return; S.busy = true; render();
-    try { S.data.today = await api('POST', '/api/crew/' + kind, body || {}); S.check = {}; S.shot = null; S.photoFail = null; }
+    try { S.data.today = await api('POST', '/api/crew/' + kind, body || {}); S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
     catch (e) {
       if (e.code === 'location_consent') { S.busy = false; render(); return sheetAsk('Share your location?', e.message, 'I agree. Start my route', function () { act(kind, Object.assign({}, body, { locationOk: true })); }, 'Not now'); }
       if (e.code !== 'location_consent') toast(e.message);
@@ -622,118 +734,256 @@ table.t tr.click:hover td{background:var(--bg2)}
     // At the yard the gate code and the boxes are what matter. A new yard starts at the top.
     try { var kv = kind === 'arrive' && app.querySelector('.kv'); if (kv) kv.scrollIntoView({ block: 'start' }); else if (kind !== 'arrive') window.scrollTo(0, 0); } catch (e) { }
   }
+  /* ---------- My route in Daylight (Dec 11, 2026) ----------
+     Joe: "Let's do the built for the sun. One job per screen... super easy to understand." The scooper's screens are
+     light, with thick black lines and one big button, so they read in the Arizona sun: Today, Drive, Yard, Photo, Done
+     and Can't do. Navigate is the tap that tells the customer we are on our way (Joe: "Whenever he clicks navigate, I
+     want that to send the text message to the people that he's on the way"). The app puts the yards in the best driving
+     order and the scooper can change it (Joe: "we auto-optimize for him, but give him the ability to move things"). */
+  function fname(c) { return String((c && c.name) || 'the customer').trim().split(/\s+/)[0]; }
+  function dogsSay(c) { return (c.dogs || 1) + ((c.dogs || 1) == 1 ? ' dog' : ' dogs'); }
+  function sbar(step) {
+    return '<div class="sbar">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) {
+      return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '">' + (x[0] < step ? '✓ ' : '<b>' + x[0] + '</b>') + x[1] + '</span>';
+    }).join('') + '</div>';
+  }
+  // "New app. Watch this first." on top of the route until the scooper taps it once (Joe, Dec 11, 2026).
+  var NEWKEY = 'apw_newapp_dec11';
+  function newApp() {
+    var seen = false; try { seen = !!localStorage.getItem(NEWKEY); } catch (e) { }
+    if (seen) return '';
+    return '<div class="newapp"><b>New app. Watch this first.</b><p>Two minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
+  }
+  // A yard marked Not done keeps a way back at the top of the route all day (Joe, Nov 23, 2026).
+  function notDoneBoxes(stops) {
+    return stops.filter(function (x) { return x.status === 'cant'; }).map(function (x) {
+      return '<div class="card" style="border-color:var(--bad);margin-top:14px"><div class="lbl" style="color:var(--bad)">Not done</div><p style="font-size:19px;font-weight:800;margin:4px 0 2px">' + h(x.customer.address) + '</p><p style="color:var(--mute);font-size:16px;margin:0 0 12px">' + h((REASONS.filter(function (q) { return q[0] === x.reason; })[0] || ['', 'Not done'])[1]) + '. Can you do it now?</p><button class="btn" data-back="' + x.id + '"' + (S.busy ? ' disabled' : '') + '>Go back and do this yard</button></div>';
+    }).join('');
+  }
+  // Texts that wait to be sent by hand (only while Twilio is off). One tap opens Messages with the text filled in.
+  function textRows(d, stops) {
+    var KINDS = { on_the_way: 'you are on the way', done: 'the yard is done', cant: 'we could not do the yard' }, FIN = ['done', 'cant', 'skipped'];
+    var waiting = (d.texts || []).filter(function (t) { if (!KINDS[t.kind]) return false; if (t.kind !== 'on_the_way') return true; var ts = stops.filter(function (x) { return x.id === t.stop_id; })[0]; return !ts || FIN.indexOf(ts.status) < 0; });
+    return waiting.slice(0, 1).map(function (t) {
+      var st = stops.filter(function (x) { return x.id === t.stop_id; })[0];
+      return '<a class="sendrow" href="' + h(sms(t.to_addr, t.body)) + '" data-send="' + t.id + '"><span>Tell ' + h(fname(st && st.customer)) + ' ' + KINDS[t.kind] + '</span><span>Send text ›</span></a>';
+    }).join('');
+  }
   function viewRoute() {
     var d = route(), r = d.route, stops = d.stops || [];
     if (!d.day) return '<div class="narrow"><p class="empty">Loading…</p></div>';
+    var cur = current(), out = textRows(d, stops);
+    // The video card shows before the day starts only, so a screen in the middle of a yard has one job.
+    if (!r || !stops.length) return '<div class="narrow">' + out + newApp() + notDoneBoxes(stops) + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="h1">No yards for you today.</p><p class="sub">Think that is wrong? Call the office.</p></div></div>';
+    if (cur && S.cantFor && String(S.cantFor) === String(cur.id)) out += viewCant(cur);
+    else if (r.status === 'planned') out += newApp() + viewReady(d, stops);
+    else if (S.justDone && (!cur || cur.status === 'scheduled')) out += viewDone(d, stops, cur);
+    else if (!cur) out += notDoneBoxes(stops) + viewEnd(d, stops);
+    else if (cur.status === 'here') out += viewYard(d, stops, cur);
+    else out += notDoneBoxes(stops) + viewDrive(d, stops, cur);
+    // The big button sits at the foot of the screen even when a screen is short (the dock is sticky, so on a short
+    // screen it used to sit right under the words, half way up the phone).
+    var i = out.lastIndexOf('<div class="dock">');
+    return '<div class="narrow rscreen">' + (i < 0 ? out : '<div class="rbody">' + out.slice(0, i) + '</div>' + out.slice(i)) + '</div>';
+  }
+  // The yards of the day, in driving order. Change the order turns on the arrows and Do next.
+  function orderBlock(d, stops, title) {
+    var wait = stops.filter(function (x) { return x.status === 'scheduled'; }), edit = S.orderEdit && wait.length > 1;
+    return '<div class="ohead"><b>' + h(title) + '</b>' + (wait.length > 1 ? '<button class="btn ghost sm" data-o="edit"' + (S.busy ? ' disabled' : '') + '>' + (edit ? 'Done' : 'Change the order') + '</button>' : '') + '</div>' +
+      (d.hand ? '<div class="strip wait"><span>You changed the order.</span><button class="link" data-o="best"' + (S.busy ? ' disabled' : '') + '>Use the app\'s best order</button></div>' : '') +
+      (edit ? '<p class="sub">Tap the arrows to move a yard. Tap Do next to go there next. The app tells you how much driving it adds.</p>' : '') +
+      yardRows(stops, edit);
+  }
+  function yardRows(stops, edit) {
+    var first = stops.filter(function (x) { return x.status === 'scheduled'; })[0];
+    return '<ol class="yrows">' + stops.map(function (s, i) {
+      var c = s.customer, wait = s.status === 'scheduled', told = (route().told || {})[s.id];
+      return '<li class="yrow' + (s === first ? ' first' : '') + (wait ? '' : ' fin') + '"><button class="ytap" data-yard="' + s.id + '"><span class="n">' + (i + 1) + '</span><span class="yt"><span class="a">' + h(c.address) + '</span><span class="s">' + h(fname(c)) + ' · ' + dogsSay(c) + (told ? ' · ' + h(told) : '') + '</span>' +
+        (s.note ? '<span class="s" style="color:var(--ink)">Note: ' + h(s.note) + '</span>' : '') + '</span>' + (wait ? '<span aria-hidden="true" class="chev">›</span>' : tag(s.status)) + '</button>' +
+        (edit && wait ? '<div class="octl"><button class="ib" data-o="up" data-id="' + s.id + '" aria-label="Move ' + h(c.address) + ' up">↑</button><button class="ib" data-o="down" data-id="' + s.id + '" aria-label="Move ' + h(c.address) + ' down">↓</button><button class="ib" data-o="next" data-id="' + s.id + '">Do next</button></div>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+  // Every yard of the day is one tap under the open screen, so a finished yard is easy to get back into.
+  function yardsFold(d, stops) {
     var done = stops.filter(function (x) { return ['done', 'cant', 'skipped'].indexOf(x.status) >= 0; }).length;
-    var pct = stops.length ? Math.round(done / stops.length * 100) : 0;
-    var cur = current();
-    var out = '<div class="prog"><i style="width:' + pct + '%"></i></div><div class="narrow">';
-    // One tap per text: it opens Messages with the text filled in and marks it sent.
-    var KINDS = { on_the_way: 'you are on the way', done: 'the yard is done', cant: 'we could not do the yard' };
-    var FIN = ['done', 'cant', 'skipped'];
-    // An on the way text for a yard that is already finished is old news. Do not ask the scooper to send it.
-    var waiting = (d.texts || []).filter(function (t) { if (!KINDS[t.kind]) return false; if (t.kind !== 'on_the_way') return true; var ts = stops.filter(function (x) { return x.id === t.stop_id; })[0]; return !ts || FIN.indexOf(ts.status) < 0; });
-    waiting.slice(0, 1).forEach(function (t) {
-      var st = stops.filter(function (x) { return x.id === t.stop_id; })[0], nm = st && st.customer && st.customer.name ? st.customer.name.split(' ')[0] : 'customer';
-      out += '<a class="sendrow" href="' + h(sms(t.to_addr, t.body)) + '" data-send="' + t.id + '"><span>Tell ' + h(nm) + ' ' + KINDS[t.kind] + '</span><span>Send text ›</span></a>';
-    });
-    // Joe, Nov 23, 2026: "We said we couldn't do the yard, but then we could. We need to be able to go back to that screen."
-    // A yard marked Not done keeps a way back at the top of the route screen all day.
-    if (!cur || cur.status !== 'here') stops.filter(function (x) { return x.status === 'cant'; }).forEach(function (x) {
-      out += '<div class="card" style="border-color:var(--bad);margin-top:14px"><div class="lbl" style="color:var(--bad)">Not done</div><p style="font-size:19px;font-weight:800;margin:4px 0 2px">' + h(x.customer.address) + '</p><p style="color:var(--mute);font-size:16px;margin:0 0 12px">' + h((REASONS.filter(function (q) { return q[0] === x.reason; })[0] || ['', 'Not done'])[1]) + '. Can you do it now?</p><button class="btn" data-back="' + x.id + '"' + (S.busy ? ' disabled' : '') + '>Go back and do this yard</button></div>';
-    });
-    if (!r || !stops.length) return out + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">No yards for you today.</p><p style="color:var(--mute)">Think that is wrong? Call the office.</p></div></div>';
-    if (r.status === 'planned') {
-      out += '<div style="padding:28px 0 0"><div class="lbl">' + h(d.dayName) + ' · ' + stops.length + ' yards</div><p class="big">Ready to roll.</p><p class="sub" style="margin-bottom:14px">Your yards are in the best driving order. Tap Start route when you are in the truck. Yard 1 gets a text and sees the truck.</p>' + (d.mapsKey ? '<div id="rtmap" style="margin-bottom:8px"><div class="rtm" style="height:300px;background:#0b0d14;border:1px solid var(--line);border-radius:14px;overflow:hidden"></div><p class="rts" style="font-size:16px;font-weight:600;margin:10px 0 0;min-height:22px"></p></div>' : '') + '</div>' + stopList(stops) +
-        '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button></div>';
-      return out + '</div>';
-    }
-    if (!cur) {
-      var left = stops.filter(function (x) { return x.status === 'scheduled'; }).length;
-      if (left && r.status === 'live') { out += '<div style="padding:28px 0"><p class="big">Getting your next yard…</p></div><div class="dock"><button class="btn" data-a="start">Show my next yard</button></div>'; return out + '</div>'; }
-      var cant = stops.filter(function (x) { return x.status === 'cant'; }).length;
-      out += '<div style="padding:40px 0 0"><div class="lbl">' + h(d.dayName) + '</div><p class="big">' + (r.status === 'done' ? 'You are done for today.' : 'All yards done.') + '</p>' + (r.status === 'live' ? '<p class="sub">Tap End my route. That turns off your location.</p>' : '') +
-        '<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span class="lbl">Done</span><b>' + stops.filter(function (x) { return x.status === 'done'; }).length + '</b></div>' +
-        '<div class="stat"><span class="lbl">Not done</span><b>' + cant + '</b></div><div class="stat"><span class="lbl">Skipped</span><b>' + stops.filter(function (x) { return x.status === 'skipped'; }).length + '</b></div></div></div>' +
-        '<p class="sub" style="margin-top:14px">Tap a yard to change your note' + (cant ? ', or to go back and do a yard marked Not done' : '') + '.</p>' +
-        stopList(stops) + (r.status === 'live' ? '<div class="dock"><button class="btn" data-a="end">End my route</button></div>' : '');
-      return out + '</div>';
-    }
-    var c = cur.customer, idx = stops.indexOf(cur) + 1;
-    var spray = !c.skip_spray;
-    var ck = S.check;
-    var ready = ck.scoop && (ck.spray || !spray) && ck.latch;
-    // Three steps for every yard. The scooper always sees which one he is on and what to do next.
-    var tapDue = cur.status === 'scheduled';
-    var step = cur.status === 'on_the_way' || tapDue ? 1 : ready ? 3 : 2;
-    var todo = step === 1 ? (tapDue ? 'Next house. Tap Start next house when you drive to it. The customer gets a text and sees the truck.' : 'Drive to the yard. Tap I am here when you park.') : step === 2 ? 'Do the yard. Tap each box when it is done.' : 'Close the gate. Take a photo of the closed gate.';
-    var told = (route().told || {})[cur.id] ? 'Customer was told ' + h(route().told[cur.id]) : (route().times || {})[cur.id] ? 'Set for around ' + h(t12(route().times[cur.id])) : '';
+    return '<button class="fold" data-a="yards" aria-expanded="' + (S.yardsOpen ? 'true' : 'false') + '">All my yards today <span>' + done + ' of ' + stops.length + ' done ' + (S.yardsOpen ? '▾' : '▸') + '</span></button>' +
+      (S.yardsOpen ? orderBlock(d, stops, 'Tap a yard to open it') : '');
+  }
+  // Today: B1.
+  function viewReady(d, stops) {
+    var n = stops.length;
+    return '<div class="lbl" style="margin-top:20px;font-size:16px">' + h(d.dayName) + '</div><p class="h1">' + n + (n === 1 ? ' yard' : ' yards') + ' today</p>' +
+      '<div class="tiles"><div><span>Miles</span><b id="rtmi">…</b></div><div><span>Drive time</span><b id="rtmin">…</b></div></div>' +
+      (d.mapsKey ? '<div id="rtmap" class="mapbox"><div class="rtm" style="height:240px;background:#0b0d14"></div><p class="rts" hidden></p></div>' : '') +
+      orderBlock(d, stops, 'In driving order') +
+      '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button><p class="dsub">Then tap Navigate at each house. That texts the customer you are on the way.</p></div>';
+  }
+  // Driving to a yard: B2. Navigate opens the map and, the first time for a waiting yard, sends "on our way".
+  function viewDrive(d, stops, cur) {
+    var c = cur.customer, idx = stops.indexOf(cur) + 1, tap = cur.status === 'scheduled', nm = fname(c);
+    var told = (route().told || {})[cur.id], timed = !!((route().times || {})[cur.id]);
+    var strip = tap
+      ? (timed && c.texts_visit ? '<div class="strip wait"><i></i><span>Tap Navigate. It texts ' + h(nm) + ' that you are on the way.</span></div>' : '<div class="strip wait"><i></i><span>Tap Navigate to drive. ' + h(nm) + ' gets no text: ' + (timed ? 'texts are off for them.' : 'the office has not set a time.') + '</span></div>')
+      : '<div class="strip ok"><i></i><span>' + (timed && c.texts_visit ? 'We texted ' + h(nm) + '. They can see your truck.' : h(nm) + ' can see your truck.') + '</span></div>';
+    return sbar(1) + strip +
+      '<div class="ycard"><div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span>' + (told ? '<span>Told ' + h(told) + '</span>' : '') + '</div>' +
+      '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + ' · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</p>' +
+      (c.gate_code ? '<span class="gchip">Gate code <b>' + h(c.gate_code) + '</b></span>' : '<span class="gchip none">No gate code</span>') + '</div>' +
+      (tap ? '<button class="link" data-a="onway" style="margin-top:4px">Know the way? Start this yard without the map</button>' : '') +
+      yardsFold(d, stops) +
+      '<div class="dock"><a class="btn dark" href="' + h(maps(c)) + '" target="_blank" rel="noopener" data-nav="' + cur.id + '">' + ICON.nav + 'Navigate</a>' +
+      '<button class="btn" data-a="arrive" style="margin-top:10px"' + (S.busy ? ' disabled' : '') + '>I\'m here</button>' +
+      '<div class="alt"><a class="link" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '').slice(-10)) + '">Call ' + h(nm) + '</a><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
+  }
+  // At the yard: B3. Gate code first, the notes, then the boxes. The photo is its own screen (B4).
+  function viewYard(d, stops, cur) {
+    var c = cur.customer, spray = !c.skip_spray, ck = S.check, ready = ck.scoop && (ck.spray || !spray) && ck.latch;
+    var pw = photoWait();
+    if (pw && pw.day && pw.day !== d.day) { photoKeep(null); pw = null; } // a picture kept from another day is not for this visit
+    if (!S.shot && !cur.photo_path && pw && String(pw.sid) === String(cur.id) && !S.busy) { S.shot = pw.data; S.photoFail = S.photoFail || { sid: cur.id, msg: 'This photo was not sent yet.' }; }
+    var failed = S.photoFail && String(S.photoFail.sid) === String(cur.id) && !cur.photo_path;
+    if (String(S.photoFor) === String(cur.id) || S.shot || cur.photo_path || failed) return viewPhoto(d, stops, cur, failed);
     var note = function (cls, label, text) { return '<div class="note' + (cls ? ' ' + cls : '') + '"><span class="lbl">' + label + '</span><p>' + text + '</p></div>'; };
-    out += '<div style="padding:18px 0 0;display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="font-size:15px;color:var(--ink)">Yard ' + idx + ' of ' + stops.length + '</span><span class="lbl">' + done + ' done</span></div>' +
-      '<div class="steps">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) { return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '"><b>' + (x[0] < step ? '✓' : x[0]) + '</b>' + x[1] + '</span>'; }).join('') + '</div>' +
-      '<p class="todo">' + todo + '</p>' +
-      '<p class="big">' + h(c.address) + '</p><p class="sub" style="margin-top:6px">' + h(c.name) + ' · ' + h(c.dogs) + (c.dogs == 1 ? ' dog' : ' dogs') + (c.dog_names ? ' · ' + h(c.dog_names) : '') + (told ? '<br>' + told : '') + '</p>' +
-      '<div class="row2" style="margin-top:14px"><a class="btn ghost sm" style="width:100%" href="' + h(maps(c)) + '" target="_blank" rel="noopener">' + ICON.nav + 'Directions</a>' +
-      '<a class="btn ghost sm" style="width:100%" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '')) + '">' + ICON.call + 'Call</a></div>' +
-      '<div class="kv" style="display:block;border:0;padding:0;margin:0"><div class="gatebox' + (c.gate_code ? ' has' : '') + '"><span class="lbl" style="font-size:15px">Gate code</span>' + (c.gate_code ? '<span class="gate">' + h(c.gate_code) + '</span>' : '<span style="font-size:18px;font-weight:700;color:var(--mute)">No code needed</span>') + '</div>' +
+    var boxes = spray ? 3 : 2;
+    return sbar(2) + '<p class="addr sm">' + h(c.address) + '</p><p class="who">' + h(fname(c)) + (c.dog_names ? ' · Dogs: ' + h(c.dog_names) : ' · ' + dogsSay(c)) + '</p>' +
+      '<div class="kv" style="display:block;border:0;padding:0;margin:0">' + (c.gate_code ? '<div class="gband"><span>Gate code</span><b>' + h(c.gate_code) + '</b></div>' : '<div class="gband none"><span>Gate code</span><b>No code needed</b></div>') +
       (spray ? '' : note('red', 'Do not spray', 'This customer asked for no spray.')) +
       (c.gate_notes ? note('', 'Gate note', h(c.gate_notes)) : '') +
       (c.problem_spots ? note('', 'Watch for', h(c.problem_spots)) : '') +
       (c.office_notes ? note('', 'From the office', h(c.office_notes)) : '') +
-      (cur.note ? '<div class="note mine"><span class="lbl">Your note</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:40px">Change my note</button></div>' : '<button class="link" data-a="note" style="margin-top:6px">+ Add a note for the office</button>') + '</div>';
-    // Every yard of the day is one tap under the open one, so a finished yard is easy to get back into.
-    var yards = stops.length > 1 ? '<button class="fold" data-a="yards" aria-expanded="' + (S.yardsOpen ? 'true' : 'false') + '">All my yards today <span>' + done + ' of ' + stops.length + ' done ' + (S.yardsOpen ? '▾' : '▸') + '</span></button>' + (S.yardsOpen ? '<p class="sub" style="font-size:15px">Tap a yard to see it, change your note or go back to it.</p>' + stopList(stops) : '') : '';
-    if (cur.status === 'on_the_way' || tapDue) {
-      out += yards;
-      out += tapDue
-        ? '<div class="dock"><button class="btn" data-a="onway"' + (S.busy ? ' disabled' : '') + '>Start next house</button><div class="alt"><button class="link" data-a="arrive">I\'m already here</button><button class="link" data-a="cant">I can\'t do this yard</button></div></div>'
-        : '<div class="dock"><button class="btn" data-a="arrive"' + (S.busy ? ' disabled' : '') + '>I\'m here</button><div class="alt one"><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
-    } else {
-      out += '<div style="margin-top:18px"><span class="lbl" style="font-size:15px">Tap each box when it is done</span>' +
-        chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') + '<p class="sub" style="font-size:15px;margin-top:12px">The gate photo finishes this yard.</p></div>';
-      var pw = photoWait();
-      if (pw && pw.day && pw.day !== d.day) { photoKeep(null); pw = null; } // a picture kept from another day is not for this visit
-      if (!S.shot && !cur.photo_path && pw && String(pw.sid) === String(cur.id) && !S.busy) { S.shot = pw.data; S.photoFail = S.photoFail || { sid: cur.id, msg: 'This photo was not sent yet.' }; }
-      var failed = S.photoFail && String(S.photoFail.sid) === String(cur.id) && !cur.photo_path;
-      var hasPhoto = cur.photo_path || (S.shot && !failed && !S.busy);
-      if (S.shot) out += '<img class="shot" alt="Gate photo" src="' + S.shot + '">';
-      else if (cur.photo_path) out += '<p class="ok" style="font-size:17px;font-weight:700;margin:14px 0 0">✓ Gate photo saved</p>';
-      out += yards + '<input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="lib" type="file" accept="image/*" hidden>' +
-        (failed ? '<div class="card" style="border-color:var(--bad);margin-top:12px"><b style="color:var(--bad);font-size:18px">Photo not sent</b><p style="font-size:16px;margin:6px 0 0">' + h(S.photoFail.msg) + ' The picture is safe on this phone. Check your signal and send it again.</p></div>' : '') +
-        (S.busy && S.shot && !cur.photo_path ? '<p style="font-size:17px;font-weight:700;color:var(--mute);margin:12px 0 0">Sending photo…</p>' : '') +
-        '<div class="dock">' + (failed
-          ? '<button class="btn" data-a="resend">Send photo again</button><div class="alt"><button class="link" data-a="photo">Take it again</button><button class="link" data-a="help">Photo trouble?</button></div>'
-          : hasPhoto
-          ? '<button class="btn" data-a="done"' + (S.busy || !ready ? ' disabled' : '') + '>' + (ready ? 'Done, next yard' : 'Tap the boxes first') + '</button>' +
-            '<div class="alt one"><button class="link" data-a="photo">Take the photo again</button></div>'
-          : '<button class="btn" data-a="photo"' + (S.busy || !ready ? ' disabled' : '') + '>' + (ready ? ICON.cam + 'Take gate photo' : 'Tap the boxes first') + '</button>' +
-            '<div class="alt">' + (ready ? '<button class="link" data-a="help">Photo trouble?</button>' : '<span></span>') + '<button class="link" data-a="cant">I can\'t do this yard</button></div>') + '</div>';
-    }
-    return out + '</div>';
+      (cur.note ? '<div class="note mine"><span class="lbl">Your note</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:44px">Change my note</button></div>' : '') + '</div>' +
+      '<p class="lead">Tap each one when it is done</p>' + chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') +
+      yardsFold(d, stops) +
+      '<div class="dock">' + (ready ? '<button class="btn" data-a="tophoto"' + (S.busy ? ' disabled' : '') + '>' + ICON.cam + 'Take gate photo</button>' : '<button class="btn" disabled>Tap the ' + boxes + ' boxes first</button>') +
+      '<div class="alt"><button class="link" data-a="note">+ Note for the office</button><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
   }
-  function chk(k, label) { return '<button class="check' + (S.check[k] ? ' on' : '') + '" data-ck="' + k + '"><i>' + (S.check[k] ? '✓' : '') + '</i>' + h(label) + '</button>'; }
-  // Every yard in the list opens (Joe, Nov 23, 2026: "It just needs to be so easy to get back into things").
-  function stopList(stops) {
-    return '<ul class="list" style="margin-top:18px;border-top:1px solid var(--line)">' + stops.map(function (s, i) {
-      return '<li class="tap" data-yard="' + s.id + '" role="button" tabindex="0"><span class="n">' + String(i + 1).padStart(2, '0') + '</span><div><div class="a">' + h(s.customer.address) + '</div><div class="s">' + ((route().told || {})[s.id] ? 'Told ' + h(route().told[s.id]) + ' · ' : (route().times || {})[s.id] ? 'Around ' + h(t12(route().times[s.id])) + ' · ' : '') + h(s.customer.name) + (s.customer.gate_code ? ' · gate ' + h(s.customer.gate_code) : '') + '</div>' +
-        (s.note ? '<div class="s" style="color:var(--ink)">Note: ' + h(s.note) + '</div>' : '') + '</div><span style="display:flex;align-items:center;gap:8px">' + (s.status === 'scheduled' ? '' : tag(s.status)) + '<span aria-hidden="true" style="color:var(--mute);font-size:20px">›</span></span></li>';
-    }).join('') + '</ul>';
+  // A drawing of what a good gate photo shows: the gate shut, the latch in the orange box.
+  var GATE_SVG = '<svg class="gatepic" viewBox="0 0 346 300" role="img" aria-label="A good gate photo: the gate is shut and the latch is in the picture"><rect width="346" height="300" fill="#2B2A27"/><rect y="236" width="346" height="64" fill="#3A342B"/><g stroke="#232220" stroke-width="2"><path d="M0 40H346M0 80H346M0 120H346M0 160H346M0 200H346M30 40V80M100 80V120M30 120V160M100 160V200M270 40V80M320 80V120M270 120V160M320 160V200"/></g><rect x="110" y="46" width="130" height="192" fill="#1D1C1A" stroke="#4A4740" stroke-width="6"/><g stroke="#55524A" stroke-width="6"><path d="M130 52V234M150 52V234M170 52V234M190 52V234M210 52V234M230 52V234"/></g><path d="M113 86H237M113 198H237" stroke="#55524A" stroke-width="7"/><rect x="226" y="130" width="30" height="20" rx="3" fill="#9C978A"/><circle cx="241" cy="140" r="4" fill="#2B2A27"/><rect x="198" y="100" width="86" height="80" rx="12" fill="none" stroke="#FF4A1C" stroke-width="4"/></svg>';
+  // The gate photo: B4. One job: one photo of the shut gate with the latch in it.
+  function viewPhoto(d, stops, cur, failed) {
+    var hasPhoto = cur.photo_path || (S.shot && !failed && !S.busy);
+    var head = cur.photo_path ? 'Gate photo saved.' : S.shot && S.busy ? 'Sending the photo…' : 'One photo of the shut gate. Get the latch in the picture.';
+    var out = sbar(3) + (!S.shot && !cur.photo_path && !S.busy ? '<button class="link back" data-a="toboxes">‹ Back to the boxes</button>' : '') + '<p class="h1 sm">' + h(head) + '</p>';
+    if (S.shot) out += '<img class="shot" alt="Your gate photo" src="' + S.shot + '">';
+    else if (!cur.photo_path) out += GATE_SVG + '<p class="sub">Stand back far enough to see the whole gate. The app writes the date and time on the photo.</p>';
+    out += '<input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="lib" type="file" accept="image/*" hidden>' +
+      (failed ? '<div class="card" style="border-color:var(--bad);margin-top:12px"><b style="color:var(--bad);font-size:18px">Photo not sent</b><p style="font-size:16px;margin:6px 0 0">' + h(S.photoFail.msg) + ' The picture is safe on this phone. Check your signal and send it again.</p></div>' : '');
+    return out + '<div class="dock">' + (failed
+      ? '<button class="btn" data-a="resend">Send photo again</button><div class="alt"><button class="link" data-a="photo">Take it again</button><button class="link" data-a="help">Camera not working?</button></div>'
+      : hasPhoto
+      ? '<button class="btn" data-a="done"' + (S.busy ? ' disabled' : '') + '>Done, next yard</button><div class="alt one"><button class="link" data-a="photo">Take the photo again</button></div>'
+      : S.busy ? '<button class="btn" disabled>Sending photo…</button>'
+      : '<button class="btn" data-a="photo">' + ICON.cam + 'Take photo</button><div class="alt"><button class="link" data-a="upload">Upload from photos</button><button class="link" data-a="help">Camera not working?</button></div>') + '</div>';
   }
-  // One yard, opened from the list: its note, and the way back into a yard marked Not done.
+  // Yard done (or marked Not done): B5. What happened, then the next house and one button.
+  function viewDone(d, stops, next) {
+    var j = S.justDone, bad = j.kind === 'cant', r = d.route;
+    var rec = bad
+      ? ['The office is told.', j.texts ? j.first + ' gets a text that we could not do the yard.' : '', 'You can come back to this yard any time today.']
+      : [j.photo ? '✓ Gate photo saved at ' + j.at : 'No gate photo. This visit is free for the customer.', j.photo ? '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') : ''];
+    var out = '<div class="donep' + (bad ? ' bad' : '') + '"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">' + (bad ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</svg></span>' +
+      '<p class="h1">' + (bad ? 'Yard ' + j.idx + ': Not done' : 'Yard ' + j.idx + ' done') + '</p><p class="dp">' + h(j.address) + '</p><ul>' + rec.filter(Boolean).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
+    if (next) {
+      var c = next.customer, told = (route().told || {})[next.id];
+      out += '<p class="lead">Next yard</p><div class="ycard"><div class="yhead"><span>Yard ' + (stops.indexOf(next) + 1) + ' of ' + stops.length + '</span>' + (told ? '<span>Told ' + h(told) + '</span>' : '') + '</div><p class="addr" style="font-size:30px">' + h(c.address) + '</p><p class="who">' + h(c.name) + ' · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</p>' +
+        (c.gate_code ? '<span class="gchip">Gate code <b>' + h(c.gate_code) + '</b></span>' : '') + '</div>';
+    } else out += '<p class="lead">That was your last yard.</p>';
+    out += yardsFold(d, stops);
+    return out + '<div class="dock">' + (next
+      ? '<button class="btn" data-a="nexthouse">Next house</button><p class="dsub">Then tap Navigate. That texts ' + h(fname(next.customer)) + ' you are on the way.</p>'
+      : r && r.status === 'live' ? '<button class="btn" data-a="end"' + (S.busy ? ' disabled' : '') + '>End my route</button><p class="dsub">That turns off your location.</p>' : '<button class="btn ghost" data-a="nexthouse">See my day</button>') + '</div>';
+  }
+  // Nothing left to drive to: the end of the day.
+  function viewEnd(d, stops) {
+    var r = d.route, cnt = function (st) { return stops.filter(function (x) { return x.status === st; }).length; };
+    return '<div style="padding:28px 0 0"><div class="lbl" style="font-size:16px">' + h(d.dayName) + '</div><p class="h1">' + (r.status === 'done' ? 'You are done for today.' : 'All yards done.') + '</p>' + (r.status === 'live' ? '<p class="sub">Tap End my route. That turns off your location.</p>' : '') +
+      '<div class="tiles"><div><span>Done</span><b>' + cnt('done') + '</b></div><div><span>Not done</span><b>' + cnt('cant') + '</b></div><div><span>Skipped</span><b>' + cnt('skipped') + '</b></div></div></div>' +
+      '<p class="sub" style="margin-top:14px">Tap a yard to change your note' + (cnt('cant') ? ', or to go back and do a yard marked Not done' : '') + '.</p>' + yardRows(stops, false) +
+      (r.status === 'live' ? '<div class="dock"><button class="btn" data-a="end"' + (S.busy ? ' disabled' : '') + '>End my route</button></div>' : '');
+  }
+  // Can't do this yard: B6, its own screen. Four big reasons, a way back to the yard.
+  var CANT_TILE = { gate_locked: ['Gate is locked', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'], dog_out: ['Dog is loose', 'M5 9.5a1.5 1.5 0 1 0 .01 0M9 5.5a1.5 1.5 0 1 0 .01 0M15 5.5a1.5 1.5 0 1 0 .01 0M19 9.5a1.5 1.5 0 1 0 .01 0M12 11c-3 0-5.5 3.5-5.5 6a2 2 0 0 0 2.5 2c1-.3 2-.6 3-.6s2 .3 3 .6a2 2 0 0 0 2.5-2c0-2.5-2.5-6-5.5-6'], weather: ['Bad weather', 'M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 9 3.5 3.5 0 0 1 17 15H7M9 18l-1 2M13 18l-1 2M17 18l-1 2'], other: ['Something else', 'M6 12h.01M12 12h.01M18 12h.01'] };
+  function viewCant(cur) {
+    var c = cur.customer;
+    return '<button class="link back" data-a="cantx">‹ Back to the yard</button><div class="lbl" style="font-size:16px">' + h(c.address) + '</div><p class="h1" style="font-size:32px">Why can\'t you do this yard?</p>' +
+      '<div class="rtiles">' + REASONS.map(function (q) { var t = CANT_TILE[q[0]] || [q[1], '']; return '<button class="rtile' + (S.cantPick === q[0] ? ' on' : '') + '" data-r="' + q[0] + '" aria-pressed="' + (S.cantPick === q[0] ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + t[1] + '"/></svg><span>' + h(t[0]) + '</span></button>'; }).join('') + '</div>' +
+      '<label class="fl"><span class="lbl">Want to say more? You can skip this.</span><textarea class="f" id="cn">' + h(S.cantNote || '') + '</textarea></label>' +
+      '<p class="sub">Gate opens up later? You can come back to this yard any time today.</p>' +
+      '<div class="dock"><button class="btn" data-a="cantgo"' + (S.cantPick && !S.busy ? '' : ' disabled') + '>' + (S.cantPick ? 'Tell the office' : 'Pick a reason') + '</button><p class="dsub">' + (c.texts_visit ? h(fname(c)) + ' gets a text that we could not do the yard.' : 'The office is told.') + '</p></div>';
+  }
+  function chk(k, label) { return '<button class="check' + (S.check[k] ? ' on' : '') + '" data-ck="' + k + '" aria-pressed="' + (S.check[k] ? 'true' : 'false') + '"><i>' + (S.check[k] ? '✓' : '') + '</i>' + h(label) + '</button>'; }
+  // What the done screen says about the yard that was just finished. Kept until the scooper taps Next house.
+  function markDone(cur, kind) {
+    var stops = route().stops || [];
+    S.justDone = { id: cur.id, kind: kind, idx: stops.indexOf(cur) + 1, address: cur.customer.address, first: fname(cur.customer), texts: !!cur.customer.texts_visit, photo: !!cur.photo_path || !!S.shot, at: time(new Date().toISOString()) };
+  }
+  async function finishYard(cur, extra) { markDone(cur, 'done'); if (extra && extra.noPhoto) S.justDone.photo = false; await act('done', Object.assign({ stopId: cur.id }, extra || {})); if (!S.justDone || route().stops.some(function (x) { return x.id === cur.id && x.status !== 'done'; })) S.justDone = null; render(); }
+  // One yard, opened from the list: Do this yard next, its note, the way back into a yard marked Not done, and for an
+  // owner or the office, Move to another day.
   function sheetYard(id) {
     var s = (route().stops || []).filter(function (x) { return String(x.id) === String(id); })[0]; if (!s) return;
+    var cur = current(), wait = s.status === 'scheduled', live = route().route && route().route.status === 'live';
+    var canNext = wait && !(cur && cur.status === 'here') && !(cur && String(cur.id) === String(s.id) && live);
+    var office = S.role && S.role !== 'scooper' && canMove(s);
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">' + h(s.customer.name) + ' · ' + h((STATUS[s.status] || [s.status])[0]) + '</div><p class="big" style="font-size:26px">' + h(s.customer.address) + '</p>' +
+      (s.customer.gate_code ? '<p style="font-size:17px;margin:6px 0 0">Gate code <b class="mono" style="font-size:20px">' + h(s.customer.gate_code) + '</b></p>' : '') +
       '<div class="lbl" style="margin-top:14px">Your note</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note yet.</span>') + '</p>' +
+      (canNext ? '<button class="btn" id="yg">Do this yard next</button><div style="height:8px"></div>' : '') +
       (s.status === 'cant' ? '<button class="btn" id="yr">Go back and do this yard</button><div style="height:8px"></div>' : '') +
-      '<button class="btn' + (s.status === 'cant' ? ' ghost' : '') + '" id="yn">' + (s.note ? 'Change my note' : 'Add a note') + '</button><button class="btn ghost" id="yx" style="margin-top:8px">Close</button></div>';
+      '<button class="btn ghost" id="yn">' + (s.note ? 'Change my note' : 'Add a note') + '</button>' +
+      (office ? '<button class="btn ghost" id="ym" style="margin-top:8px">Move to another day</button>' : '') +
+      '<button class="btn ghost" id="yx" style="margin-top:8px">Close</button></div>';
     document.body.appendChild(el);
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     el.querySelector('#yx').onclick = function () { el.remove(); };
     el.querySelector('#yn').onclick = function () { el.remove(); noteForm(s); };
-    var yr = el.querySelector('#yr');
-    if (yr) yr.onclick = function () { el.remove(); yardBack(s.id); };
+    var yr = el.querySelector('#yr'); if (yr) yr.onclick = function () { el.remove(); yardBack(s.id); };
+    var yg = el.querySelector('#yg'); if (yg) yg.onclick = function () { el.remove(); orderNext(s); };
+    var ym = el.querySelector('#ym'); if (ym) ym.onclick = function () { el.remove(); routeMoveDay(s); };
+  }
+  // Change the order of the day (POST /api/crew/order). Every move says what it does to the drive.
+  async function orderAct(body) {
+    if (S.busy) return; S.busy = true; render();
+    try {
+      var res = await api('POST', '/api/crew/order', body), o = res.order || {};
+      S.data.today = res;
+      if (body.next) { S.justDone = null; S.cantFor = null; S.photoFor = null; S.check = {}; }
+      toast(o.best ? 'Back in the app\'s best order.' : o.addMin > 0 ? 'Moved. This adds about ' + o.addMin + ' min of driving.' : o.addMin < 0 ? 'Moved. This saves about ' + (-o.addMin) + ' min of driving.' : 'Moved.');
+    } catch (e) { toast(e.message); }
+    S.busy = false; render();
+    if (body.next) window.scrollTo(0, 0);
+  }
+  function orderNext(s) {
+    var cur = current();
+    if (cur && cur.status === 'here') return toast('Finish the yard you are in first.');
+    if (cur && cur.status === 'on_the_way' && String(cur.id) !== String(s.id))
+      return sheetAsk('Do this yard next?', 'You are driving to ' + cur.customer.address + '. That yard goes back in your list. ' + fname(cur.customer) + ' already got the on the way text and gets no second one.', 'Yes, do this yard next', function () { orderAct({ next: s.id }); }, 'Not now');
+    orderAct({ next: s.id });
+  }
+  // An owner or the office moves one of their own yards to another day, the same way as on the Schedule.
+  async function routeMoveDay(s) {
+    try { S.data.day = await api('GET', '/api/office/day?date=' + route().day); } catch (e) { return toast(e.message); }
+    var rid = route().route.id; S.pick = { route: rid, ids: {} }; S.pick.ids[s.id] = true;
+    sheetMove(rid, function () { S.pick = null; S.justDone = null; refreshRoute(); });
+  }
+  // Navigate: the map opens right away (a link, so every phone allows it) and the first tap for a waiting yard tells the
+  // customer we are on our way. The phone may put this page to sleep as the map opens, so the tap is kept on the phone
+  // and sent again when the page comes back, if the server never got it (navCheck).
+  var NAVKEY = 'apw_nav_wait';
+  function navClear() { try { localStorage.removeItem(NAVKEY); } catch (e) { } }
+  function navTap(id) {
+    var st = (route().stops || []).filter(function (x) { return String(x.id) === String(id); })[0], r = route().route;
+    if (!st || st.status !== 'scheduled' || !r || r.status !== 'live') return;
+    try { localStorage.setItem(NAVKEY, JSON.stringify({ sid: st.id, day: route().day, at: Date.now() })); } catch (e) { }
+    api('POST', '/api/crew/onway', { stopId: st.id }, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function () { });
+  }
+  function navCheck() {
+    var n = null; try { n = JSON.parse(localStorage.getItem(NAVKEY) || 'null'); } catch (e) { }
+    if (!n) return;
+    var st = (route().stops || []).filter(function (x) { return String(x.id) === String(n.sid); })[0], cur = current();
+    if (!st || n.day !== route().day || Date.now() - n.at > 30 * 60e3 || st.status !== 'scheduled') return navClear();
+    if (cur && String(cur.id) === String(st.id) && route().route && route().route.status === 'live') { navClear(); act('onway', { stopId: st.id }); }
   }
   function yardBack(id) {
     sheetAsk('Go back to this yard?', 'It opens again at the boxes and the gate photo. When you finish, the customer gets the done text with the photo.', 'Yes, open this yard', function () { act('reopen', { stopId: Number(id) || id }); }, 'Not now');
@@ -766,7 +1016,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     render();
     photoDone(sid); // the photo is the last step: the yard is done and the next yard opens
   }
-  async function photoDone(sid) { await act('done', { stopId: sid }); toast(current() ? 'Done. Here is your next yard.' : 'Done. That was the last yard.'); }
+  async function photoDone(sid) { var cur = current(); if (cur && cur.id === sid) return finishYard(cur); await act('done', { stopId: sid }); }
   // Arizona time, written on every gate photo: "Mon, Nov 9, 2026 10:49 AM".
   function stampText(when) { return new Date(when).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   // Reads a picture file, shrinks it to 1600 on the long side, writes the time on it and hands back a JPEG.
@@ -817,7 +1067,14 @@ table.t tr.click:hover td{background:var(--bg2)}
   function photoPick(fromLibrary) {
     var cam = document.getElementById(fromLibrary ? 'lib' : 'cam'); if (!cam) return;
     // The demo has no camera to count on, so the camera button uses a sample gate photo and moves on the same way.
-    if (DEMO && !fromLibrary) return sendPhoto(current().id, '/assets/img/gate-photo.jpg', new Date().toISOString(), false);
+    // It goes through readPhoto like a real one, so it carries the date and time stamp too.
+    if (DEMO && !fromLibrary) {
+      var dsid = current().id, dnow = new Date();
+      fetch('/assets/img/gate-photo.jpg').then(function (r) { return r.blob(); })
+        .then(function (bl) { readPhoto(bl, dnow, false, function (data) { sendPhoto(dsid, data, dnow.toISOString(), false); }); })
+        .catch(function () { sendPhoto(dsid, '/assets/img/gate-photo.jpg', dnow.toISOString(), false); });
+      return;
+    }
     cam.onchange = function () {
       var f = cam.files && cam.files[0]; if (!f) return;
       var sid = current().id, day = (S.data.today || {}).day;
@@ -844,20 +1101,6 @@ table.t tr.click:hover td{background:var(--bg2)}
       });
     };
     inp.click();
-  }
-  function sheetCant() {
-    var cur = current(); if (!cur) return;
-    var el = document.createElement('div'); el.className = 'sheet';
-    el.innerHTML = '<div class="pane"><div class="lbl">' + h(cur.customer.address) + '</div><p class="big" style="font-size:26px">Why can\'t you do this yard?</p>' +
-      REASONS.map(function (r, i) { return '<button class="check" data-r="' + r[0] + '"><i></i>' + h(r[1]) + '</button>'; }).join('') +
-      '<label class="fl"><span class="lbl">Want to say more? You can skip this.</span><textarea class="f" id="cn"></textarea></label>' +
-      '<p style="color:var(--mute);font-size:15.5px">Pick one. The office is told and your next yard opens.</p>' +
-      '<div style="height:12px"></div><button class="btn" id="cs" disabled>Tell the office</button><button class="btn ghost" id="cx" style="margin-top:8px">Go back</button></div>';
-    document.body.appendChild(el);
-    var pick = null;
-    el.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { el.querySelectorAll('[data-r]').forEach(function (x) { x.classList.remove('on'); x.querySelector('i').textContent = ''; }); b.classList.add('on'); b.querySelector('i').textContent = '✓'; pick = b.dataset.r; el.querySelector('#cs').disabled = false; }; });
-    el.querySelector('#cx').onclick = function () { el.remove(); };
-    el.querySelector('#cs').onclick = function () { el.remove(); act('cant', { stopId: cur.id, reason: pick, note: el.querySelector('#cn').value }); };
   }
   function sheetTexts(texts, after) {
     var el = document.createElement('div'); el.className = 'sheet';
@@ -905,28 +1148,58 @@ table.t tr.click:hover td{background:var(--bg2)}
   }
   function bindRoute() {
     bindSend(app, true, refreshRoute);
-    if (S.data.today && S.data.today.mapsKey) keepMap('rtmap', (S.data.today.stops || []).map(function (x) { return x.id; }).join(','), function (el) { routeMap(S.data.today, el); });
+    var dd = S.data.today || {};
+    if (dd.mapsKey) keepMap('rtmap', (dd.stops || []).map(function (x) { return x.id; }).join(','), function (el) { routeMap(dd, el); });
+    if (document.getElementById('rtmi')) driveNums();
     app.querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function () { S.check[b.dataset.ck] = !S.check[b.dataset.ck]; render(); }; });
     app.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { yardBack(b.dataset.back); }; });
-    app.querySelectorAll('[data-yard]').forEach(function (b) { b.onclick = function () { sheetYard(b.dataset.yard); }; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sheetYard(b.dataset.yard); } }; });
+    app.querySelectorAll('[data-yard]').forEach(function (b) { b.onclick = function () { sheetYard(b.dataset.yard); }; });
+    app.querySelectorAll('[data-seen]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem(NEWKEY, '1'); } catch (e) { } setTimeout(render, b.tagName === 'A' ? 400 : 0); }); });
+    app.querySelectorAll('[data-nav]').forEach(function (a) { a.addEventListener('click', function () { navTap(a.dataset.nav); }); });
+    app.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { var t = document.getElementById('cn'); if (t) S.cantNote = t.value; S.cantPick = b.dataset.r; render(); }; });
+    var cn = document.getElementById('cn'); if (cn) cn.oninput = function () { S.cantNote = cn.value; };
+    app.querySelectorAll('[data-o]').forEach(function (b) {
+      b.onclick = function () {
+        var o = b.dataset.o;
+        if (o === 'edit') { S.orderEdit = !S.orderEdit; return render(); }
+        if (o === 'best') return orderAct({ best: true });
+        var s = (route().stops || []).filter(function (x) { return String(x.id) === String(b.dataset.id); })[0]; if (!s) return;
+        if (o === 'next') return orderNext(s);
+        var body = {}; body[o] = s.id; orderAct(body);
+      };
+    });
     app.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = function () {
         var a = b.dataset.a, cur = current();
         if (a === 'yards') { S.yardsOpen = !S.yardsOpen; return render(); }
-        if (a === 'start') return act('start');
-        if (a === 'end') return act('end');
+        if (a === 'start') return act('start', { wait: true });
+        if (a === 'end') { S.justDone = null; return act('end'); }
+        if (a === 'nexthouse') { S.justDone = null; S.yardsOpen = false; render(); return window.scrollTo(0, 0); }
+        if (!cur) return;
         if (a === 'onway') return act('onway', { stopId: cur.id });
-        if (a === 'arrive') return act('arrive', { stopId: cur.id, lat: gps.pos && gps.pos.latitude, lng: gps.pos && gps.pos.longitude, accuracy: gps.pos && gps.pos.accuracy });
+        if (a === 'arrive') { navClear(); return act('arrive', { stopId: cur.id, lat: gps.pos && gps.pos.latitude, lng: gps.pos && gps.pos.longitude, accuracy: gps.pos && gps.pos.accuracy }); }
+        if (a === 'tophoto') { S.photoFor = cur.id; render(); return window.scrollTo(0, 0); }
+        if (a === 'toboxes') { S.photoFor = null; return render(); }
         if (a === 'photo') return photoPick();
         if (a === 'upload') return photoPick(true);
         if (a === 'resend') { var kept = photoWait() || {}; return sendPhoto(cur.id, S.shot, kept.takenAt, kept.typed); }
-        if (a === 'done') return act('done', { stopId: cur.id });
+        if (a === 'done') return finishYard(cur);
         if (a === 'help') return sheetPhotoHelp(cur);
-        if (a === 'cant') return sheetCant();
+        if (a === 'cant') { S.cantFor = cur.id; S.cantPick = null; S.cantNote = ''; render(); return window.scrollTo(0, 0); }
+        if (a === 'cantx') { S.cantFor = null; render(); return window.scrollTo(0, 0); }
+        if (a === 'cantgo') { var t = document.getElementById('cn'), note = t ? t.value : S.cantNote; markDone(cur, 'cant'); S.cantFor = null; return act('cant', { stopId: cur.id, reason: S.cantPick, note: note }).then(function () { if (!route().stops.some(function (x) { return x.id === cur.id && x.status === 'cant'; })) { S.justDone = null; S.cantFor = cur.id; render(); } }); }
         if (a === 'note') return noteForm(cur);
         if (a === 'texts') return sheetTexts(route().texts.map(function (t) { var s = route().stops.filter(function (x) { return x.id === t.stop_id; })[0]; return Object.assign({ customer: s && s.customer }, t); }), refreshRoute);
       };
     });
+  }
+  // The drive for the day: miles and time on the road, for the Today screen (one call, kept while the yards stay the same).
+  function driveNums() {
+    var sig = (route().stops || []).filter(function (x) { return x.status === 'scheduled'; }).map(function (x) { return x.id; }).join(',');
+    var fill = function (dr) { var a = document.getElementById('rtmi'), b = document.getElementById('rtmin'); if (a) a.textContent = dr && dr.miles ? String(dr.miles) : '–'; if (b) b.textContent = dr && dr.minutes ? hm(dr.minutes) : '–'; };
+    if (S.drive && S.drive.sig === sig) return S.drive.p.then(fill);
+    S.drive = { sig: sig, p: api('GET', '/api/crew/drive').catch(function () { return null; }) };
+    S.drive.p.then(fill);
   }
   // A short form in our own look. Gives back the typed values by field id.
   function sheetForm(title, fields, yes, onSave) {
@@ -949,7 +1222,7 @@ table.t tr.click:hover td{background:var(--bg2)}
     document.body.appendChild(el);
     el.querySelector('#hb').onclick = function () { el.remove(); };
     el.querySelector('#hu').onclick = function () { el.remove(); photoPick(true); };
-    el.querySelector('#hn').onclick = function () { el.remove(); sheetAsk('Finish with no photo?', 'No gate photo means this visit is free for the customer. Take the photo if you can.', 'Finish with no photo', function () { act('done', { stopId: cur.id, noPhoto: true }); }, 'Go back and take the photo', true); };
+    el.querySelector('#hn').onclick = function () { el.remove(); sheetAsk('Finish with no photo?', 'No gate photo means this visit is free for the customer. Take the photo if you can.', 'Finish with no photo', function () { finishYard(cur, { noPhoto: true }); }, 'Go back and take the photo', true); };
   }
   // safe: the "no" answer is the big orange button, for a yes that costs money.
   function sheetAsk(title, msg, yes, onYes, no, safe) {
@@ -1108,7 +1381,7 @@ table.t tr.click:hover td{background:var(--bg2)}
   // Any visit that is not finished can move (Joe, Dec 9, 2026: Juan at a locked gate): one that waits, one the truck is
   // driving to, one the worker is in, and one marked Not done. Done and skipped visits stay. The server has the same list.
   function canMove(s) { return ['scheduled', 'on_the_way', 'here', 'cant'].indexOf(s.status) >= 0; }
-  async function sheetMove(routeId) {
+  async function sheetMove(routeId, after) {
     var d = S.data.day, r = d.routes.filter(function (x) { return x.id === routeId; })[0], ids = Object.keys(S.pick.ids).filter(function (k) { return S.pick.ids[k]; });
     if (!r || !ids.length) return;
     var loads; try { loads = await api('GET', '/api/office/loads?from=' + d.today + '&staff=' + encodeURIComponent(r.staff ? r.staff.id : '') + '&ids=' + ids.join(',')); } catch (e) { return toast(e.message); }
@@ -1134,7 +1407,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       el.querySelector('#mx').onclick = function () { el.remove(); };
       el.querySelector('#mv').onclick = async function () {
         el.querySelector('#mv').disabled = true;
-        try { var res = await api('POST', '/api/office/move-day', { ids: ids, to: st.to, forever: st.forever }); el.remove(); S.pick = null; S.data.day = res.day; render();
+        try { var res = await api('POST', '/api/office/move-day', { ids: ids, to: st.to, forever: st.forever }); el.remove(); S.pick = null; S.data.day = res.day; render(); if (after) after();
           toast(res.moved ? 'Moved ' + res.moved + ' yard' + (res.moved === 1 ? '' : 's') + ' to ' + res.toName + '. ' + res.toName + ' now has ' + res.toYards + (res.over ? ', over the limit of ' + res.cap : '') + '.' : 'Those yards are already on that day.'); }
         catch (e) { toast(e.message); draw(); }
       };
@@ -1340,7 +1613,7 @@ table.t tr.click:hover td{background:var(--bg2)}
       new google.maps.Marker({ map: map, position: q, zIndex: 100 - i, title: x.customer.address || '', label: { text: String((d.stops || []).indexOf(x) + 1), color: '#0b0d14', fontSize: '12px', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 12, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1.5 } }); });
     map.fitBounds(box, 36);
     var dr = null;
-    try { dr = await api('GET', '/api/crew/drive'); } catch (e) { dr = null; }
+    try { dr = S.drive ? await S.drive.p : await api('GET', '/api/crew/drive'); } catch (e) { dr = null; }
     var path = line;
     if (dr && dr.start) {
       box.extend(dr.start); path = [dr.start].concat(line);
@@ -1822,22 +2095,25 @@ table.t tr.click:hover td{background:var(--bg2)}
     el.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { el.remove(); go(b.dataset.tab); }; });
     el.querySelector('[data-so]').onclick = function () { el.remove(); signOutAsk(); };
   }
+  // Daylight: the route screens are light and have no tab bar (Dec 11, 2026). An owner or the office gets one Office button.
+  function sunOn() { return S.view === 'route' || (S.view === 'office' && S.tab === 'route' && !S.plan); }
   function shell(inner) {
-    var office = S.view === 'office';
-    var tabs = office ? TABS.map(function (t) {
+    var office = S.view === 'office', sun = sunOn();
+    var tabs = office && !sun ? TABS.map(function (t) {
       var n = t[0] === 'texts' && S.data.day && S.data.day.queuedTexts ? '<span class="n">' + S.data.day.queuedTexts + '</span>' : '';
       return '<button class="tab' + (PRIMARY.indexOf(t[0]) < 0 ? ' x2' : '') + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ICON[t[0]] + '<span>' + t[1] + '</span>' + n + '</button>';
     }).join('') + '<button class="tab mo' + (PRIMARY.indexOf(S.tab) < 0 ? ' on' : '') + '" id="mo" aria-haspopup="dialog">' + ICON.more + '<span>More</span></button>' +
       '<button class="tab x2" id="so" style="margin-top:auto">' + ICON.out + '<span>Sign out</span></button>' : '';
-    var logo = '<img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste" height="28" style="height:28px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:8px">Demo</span>' : '');
-    return '<header class="bar"><div class="' + (office ? 'wrap' : 'narrow') + ' in">' +
-      (office && !atHome() ? '<button class="bk" id="bk" aria-label="Back to the Schedule">‹ Back</button>' : '') +
+    var logo = '<img src="/assets/img/' + (sun ? 'logo-horizontal.svg' : 'logo-horizontal-dark.svg') + '" alt="Arizona Pet Waste" height="28" style="height:28px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:8px">Demo</span>' : '');
+    return '<header class="bar"><div class="' + (office && !sun ? 'wrap' : 'narrow') + ' in">' +
+      (office && !atHome() && !sun ? '<button class="bk" id="bk" aria-label="Back to the Schedule">‹ Back</button>' : '') +
       (office ? '<button class="brand" id="hm" aria-label="Home. Open today\'s Schedule" title="Home">' + logo + '</button>' : '<span class="brand">' + logo + '</span>') +
-      '<span class="sp"></span>' + (office ? '' : '<button class="out" id="so">Sign out</button>') + '</div></header>' +
-      '<div class="pg' + (office ? ' hasnav' : '') + '">' + inner + '</div>' + (office ? '<nav class="tabs" aria-label="Sections">' + tabs + '</nav>' : '');
+      '<span class="sp"></span>' + (office ? (sun ? '<button class="bk" id="bk" aria-label="Back to the office screens">Office</button>' : '') : '<button class="out" id="so">Sign out</button>') + '</div></header>' +
+      '<div class="pg' + (office && !sun ? ' hasnav' : '') + '">' + inner + '</div>' + (office && !sun ? '<nav class="tabs" aria-label="Sections">' + tabs + '</nav>' : '');
   }
   function render() {
-    var sx = window.scrollY;
+    var sx = window.scrollY, sun = S.view !== 'signin' && sunOn();
+    if (document.body.classList.contains('sun') !== sun) { document.body.classList.toggle('sun', sun); var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = sun ? '#ffffff' : '#000000'; }
     if (S.view === 'signin') { app.innerHTML = viewSignin(); return bindSignin(); }
     if (S.view === 'route') { app.innerHTML = shell(viewRoute()); bindRoute(); }
     if (S.view === 'office') { app.innerHTML = shell(viewOffice()); if (S.tab === 'route') bindRoute(); else bindOffice(); }

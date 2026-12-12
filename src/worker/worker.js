@@ -2312,6 +2312,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/crew/cant' && m === 'POST') return crewCant(s, env, b);
   if (path === '/api/crew/note' && m === 'POST') return crewNote(s, env, b);
   if (path === '/api/crew/reopen' && m === 'POST') return crewReopen(s, env, b);
+  if (path === '/api/crew/order' && m === 'POST') return crewOrder(s, env, b);
   if (path === '/api/crew/end' && m === 'POST') return crewEnd(s, env);
   if (path === '/api/crew/text' && m === 'POST') return markText(s, env, b, true);
 
@@ -3147,7 +3148,10 @@ async function crewToday(s, env) {
   const told = toldOf(times);
   // The yard that waits for its tap ("Start next house"): the next one, when the route is live and no yard is open.
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
-  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
+  // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
+  let hand = false;
+  try { hand = (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { }
+  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 /* ---------- the day's drive for the scooper's map (Joe, Dec 1, 2026: "upgrade the map") ----------
    The Ready to roll screen draws the day on a map. This answers what it needs beyond the stops it already has: where
@@ -3234,10 +3238,74 @@ async function crewStart(s, env, b) {
     await db(env, 'PATCH', 'staff?id=eq.' + s.id, { location_ok_at: new Date().toISOString() }, 'return=minimal');
   }
   if (r.status !== 'live') await db(env, 'PATCH', 'routes?id=eq.' + r.id, { status: 'live', started_at: r.started_at || new Date().toISOString(), ended_at: null }, 'return=minimal');
-  // Start route is the tap for the first house. Tapped again on a live route (an older copy of the app does that), it
-  // starts the next house.
-  await startStop(env, r.id);
+  // Since Dec 11, 2026 the app sends `wait`: Start route only starts the day, and Navigate is the tap for each house,
+  // yard 1 included (Joe: "Whenever he clicks navigate, I want that to send the text message to the people that he's on
+  // the way"). Without `wait` (an older copy of the app) Start route is the tap for the first house, and tapped again
+  // on a live route it starts the next house, as before.
+  if (!(b && b.wait)) await startStop(env, r.id);
   return crewToday(s, env);
+}
+/* ---------- the scooper changes the order of his own yards (Joe, Dec 11, 2026: "we auto-optimize for him, but give him
+   the ability to move things and just let him be able to understand it very easily") ----------
+   POST /api/crew/order, on his own route for today, yards that wait only. Nothing is sent to anyone.
+   { next: id }  that yard goes first among the yards that wait. A yard he was driving to (he tapped Navigate) goes
+                 back to waiting first. Its customer already had the "on our way" text and gets no second one
+                 (queueText sends one a visit), and their link shows no truck until he taps Navigate for it again.
+   { up: id } / { down: id }  one place earlier or later among the yards that wait.
+   { best: true }  the app's best driving order again, from where he is now (reorderRoute).
+   A hand order is kept in settings (`hand:day:route`), so the app does not put the route back in its own order behind
+   his back (reorderRoute skips a route that has one). The answer is crewToday plus `order.addMin`: the minutes of
+   driving the change adds (less than 0 saves), straight line miles times 1.35 at 30 mph, from the yard he is at or
+   last finished, else from the truck start. */
+const handKey = (day, routeId) => 'hand:' + day + ':' + routeId;
+async function crewOrder(s, env, b) {
+  b = b && typeof b === 'object' ? b : {};
+  const r = await myRoute(s, env);
+  if (!r) return fail(404, 'No route for you today.');
+  const list = await db(env, 'GET', 'stops?route_id=eq.' + r.id + '&select=id,day,status,position,customer:customers(lat,lng)&order=position,id');
+  const day = r.day || azToday(), hk = handKey(day, r.id);
+  const going = list.filter((x) => x.status === 'on_the_way' || x.status === 'here');
+  const fixed = () => list.filter((x) => x.status !== 'scheduled' && x.status !== 'skipped');
+  const startPt = () => { const at = fixed().filter((x) => x.customer && pinned(x.customer)).pop(); return at ? at.customer : routeStart(env); };
+  const minutes = (rows) => { const pts = rows.map((x) => x.customer).filter((c) => c && pinned(c)), st = startPt(); return roadMin(pathMiles((st ? [st] : []).concat(pts))); };
+  if (b.best) {
+    try { await db(env, 'DELETE', 'settings?key=in.(' + enc(hk) + ',' + enc('order:' + day + ':' + r.id) + ')', null, 'return=minimal'); } catch (e) { }
+    await reorderRoute(env, r.id, true).catch((e) => console.error('reorder', e));
+    const res = await crewToday(s, env), out = await res.json();
+    return ok(Object.assign(out, { order: { best: true } }));
+  }
+  const id = String(parseInt(b.next || b.up || b.down, 10));
+  const st = list.find((x) => String(x.id) === id);
+  if (!st) return fail(404, 'That yard is not on your route today.');
+  const kind = b.next ? 'next' : b.up ? 'up' : 'down';
+  if (kind === 'next' && st.status === 'on_the_way') return crewToday(s, env); // he is already driving to it
+  if (st.status !== 'scheduled') return fail(400, 'Only a yard that is waiting can move. This one is ' + ({ here: 'open', done: 'done', cant: 'marked Not done', skipped: 'skipped' }[st.status] || st.status) + '.');
+  if (kind === 'next' && going.some((x) => x.status === 'here')) return fail(409, 'Finish the yard you are in first. Then pick your next yard.');
+  const waitBefore = list.filter((x) => x.status === 'scheduled');
+  // Pick another yard while driving to one: that one goes back to waiting, at the top of the rest.
+  let back = null;
+  if (kind === 'next') for (const g of going) if (g.status === 'on_the_way') {
+    await db(env, 'PATCH', 'stops?id=eq.' + g.id + '&status=eq.on_the_way', { status: 'scheduled', on_way_at: null }, 'return=minimal');
+    await dropOnWayText(env, g.id);
+    g.status = 'scheduled'; back = g;
+  }
+  let wait = list.filter((x) => x.status === 'scheduled' && x !== back && x !== st);
+  if (kind === 'next') wait = [st].concat(back ? [back] : [], wait);
+  else {
+    wait = list.filter((x) => x.status === 'scheduled');
+    const i = wait.indexOf(st), j = kind === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= wait.length) return crewToday(s, env);
+    wait[i] = wait[j]; wait[j] = st;
+  }
+  const base = fixed().reduce((n, x) => Math.max(n, x.position < 9000 ? x.position : 0), 0);
+  for (let i = 0; i < wait.length; i++) if (wait[i].position !== base + i + 1) await db(env, 'PATCH', 'stops?id=eq.' + wait[i].id, { position: base + i + 1 }, 'return=minimal');
+  try {
+    await db(env, 'POST', 'settings?on_conflict=key', [{ key: hk, value: '1', updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal');
+    await db(env, 'DELETE', 'settings?key=gte.' + enc('hand:') + '&key=lt.' + enc('hand:' + addDays(azToday(), -7)), null, 'return=minimal');
+  } catch (e) { }
+  const addMin = Math.round(minutes(wait) - minutes((back ? [back] : []).concat(waitBefore)));
+  const res = await crewToday(s, env), out = await res.json();
+  return ok(Object.assign(out, { order: { kind, addMin, back: back ? back.id : null } }));
 }
 async function crewPing(s, env, b) {
   const lat = Number(b.lat), lng = Number(b.lng);
@@ -4284,12 +4352,14 @@ async function renumber(env, routeId) {
 // bad minute at Google does not stick. One made with straight lines because the month's cap was reached waits for
 // the next month.
 const ORDER_V = 'v2';
-async function reorderRoute(env, routeId) {
+async function reorderRoute(env, routeId, force) {
   env = await withSettings(env);
   const list = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&select=id,route_id,customer_id,day,code,status,position,customer:customers(lat,lng,address,stop_order,zip,area)&order=position,id');
   const fixed = list.filter((x) => x.status !== 'scheduled'), wait = list.filter((x) => x.status === 'scheduled');
   if (!wait.length) return;
   const day = wait[0].day;
+  // The scooper put his yards in his own order (crewOrder): keep it. Only his "Use the app's best order" (force) redoes it.
+  if (!force) { try { if ((await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, routeId)) + '&select=key')).length) return; } catch (e) { } }
   // A yard the office gave a set place (stop order) keeps it and goes first.
   const set = wait.filter((x) => x.customer && x.customer.stop_order != null).sort((x, y) => x.customer.stop_order - y.customer.stop_order);
   const times = await timesOf(env, wait).catch(() => ({}));

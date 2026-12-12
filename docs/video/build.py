@@ -1,36 +1,70 @@
 """Puts the training video together.
     python3 docs/video/build.py SHOTS_DIR VOICE_DIR FONT.ttf OUT.mp4
-One clip for each line of lines.json: the screen from clips.json (750 by 1624, from shots.py) on a black 1080 by
-1920 frame with a short title on top, the wav as sound, as long as the wav plus 0.7 seconds. "card" is the title
-card. customer.png is a whole frame kept from the last video (the customer truck link, which needs the live map)."""
+One clip for each line of lines.json: a short title on top, the screen from clips.json (from shots.py, 750 by 1624,
+shown 640 wide) on a black 1080 by 1920 frame, and under it the words the voice says, in big letters, so a scooper
+can read along (Joe, Dec 11, 2026: "so he can read the video"). The wav is the sound, and the clip is as long as the
+wav plus 0.7 seconds. "card" is a title card. customer.png is a whole frame kept from an older video (the customer
+truck link, which needs the live map): it is shown inside the same frame as the other screens."""
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 SH, VO, FONT, OUT = sys.argv[1:5]
 clips = json.load(open(os.path.join(HERE, 'clips.json')))
+lines = json.load(open(os.path.join(HERE, 'lines.json')))
+assert len(clips) == len(lines), 'clips.json and lines.json must have the same number of entries'
 W, H = 1080, 1920
+SW, SHH, SY = 640, 1386, 196          # the screen: 640 wide, top at 196
+CAP_TOP, CAP_BOT = SY + SHH + 34, H - 40
+ORANGE, WHITE, GREY = (255, 74, 28), (255, 255, 255), (169, 174, 190)
+
 def font(size, wght=700):
     f = ImageFont.truetype(FONT, size)
     try: f.set_variation_by_axes([wght])
     except Exception: pass
     return f
+
+def wrap(d, text, f, width):
+    out, cur = [], ''
+    for w in text.split():
+        t = (cur + ' ' + w).strip()
+        if d.textlength(t, font=f) <= width: cur = t
+        else: out.append(cur); cur = w
+    if cur: out.append(cur)
+    return out
+
+def caption(d, text, top, bottom, left=60, right=W - 60, sizes=(50, 46, 42, 38, 34)):
+    for size in sizes:
+        f = font(size, 600); ls = wrap(d, text, f, right - left); lh = int(size * 1.28)
+        if len(ls) * lh <= bottom - top: break
+    y = top + ((bottom - top) - len(ls) * lh) // 2
+    for l in ls:
+        d.text(((W - d.textlength(l, font=f)) / 2, y), l, font=f, fill=WHITE); y += lh
+
 tmp = os.path.join(SH, 'clips'); os.makedirs(tmp, exist_ok=True); parts = []
 for i, c in enumerate(clips):
-    if c['screen'] == 'customer.png': im = Image.open(os.path.join(HERE, 'customer.png')).convert('RGB').resize((W, H))
+    im = Image.new('RGB', (W, H), (0, 0, 0)); d = ImageDraw.Draw(im)
+    if c['screen'] == 'card':
+        first = i == 0
+        d.text((110, 640), 'New app.' if first else 'That is the app.', font=font(96, 800), fill=WHITE)
+        d.text((110, 760), 'Watch this first.' if first else 'Navigate. I\'m here.', font=font(96, 800), fill=WHITE)
+        if not first: d.text((110, 880), 'Boxes. Photo.', font=font(96, 800), fill=WHITE)
+        d.rectangle((110, 1020, 210, 1027), fill=ORANGE)
+        d.text((110, 1060), 'Arizona Pet Waste Field App', font=font(40, 600), fill=GREY)
+        caption(d, lines[i], 1300, 1800)
     else:
-        im = Image.new('RGB', (W, H), (0, 0, 0)); d = ImageDraw.Draw(im)
-        if c['screen'] == 'card':
-            d.text((130, 800), 'Arizona Pet Waste', font=font(84, 800), fill=(255, 255, 255))
-            d.text((130, 900), 'Field App', font=font(84, 800), fill=(255, 255, 255))
-            d.rectangle((130, 1030, 230, 1036), fill=(255, 74, 28))
-            d.text((130, 1070), 'What it does' if i == 0 else 'One tool for the office, the scooper and the customer', font=font(36, 500), fill=(169, 174, 190))
+        f = font(54, 800); tw = d.textlength(c['title'], font=f)
+        d.text(((W - tw) / 2, 62), c['title'], font=f, fill=WHITE)
+        d.rectangle((W / 2 - 40, 150, W / 2 + 40, 156), fill=ORANGE)
+        if c['screen'] == 'customer.png':
+            # An older whole frame: cut its phone screen out (it sat at 165,232, 750 by 1624) and show it like the rest.
+            old = Image.open(os.path.join(HERE, 'customer.png')).convert('RGB').resize((W, H))
+            s = old.crop((165, 232, 165 + 750, 232 + 1624))
         else:
             s = Image.open(os.path.join(SH, c['screen'])).convert('RGB')
-            if s.size != (750, 1624): s = s.resize((750, 1624))
-            f = font(52, 700); tw = d.textlength(c['title'], font=f)
-            d.text(((W - tw) / 2, 78), c['title'], font=f, fill=(255, 255, 255))
-            d.rectangle((W / 2 - 40, 168, W / 2 + 40, 173), fill=(255, 74, 28))
-            im.paste(s, ((W - 750) // 2, 232)); d.rectangle(((W - 750) // 2 - 1, 231, (W + 750) // 2, 232 + 1624), outline=(40, 44, 56))
+        s = s.resize((SW, SHH), Image.LANCZOS)
+        x = (W - SW) // 2
+        im.paste(s, (x, SY)); d.rounded_rectangle((x - 2, SY - 2, x + SW + 1, SY + SHH + 1), radius=6, outline=(60, 64, 78), width=2)
+        caption(d, lines[i], CAP_TOP, CAP_BOT)
     png = os.path.join(tmp, 'f%02d.png' % i); im.save(png)
     wav = os.path.join(VO, 'a%02d.wav' % i); mp4 = os.path.join(tmp, 'c%02d.mp4' % i)
     dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav])) + 0.7

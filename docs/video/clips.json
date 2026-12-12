@@ -4,72 +4,72 @@
   "screen": "card"
  },
  {
-  "title": "The Schedule",
+  "title": "Your day",
   "screen": "s01.png"
  },
  {
-  "title": "The bar at the bottom",
+  "title": "Change the order",
   "screen": "s02.png"
  },
  {
-  "title": "Plan the week",
+  "title": "It tells you the cost",
   "screen": "s03.png"
  },
  {
-  "title": "Town days, under the limit",
+  "title": "Start route",
   "screen": "s04.png"
  },
  {
-  "title": "The whole week on a map",
+  "title": "Tap Navigate",
   "screen": "s05.png"
  },
  {
-  "title": "One day, in driving order",
+  "title": "At the house: I'm here",
   "screen": "s06.png"
  },
  {
-  "title": "Pick a group of yards",
+  "title": "Gate code and notes",
   "screen": "s07.png"
  },
  {
-  "title": "Are you sure?",
+  "title": "Tap each box",
   "screen": "s08.png"
  },
  {
-  "title": "They land on the new day",
+  "title": "The gate photo",
   "screen": "s09.png"
  },
  {
-  "title": "The scooper's route",
+  "title": "Date and time on the photo",
   "screen": "s10.png"
  },
  {
-  "title": "Drive, scoop, photo",
+  "title": "Yard done. Next house",
   "screen": "s11.png"
  },
  {
-  "title": "I'm here, boxes, gate photo",
+  "title": "Photo did not send?",
   "screen": "s12.png"
  },
  {
-  "title": "The time is on every photo",
+  "title": "Camera not working?",
   "screen": "s13.png"
  },
  {
-  "title": "Or upload a photo",
+  "title": "Do another yard first",
   "screen": "s14.png"
  },
  {
-  "title": "The photo cannot get lost",
+  "title": "Can't do a yard?",
   "screen": "s15.png"
- },
- {
-  "title": "Start next house",
-  "screen": "s16.png"
  },
  {
   "title": "What the customer sees",
   "screen": "customer.png"
+ },
+ {
+  "title": "For the office",
+  "screen": "s17.png"
  },
  {
   "title": "",

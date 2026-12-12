@@ -3,9 +3,11 @@
     npm run build && node build/serve.mjs &          (PORT=8788)
     python3 docs/video/shots.py OUT_DIR [FONT_DIR]
 
-Writes OUT_DIR/s00.png ... one screen for each line of lines.json (the ones marked "old" in clips.json are not
-taken: they come from the last video). The Google Maps script is answered with maps_shim.js, and the demo is told it
-has a maps key, so the week map and the route maps draw. FONT_DIR is the "files" folder of the npm package
+Writes OUT_DIR/s01.png ... one screen for each line of lines.json that shows a screen (clips.json names them;
+customer.png is kept from an older video). Since Dec 11, 2026 the video is "New app. Watch this first.": the
+scooper's day first, then one screen for the office. The button to tap on each screen has a blue ring (`ring`), so a
+scooper who does not read well can follow the taps. The Google Maps script is answered with maps_shim.js, and the
+demo is told it has a maps key, so the route map draws. FONT_DIR is the "files" folder of the npm package
 @fontsource-variable/schibsted-grotesk: with it the screens use the app's real font."""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
@@ -14,11 +16,12 @@ OUT = sys.argv[1]; FONTS = sys.argv[2] if len(sys.argv) > 2 else ''
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8788')
 SHIM = open(os.path.join(HERE, 'maps_shim.js')).read()
 DEBUG = os.environ.get('DEBUG')
+RING = '#1E6BFF'
 
 async def page(ctx, url):
     pg = await ctx.new_page()
     async def maps(route): await route.fulfill(status=200, content_type='text/javascript', body=SHIM)
-    async def week(route):
+    async def withkey(route):
         r = await route.fetch(); d = await r.json(); d['mapsKey'] = 'video'
         await route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
     async def css(route):
@@ -26,9 +29,11 @@ async def page(ctx, url):
     async def font(route):
         await route.fulfill(status=200, content_type='font/woff2', headers={'access-control-allow-origin': '*'}, body=open(os.path.join(FONTS, 'schibsted-grotesk-latin-wght-normal.woff2'), 'rb').read())
     await pg.route('https://maps.googleapis.com/**', maps)
-    await pg.route('**/api/demo/week*', week)
+    await pg.route('**/api/demo/week*', withkey)
     await pg.route('https://fonts.googleapis.com/**', css)
     await pg.route('https://fonts.gstatic.com/**', font)
+    # The "New app. Watch this first." card is the video itself: it is not shown inside the video.
+    await pg.add_init_script("try { localStorage.setItem('apw_newapp_dec11', '1') } catch (e) {}")
     pg.on('pageerror', lambda e: print('PAGE ERROR', str(e)[:300]))
     await pg.goto(BASE + url); await pg.wait_for_timeout(3500)
     return pg
@@ -39,73 +44,88 @@ async def main():
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True)
         pg = await page(ctx, '/crew/?demo')
-        async def shot(n, wait=600):
+
+        async def shot(n, wait=600, toast=False, ring=None):
             await pg.wait_for_timeout(wait)
-            await pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())")
+            if not toast: await pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())")
+            # Texts send on their own on the live site (Twilio is on), so the "Send text" row of the demo is not shown.
+            await pg.evaluate("document.querySelectorAll('.sendrow').forEach(t => t.remove())")
+            if ring:
+                found = await pg.evaluate("""([s, c]) => { var e = document.querySelector(s); if (!e) return false;
+                  e.style.outline = '5px solid ' + c; e.style.outlineOffset = '4px'; e.style.borderRadius = e.style.borderRadius || '14px'; return true; }""", [ring, RING])
+                if not found: print('  no ring for', ring)
             await pg.screenshot(path=os.path.join(OUT, 's%02d.png' % n)); print('shot', n)
         async def dump(tag):
-            if DEBUG: print('==', tag, await pg.evaluate("[...document.querySelectorAll('.sheet button, .sheet input, .sheet select, #app .dock button')].filter(e=>e.offsetParent).map(b=>(b.id?'#'+b.id:'')+JSON.stringify(b.dataset)+'|'+(b.innerText||b.type||'').trim().slice(0,34)).join('  ')"))
+            if DEBUG: print('==', tag, await pg.evaluate("[...document.querySelectorAll('.sheet button, #app button, #app a')].filter(e=>e.offsetParent).map(b=>(b.id?'#'+b.id:'')+JSON.stringify(b.dataset)+'|'+(b.innerText||'').trim().slice(0,30)).join('  ')"))
         async def into(sel, off=90):
             await pg.evaluate("([s,o]) => { var e = document.querySelector(s); if (e) window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - o); }", [sel, off])
-        # 1 the Schedule
-        await shot(1)
-        # 2 the bar at the bottom and More
-        await pg.click('#mo'); await shot(2); await pg.click('.sheet [data-k="x"]')
-        # 3 Plan the week
-        await pg.click('[data-plan="1"]'); await shot(3, 900)
-        # 4 the plan: scoopers, biggest day, the table
-        await pg.click('[data-wk="all"]'); await pg.wait_for_timeout(2500); await into('.stats', 70); await shot(4)
-        # 5 the whole week on the map
-        await into('#wkmap', 150); await shot(5, 1200)
-        # 6 one day in driving order
-        await pg.click('[data-slot="0"]'); await pg.wait_for_timeout(1200); await into('#wkmap', 150); await shot(6, 1200)
-        # 7 pick a group of yards
-        await pg.click('#bk'); await pg.wait_for_timeout(600)
-        await pg.click('.rhead'); await pg.wait_for_timeout(500)
-        await pg.click('[data-pick="r1"]'); await pg.wait_for_timeout(500)
-        await pg.click('[data-pickn="10"]'); await pg.wait_for_timeout(400)
-        await pg.evaluate("var c = [...document.querySelectorAll('[data-pickstop]')]; var e = c[c.length - 6]; window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 120)"); await shot(7)
-        # 8 what the move costs, and are you sure
-        await pg.click('[data-pickgo="r1"]'); await pg.wait_for_timeout(1200)
-        await pg.click('.sheet [data-to]'); await pg.wait_for_timeout(700); await dump('move')
-        await pg.evaluate("var p = document.querySelector('.sheet .pane'); p.scrollTo(0, p.scrollHeight)"); await shot(8)
-        # 9 the yards land on the new day
-        await pg.click('#mv'); await pg.wait_for_timeout(1500); await dump('moved')
-        if await pg.query_selector('.sheet #qy'): await pg.click('#qy'); await pg.wait_for_timeout(1500)
-        await pg.evaluate("window.scrollTo(0, 0)"); await pg.click('.wk button:nth-child(2)'); await shot(9, 1500)
-        await pg.close()
-        # 10 the scooper: Ready to roll, with the map
-        pg = await page(ctx, '/crew/?demo')
-        await pg.click('nav.tabs [data-tab="route"]'); await shot(10, 2500)
-        # 11 drive, scoop, photo: the yard screen
-        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800)
-        if await pg.query_selector('.sheet #qy'): await pg.click('#qy'); await pg.wait_for_timeout(800)
-        await pg.evaluate("window.scrollTo(0, 0)"); await shot(11)
-        # 12 I'm here, the boxes
-        await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(700)
+        async def top(): await pg.evaluate("window.scrollTo(0, 0)")
+        async def consent():
+            if await pg.query_selector('.sheet #qy'): await pg.click('.sheet #qy'); await pg.wait_for_timeout(800)
+
+        # 17 the office: the Schedule, as before
+        await shot(17, 900)
+        # 1 the scooper's day: My route before Start route
+        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(2500); await top(); await dump('ready'); await shot(1, 900)
+        # 2 Change the order: the arrows and Do next
+        await pg.click('[data-o="edit"]'); await pg.wait_for_timeout(500); await into('.ohead', 80)
+        await shot(2, ring='.yrow [data-o="down"]')
+        # 3 what it costs, and the way back to the app's order
+        await pg.click('.yrow [data-o="down"]'); await pg.wait_for_timeout(900); await into('.ohead', 80)
+        await shot(3, 300, toast=True, ring='[data-o="best"]')
+        await pg.click('[data-o="best"]'); await pg.wait_for_timeout(900)
+        if await pg.query_selector('[data-o="edit"]'): await pg.click('[data-o="edit"]'); await pg.wait_for_timeout(400)
+        # 4 Start route
+        await top(); await shot(4, ring='[data-a="start"]')
+        # 5 Tap Navigate (yard 1 waits for it)
+        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(900); await consent(); await top(); await dump('drive')
+        await shot(5, ring='[data-nav]')
+        # 6 back from the map: the customer can see the truck, tap I'm here
+        async with ctx.expect_page() as pop:
+            await pg.click('[data-nav]')
+        mp = await pop.value; await mp.close(); await pg.bring_to_front(); await pg.wait_for_timeout(1200); await top()
+        await shot(6, ring='[data-a="arrive"]')
+        # 7 the yard: gate code and notes
+        await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(800); await top(); await dump('yard')
+        await shot(7, ring='.gband')
+        # 8 the boxes, then Take gate photo
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)
-        await into('.gatebox', 70); await shot(12)
-        # 14 photo trouble (taken before the photo, shown after it)
-        await pg.click('[data-a="help"]'); await dump('help'); await shot(14); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
-        if await pg.query_selector('.sheet [data-k="x"]'): await pg.click('.sheet [data-k="x"]')
-        # 13 the photo, with the date and time on it
-        await pg.click('[data-a="photo"]')
-        await pg.wait_for_timeout(350)   # the photo is on screen for about three seconds before the next house shows
-        await pg.evaluate("var e = document.querySelector('.shot'); if (e) window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 330)"); await shot(13, 50)
-        # 16 the next house, one button
-        await pg.wait_for_timeout(3200); await pg.evaluate("window.scrollTo(0, 0)"); await shot(16)
+        await into('[data-ck]', 200); await shot(8, ring='[data-a="tophoto"]')
+        # 9 the photo screen
+        await pg.click('[data-a="tophoto"]'); await pg.wait_for_timeout(600); await top(); await dump('photo')
+        await shot(9, ring='[data-a="photo"]')
+        # 13 camera trouble (taken before the photo, shown later)
+        await pg.click('[data-a="help"]'); await pg.wait_for_timeout(400); await shot(13, ring='.sheet #hu')
+        await pg.click('.sheet #hb'); await pg.wait_for_timeout(300)
+        # 10 the photo, with the date and time on it
+        await pg.click('[data-a="photo"]'); await pg.wait_for_timeout(300)
+        await into('.shot', 160); await shot(10, 50)
+        # 11 yard done, Next house
+        await pg.wait_for_timeout(3500); await top(); await dump('done')
+        await shot(11, ring='[data-a="nexthouse"]')
+        # 14 do another yard first: All my yards, the yard, Do this yard next
+        await pg.click('[data-a="nexthouse"]'); await pg.wait_for_timeout(900); await top()
+        await pg.click('[data-a="yards"]'); await pg.wait_for_timeout(400)
+        rows = await pg.query_selector_all('.yrow .ytap[data-yard]')
+        await rows[3].click(); await pg.wait_for_timeout(500); await dump('sheet')
+        await shot(14, ring='.sheet #yg')
+        await pg.click('.sheet #yx'); await pg.wait_for_timeout(300)
+        # 15 I can't do this yard: pick why, Tell the office
+        await top(); await pg.click('[data-a="cant"]'); await pg.wait_for_timeout(500)
+        await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
+        await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
-        # 15 a photo that did not send
+        # 12 a photo that did not send
         pg = await page(ctx, '/crew/?demo&photofail=3')
-        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(800)
-        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800)
-        if await pg.query_selector('.sheet #qy'): await pg.click('#qy'); await pg.wait_for_timeout(800)
+        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
+        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()
         await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(700)
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)
+        await pg.click('[data-a="tophoto"]'); await pg.wait_for_timeout(500)
         await pg.click('[data-a="photo"]')
         await pg.wait_for_timeout(9000)   # three tries fail before the app says Photo not sent
-        await pg.evaluate("window.scrollTo(0, document.body.scrollHeight)"); await shot(15, 100)
+        await top(); await shot(12, 100, ring='[data-a="resend"]')
         await b.close()
 asyncio.run(main())
