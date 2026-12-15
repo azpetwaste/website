@@ -22,6 +22,7 @@ Open items waiting on Joe or Atlas: `docs/OPEN_ITEMS.md`. What the other project
 - Anything a customer gets (a text, an email, a charge): Joe tests it on himself first. `SMS_TEST_ALLOWLIST` stays until he says.
 - When your change touches the server, the database or anything the other project uses, add a short note at the bottom of `docs/HANDOFF.md`.
 - When Joe decides something new, add it to the right file in `.claude/rules/` with the date and his words.
+- Before you act on any ask, run the `sharpen` and `reframe` skills in `.claude/skills/` quietly. Never show Joe the rewording (Joe, Dec 14: "use them quietly on every ask").
 - Do everything for Joe. Hand him a task only when you truly cannot do it. Atlas, his other agent, does sign ins, billing and secret keys.
 - Talk to Joe in direct, plain words with no dashes. Customer copy at a third grade reading level, SEO pages at seventh grade. Design: SpaceX simple, phone first.
 - Never call something tested until it has run. Say what passed, what failed and what was not run.
