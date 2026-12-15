@@ -7,3 +7,8 @@ __pycache__/
 
 # Scratch files from docs/video/make_reel.py
 docs/video/.tmp/
+
+# Claude Code
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md

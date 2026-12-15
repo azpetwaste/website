@@ -16,7 +16,7 @@ One tool for a dog poop scooping company in the West Valley, Arizona. First visi
 - GitHub `azpetwaste/website`, branch `main`. Cloudflare Pages deploys every push in about 80 seconds.
 - Server `src/worker/worker.js`. Staff app `static/crew/index.html`. Truck link `static/t/index.html`. Tables `supabase/crm.sql`.
 - Supabase project `arizonapetwaste`, id `iqfdplhcfwvrmndqaglj`.
-- A second Claude chat does the website and AEO and pushes to the same branch. Always `git fetch origin main` and rebase before a push.
+- Joe works here from two Claude Code projects, APW Field App and APW Website, on this one repo. Work on a branch, fetch `main` and rebase before you open the pull request, and leave a note in `docs/HANDOFF.md` when the other side needs to know.
 
 ## How Joe wants the work done
 - Do everything for him. Only hand him a task when you truly cannot do it. Atlas, his other agent, does sign ins, billing and secret keys.
@@ -26,11 +26,11 @@ One tool for a dog poop scooping company in the West Valley, Arizona. First visi
 
 ## Hard rules
 - Never type, paste or commit a key, token, password or sign in code.
-- No texts or calls go out by code. Twilio is not approved. Texts wait in `messages` and a person sends them.
+- Texts: Twilio approved the campaign on Nov 19, 2026, and visit texts send on their own through `tellGate` once the Twilio settings are in. While `SMS_TEST_ALLOWLIST` is set they go only to the test list, and it stays until Joe says. Never place a call by code. Full rules: `.claude/rules/schedule-and-texts.md`.
 - No Stripe products, prices, webhooks or charges by hand.
 - Google Maps only for the truck map.
 - Keep the scooper's one time location OK on the first Start route.
-- Do not loosen the money rules without asking Joe: 60 day minimum on the free month, one free month per home, pause rules.
+- Do not loosen the money rules without asking Joe: they are in `.claude/rules/signup-billing.md` (the 60 day rule is off since Nov 16, 2026, and the free month ended with the sale on Dec 1, 2026).
 - Do not invent the missed gate photo credit amount.
 
 ## State on Nov 9, 2026
