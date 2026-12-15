@@ -267,7 +267,7 @@ body.sun .tag.acc{color:#B8320F}
 .sbar b{font-family:var(--mono)}.sbar .on{background:var(--ink);border-color:var(--ink);color:#fff}.sbar .was{background:#DDF3E8;border-color:#DDF3E8;color:#08593D}
 .strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:12px;min-height:48px;padding:10px 14px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.3}
 .strip i{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor}
-.strip.ok{background:#DDF3E8;color:#08593D}.strip.wait{background:#FFF1D0;color:#5C3A00}
+.strip.ok{background:#DDF3E8;color:#08593D}.strip.wait{background:#FFF1D0;color:#5C3A00}.strip.bad{background:#FDE2DD;color:#8A1C0B}
 .strip>span{flex:1 1 0;min-width:0}.strip .link{margin-left:auto;padding:0;min-height:44px;color:inherit}
 .ycard{background:#fff;border:2px solid var(--ink);border-radius:18px;padding:16px 18px;margin-top:12px}
 .yhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:15px;font-weight:700}
@@ -420,13 +420,19 @@ body.sun .tag.acc{color:#B8320F}
     try {
       var r = await raw('POST', '/api/staff/refresh', { refresh_token: s.refresh_token });
       Object.assign(s, r.session); save(s); return s.access_token;
-    } catch (e) { if (e.status === 401) signOut(); return null; }
+    } catch (e) { if (e.status === 401) { signOut(); return null; } if (isNet(e)) throw e; return null; } // no signal is not a reason to sign him out
   }
   // keep: the request goes on even if the page is put to sleep right after (Navigate opens the map app). Small bodies only.
   async function raw(method, path, body, t, keep) {
     var headers = { 'content-type': 'application/json' };
     if (t) headers.authorization = 'Bearer ' + t;
-    var r = await fetch(path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keep });
+    // A tap from the yard gets 15 seconds (a photo 60) and then waits on the phone (see the outbox below), so a scooper on
+    // one bar of signal is not stuck behind a grey button. Office screens keep no limit: a big week plan can take a while.
+    var crew = method === 'POST' && /^\/api\/crew\//.test(path), ctl = crew && window.AbortController ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, /\/photo$/.test(path) ? 60000 : 15000) : null, r;
+    try { r = await fetch(path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keep, signal: ctl ? ctl.signal : undefined }); }
+    catch (x) { var ne = new Error('No signal. Try again when you have signal.'); ne.net = true; throw ne; }
+    finally { if (tm) clearTimeout(tm); }
     var d = null; try { d = await r.json(); } catch (e) { }
     if (!r.ok) { var e = new Error((d && d.error) || 'Something went wrong. Try again.'); e.status = r.status; e.code = d && d.code; throw e; }
     return d || {};
@@ -438,13 +444,148 @@ body.sun .tag.acc{color:#B8320F}
     try { return await raw(method, path, body, t, keep); }
     catch (e) { if (e.status === 401) signOut(); throw e; }
   }
-  function signOut() { if (DEMO) { location.href = '/crew/'; return; } try { localStorage.removeItem(KEY); } catch (e) { } stopGps(); S.view = 'signin'; render(); }
+  // No answer at all, or the server or the network in between failed: worth trying again later.
+  function isNet(e) { return !!e && (e.net || e.status >= 500 || e.status === 408 || e.status === 429); }
+
+  /* ---------- weak signal: taps wait on the phone and go in order (Joe's project, Dec 15, 2026) ----------
+     A scooper in a yard with one bar should never lose a tap or wait on a grey button. I'm here, Navigate, the gate photo,
+     Done, I can't do this yard, a note, Start route and End my route: when one cannot reach the server it is saved on
+     this phone (IndexedDB, so a gate photo fits and it lives through a reload), the screen moves on as if it went, and the
+     saved taps are sent one by one, oldest first, when signal comes back. Each carries `at`, the moment it was tapped, so
+     the server keeps the real times. A strip on top of the route says how many wait. A tap the server refuses is dropped
+     with a toast and a line in the Health tab. A gate photo the server refuses is never dropped: it stays on the phone
+     with "See photo" so the office can add it by hand. */
+  var OB = { list: [], busy: false, down: false, db: null, n: 0 };
+  var OBQ = { start: 1, onway: 1, arrive: 1, photo: 1, done: 1, cant: 1, note: 1, end: 1 };
+  function azDay() { return new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10); }
+  function obOpen() {
+    if (OB.db) return Promise.resolve(OB.db);
+    return new Promise(function (ok, no) {
+      try {
+        var q = indexedDB.open('apw_crew', 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore('outbox', { keyPath: 'n' }); };
+        q.onsuccess = function () { OB.db = q.result; ok(OB.db); };
+        q.onerror = function () { no(q.error); };
+      } catch (e) { no(e); }
+    });
+  }
+  function obStore(mode, fn) {
+    if (DEMO) return Promise.resolve(); // the demo keeps its saved taps in this tab only
+    return obOpen().then(function (db) {
+      return new Promise(function (ok, no) { var t = db.transaction('outbox', mode), q = fn(t.objectStore('outbox')); t.oncomplete = function () { ok(q && q.result); }; t.onerror = t.onabort = function () { no(t.error); }; });
+    }).catch(function (e) { report('Outbox: ' + ((e && e.message) || e), ''); });
+  }
+  function obPut(it) { return obStore('readwrite', function (st) { return st.put(it); }); }
+  function obDel(it) { OB.list = OB.list.filter(function (x) { return x !== it; }); return obStore('readwrite', function (st) { return st.delete(it.n); }); }
+  async function obLoad() {
+    var all = (await obStore('readonly', function (st) { return st.getAll(); })) || [];
+    all.sort(function (a, b) { return a.n - b.n; });
+    // A tap from another day can no longer be saved (the server only takes today's yards). A gate photo is kept.
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].day !== azDay() && all[i].kind !== 'photo') { (function (n) { obStore('readwrite', function (st) { return st.delete(n); }); })(all[i].n); continue; }
+      if (all[i].day !== azDay()) all[i].stuck = true;
+      OB.list.push(all[i]); OB.n = Math.max(OB.n, all[i].n);
+    }
+  }
+  // Saves the tap on the phone first. The list in memory changes right away, so the screen can move on.
+  function obAdd(kind, body) {
+    var it = { n: Math.max(OB.n, Date.now()) + 1, kind: kind, body: body || {}, at: new Date().toISOString(), day: (S.data.today && S.data.today.day) || azDay() };
+    OB.n = it.n; OB.list.push(it);
+    return obPut(it);
+  }
+  // What the server will say once the saved taps arrive, drawn on today's route now. Safe to run twice.
+  function obApply(d) {
+    if (!d || !d.stops || !OB.list.length) return d;
+    var open = function (id) { return d.stops.some(function (x) { return String(x.id) !== String(id) && (x.status === 'on_the_way' || x.status === 'here'); }); };
+    OB.list.forEach(function (it) {
+      if (it.stuck) return;
+      var b = it.body || {}, r = d.route, st = d.stops.filter(function (x) { return String(x.id) === String(b.stopId); })[0];
+      if (it.kind === 'start' && r) r.status = 'live';
+      if (it.kind === 'end' && r) r.status = 'done';
+      if (!st) return;
+      if (it.kind === 'onway' && st.status === 'scheduled' && !open(st.id)) st.status = 'on_the_way';
+      if (it.kind === 'arrive' && ['done', 'skipped', 'cant'].indexOf(st.status) < 0) { st.status = 'here'; st.arrived_at = st.arrived_at || it.at; }
+      if (it.kind === 'photo') st.photo_path = st.photo_path || 'on this phone';
+      if (it.kind === 'done') { st.status = 'done'; st.done_at = st.done_at || it.at; }
+      if (it.kind === 'cant') { st.status = 'cant'; st.reason = b.reason; st.note = b.note || null; }
+      if (it.kind === 'note') st.note = String(b.note || '').trim() || null;
+    });
+    return d;
+  }
+  function obWait(sid, kind) { return OB.list.some(function (x) { return !x.stuck && String((x.body || {}).stopId) === String(sid) && (!kind || x.kind === kind); }); }
+  // A tap that goes in the line: saved, drawn, then sent when it can be.
+  async function obTap(kind, body) {
+    await obAdd(kind, body);
+    if (kind !== 'note' && kind !== 'photo') { S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
+    render(); // draws the saved tap on the route (obApply)
+    var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
+    obFlush();
+  }
+  // Sends the saved taps, oldest first. Stops at the first one that finds no signal and tries again later.
+  async function obFlush() {
+    if (OB.busy || !OB.list.some(function (x) { return !x.stuck; })) return;
+    if (!DEMO && !load()) return; // signed out: they wait for the next sign in
+    OB.busy = true; render();
+    var sent = 0;
+    while (true) {
+      var it = OB.list.filter(function (x) { return !x.stuck; })[0]; if (!it) break;
+      try {
+        var d = await api('POST', '/api/crew/' + it.kind, Object.assign({}, it.body, { at: it.at }), it.kind !== 'photo');
+        if (d && d.stops) S.data.today = d;
+        if (it.kind === 'photo') { var pw = photoWait(); if (pw && String(pw.sid) === String(it.body.stopId)) photoKeep(null); }
+        await obDel(it); OB.down = false; sent++;
+      } catch (e) {
+        if (isNet(e) || e.status === 401) { OB.down = isNet(e); break; }
+        if (e.code === 'location_consent') { OB.busy = false; render(); return sheetAsk('Share your location?', e.message, 'I agree. Start my route', function () { it.body.locationOk = true; obPut(it); obFlush(); }, 'Not now'); }
+        report('A saved tap was refused', it.kind + ' stop ' + (it.body.stopId || '') + ': ' + e.message);
+        if (it.kind === 'photo') { it.stuck = true; it.why = e.message; await obPut(it); toast('A gate photo did not send. It is safe on this phone. Show it to the office.'); }
+        else { await obDel(it); toast('One saved tap did not go through: ' + e.message); }
+      }
+    }
+    OB.busy = false;
+    if (sent && !OB.list.some(function (x) { return !x.stuck; })) { toast(sent === 1 ? 'Signal is back. Your saved tap was sent.' : 'Signal is back. ' + sent + ' saved taps were sent.'); return refreshRoute(); }
+    render();
+  }
+  // The strip on top of the route: what is still waiting on this phone.
+  function obBar() {
+    var wait = OB.list.filter(function (x) { return !x.stuck; }), stuck = OB.list.filter(function (x) { return x.stuck; }), out = '';
+    if (wait.length) {
+      var ph = wait.filter(function (x) { return x.kind === 'photo'; }).length, taps = wait.length - ph;
+      var what = [taps ? taps + (taps === 1 ? ' tap' : ' taps') : '', ph ? ph + (ph === 1 ? ' gate photo' : ' gate photos') : ''].filter(Boolean).join(' and ');
+      out += '<div class="strip wait obar" role="status"><i></i><span>' + (OB.busy ? 'Sending ' + what + '…' : 'No signal. ' + what + ' saved on this phone. ' + (wait.length === 1 ? 'It sends' : 'They send') + ' when signal comes back.') + '</span>' +
+        (OB.busy ? '' : '<button class="link" data-ob="go">Try now</button>') + '</div>';
+    }
+    stuck.forEach(function (x) {
+      out += '<div class="strip bad" role="status"><i></i><span>A gate photo did not send. It is safe on this phone. Show it to the office.</span><button class="link" data-ob="see" data-n="' + x.n + '">See photo</button></div>';
+    });
+    return out;
+  }
+  // A gate photo the server would not take. The office adds it to the visit by hand (Schedule, tap the yard, Upload a gate photo).
+  function sheetStuck(n) {
+    var it = OB.list.filter(function (x) { return String(x.n) === String(n); })[0]; if (!it) return;
+    var el = document.createElement('div'); el.className = 'sheet';
+    el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">Gate photo not sent</div><p class="big" style="font-size:24px">Show this photo to the office.</p>' +
+      '<p style="color:var(--mute);font-size:15.5px">' + h(it.why || 'The server did not take it.') + ' The office can add it to the visit.</p>' +
+      '<img class="shot" alt="The gate photo that did not send" src="' + it.body.image + '">' +
+      '<a class="btn" style="margin-top:12px" download="gate-photo.jpg" href="' + it.body.image + '">Save it to my phone</a>' +
+      '<button class="btn ghost" id="sk" style="margin-top:8px">The office has it</button><button class="btn ghost" id="sx" style="margin-top:8px">Close</button></div>';
+    document.body.appendChild(el);
+    el.querySelector('#sx').onclick = function () { el.remove(); };
+    el.querySelector('#sk').onclick = function () { el.remove(); sheetAsk('Take this photo off the phone?', 'Only if the office has it now. It cannot come back.', 'Yes, the office has it', function () { obDel(it).then(render); }, 'Not now'); };
+  }
+  // The page opens with no signal too: /crew/sw.js keeps a copy of it (fetched fresh whenever there is signal).
+  if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/crew/sw.js', { scope: '/crew/' }).catch(function () { });
+  window.addEventListener('online', function () { obFlush(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') obFlush(); });
+  setInterval(function () { if (document.visibilityState === 'visible' && OB.list.length) obFlush(); }, 15000);
+
+  function signOut() { if (DEMO) { location.href = '/crew/'; return; } try { localStorage.removeItem(KEY); localStorage.removeItem('apw_today'); } catch (e) { } stopGps(); S.view = 'signin'; render(); }
 
   /* ---------- demo: made up data that lives in this browser tab only ---------- */
   var D = null;
   function demoSeed() {
     try { localStorage.removeItem('apw_photo_wait'); } catch (e) { } // the demo starts clean every time
-    setTimeout(function () { if (D) D.photoFail = parseInt(new URLSearchParams(location.search).get('photofail'), 10) || 0; }, 0); // test hook: ?demo&photofail=4 makes the first 4 photo saves fail
+    setTimeout(function () { if (D) { D.photoFail = parseInt(new URLSearchParams(location.search).get('photofail'), 10) || 0; D.noSig = parseInt(new URLSearchParams(location.search).get('nosignal'), 10) || 0; } }, 0); // ?demo&nosignal=2: the next 2 taps from the yard find no signal // test hook: ?demo&photofail=4 makes the first 4 photo saves fail
     var today = new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10), wd = new Date(today + 'T19:00:00Z').getUTCDay();
     var FN = ['Dana', 'Chris', 'Lee', 'Pat', 'Sky', 'Remy', 'Alex', 'Jo', 'Sam', 'Kai', 'Drew', 'Robin', 'Jesse', 'Casey', 'Morgan', 'Avery', 'Quinn', 'Reese', 'Blake', 'Toni'];
     var LN = ['Ruiz', 'Park', 'Morgan', 'Quinn', 'Bell', 'Cole', 'Hart', 'Lane', 'Reed', 'Stone', 'Shaw', 'Wells', 'Cruz', 'Frost', 'Boyd', 'Marsh', 'Hale', 'Rowe', 'Voss', 'Nash', 'Pike', 'Dunn', 'Kerr', 'Lowe', 'Tate'];
@@ -581,6 +722,7 @@ body.sun .tag.acc{color:#B8320F}
       D.mapsKey = wk.mapsKey || null;
     } catch (e) { } }
     var q = new URLSearchParams(path.split('?')[1] || ''), p = path.split('?')[0], st = D.stops.filter(function (x) { return x.id === (b.stopId || b.id); })[0];
+    if (method === 'POST' && /^\/api\/crew\//.test(p) && p !== '/api/crew/ping' && D.noSig > 0) { D.noSig--; var ns = new Error('No signal. Try again when you have signal.'); ns.net = true; throw ns; }
     var queued = function () { return D.texts.filter(function (t) { return t.status === 'queued'; }); };
     if (p === '/api/crew/today') return demoToday();
     if (p === '/api/crew/drive') { var dp = mine().filter(function (x) { return x.status === 'scheduled' && x.customer.lat != null; }).map(function (x) { return { lat: +x.customer.lat, lng: +x.customer.lng }; }), dm = 0; for (var di = 1; di < dp.length; di++) dm += meters(dp[di - 1], dp[di]) / 1609.34 * 1.35; return { start: null, miles: Math.round(dm * 10) / 10, minutes: Math.round(dm * 2), road: false, line: null, yards: dp.length }; }
@@ -777,17 +919,31 @@ body.sun .tag.acc{color:#B8320F}
     if (route().route && route().route.status === 'live') for (i = 0; i < st.length; i++) if (st[i].status === 'scheduled') return st[i];
     return null;
   }
+  var TKEY = 'apw_today';
   async function refreshRoute() {
-    try { S.data.today = await api('GET', '/api/crew/today'); } catch (e) { toast(e.message); }
+    try {
+      S.data.today = await api('GET', '/api/crew/today');
+    } catch (e) {
+      // No signal as the app opens: show the route this phone saw last today, with the saved taps on top.
+      var kept = null; try { kept = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (x) { }
+      if (!S.data.today && kept && kept.day === azDay()) S.data.today = kept;
+      if (isNet(e)) OB.down = true;
+      toast(e.message);
+    }
     var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
     var cur = current(); if (S.justDone && cur && cur.status !== 'scheduled') S.justDone = null; // the next yard was started from somewhere else
     render();
     if (!DEMO) navCheck();
   }
   async function act(kind, body) {
-    if (S.busy) return; S.busy = true; render();
+    if (S.busy) return;
+    // With taps already waiting (or no signal a moment ago) this one waits behind them, so they reach the server in order.
+    if (OBQ[kind] && (OB.down || OB.list.some(function (x) { return !x.stuck; }))) return obTap(kind, body || {});
+    if (!OBQ[kind] && OB.list.some(function (x) { return !x.stuck; })) return toast('Your saved taps are still sending. Try again when they are sent.');
+    S.busy = true; render();
     try { S.data.today = await api('POST', '/api/crew/' + kind, body || {}); S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
     catch (e) {
+      if (OBQ[kind] && isNet(e)) { S.busy = false; OB.down = true; return obTap(kind, body || {}); }
       if (e.code === 'location_consent') { S.busy = false; render(); return sheetAsk('Share your location?', e.message, 'I agree. Start my route', function () { act(kind, Object.assign({}, body, { locationOk: true })); }, 'Not now'); }
       if (e.code !== 'location_consent') toast(e.message);
     }
@@ -835,7 +991,7 @@ body.sun .tag.acc{color:#B8320F}
   function viewRoute() {
     var d = route(), r = d.route, stops = d.stops || [];
     if (!d.day) return '<div class="narrow"><p class="empty">Loading…</p></div>';
-    var cur = current(), out = textRows(d, stops);
+    var cur = current(), out = obBar() + textRows(d, stops);
     // The video card shows before the day starts only, so a screen in the middle of a yard has one job.
     if (!r || !stops.length) return '<div class="narrow">' + out + newApp() + notDoneBoxes(stops) + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="h1">No yards for you today.</p><p class="sub">Think that is wrong? Call the office.</p></div></div>';
     if (cur && S.cantFor && String(S.cantFor) === String(cur.id)) out += viewCant(cur);
@@ -940,10 +1096,10 @@ body.sun .tag.acc{color:#B8320F}
   }
   // Yard done (or marked Not done): B5. What happened, then the next house and one button.
   function viewDone(d, stops, next) {
-    var j = S.justDone, bad = j.kind === 'cant', r = d.route;
+    var j = S.justDone, bad = j.kind === 'cant', r = d.route, later = obWait(j.id);
     var rec = bad
-      ? ['The office is told.', j.texts ? j.first + ' gets a text that we could not do the yard.' : '', 'You can come back to this yard any time today.']
-      : [j.photo ? '✓ Gate photo saved at ' + j.at : 'No gate photo. This visit is free for the customer.', j.photo ? '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') : ''];
+      ? [later ? 'Saved on this phone. The office is told when you have signal.' : 'The office is told.', j.texts ? j.first + ' gets a text that we could not do the yard.' : '', 'You can come back to this yard any time today.']
+      : [j.photo ? (obWait(j.id, 'photo') ? '✓ Gate photo saved on this phone at ' + j.at + '. It sends when you have signal.' : '✓ Gate photo saved at ' + j.at) : 'No gate photo. This visit is free for the customer.', j.photo ? '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') + (later ? ' when it sends' : '') : ''];
     var out = '<div class="donep' + (bad ? ' bad' : '') + '"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">' + (bad ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</svg></span>' +
       '<p class="h1">' + (bad ? 'Yard ' + j.idx + ': Not done' : 'Yard ' + j.idx + ' done') + '</p><p class="dp">' + h(j.address) + '</p><ul>' + rec.filter(Boolean).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
     if (next) {
@@ -1007,7 +1163,9 @@ body.sun .tag.acc{color:#B8320F}
   }
   // Change the order of the day (POST /api/crew/order). Every move says what it does to the drive.
   async function orderAct(body) {
-    if (S.busy) return; S.busy = true; render();
+    if (S.busy) return;
+    if (OB.list.some(function (x) { return !x.stuck; })) return toast('Your saved taps are still sending. Try again when they are sent.');
+    S.busy = true; render();
     try {
       var res = await api('POST', '/api/crew/order', body), o = res.order || {};
       S.data.today = res;
@@ -1043,7 +1201,8 @@ body.sun .tag.acc{color:#B8320F}
     // place, so this spot gives the customer a truck on the map and an arrival time that counts down.
     var body = { stopId: st.id }, c = gps.pos;
     if (c && Date.now() - gps.at < 60000) { body.lat = c.latitude; body.lng = c.longitude; body.accuracy = c.accuracy; body.speed = c.speed; body.heading = c.heading; }
-    api('POST', '/api/crew/onway', body, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function () { });
+    if (OB.down || OB.list.some(function (x) { return !x.stuck; })) { navClear(); return obTap('onway', body); }
+    api('POST', '/api/crew/onway', body, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function (e) { if (isNet(e)) { OB.down = true; navClear(); obTap('onway', body); } });
   }
   function navCheck() {
     var n = null; try { n = JSON.parse(localStorage.getItem(NAVKEY) || 'null'); } catch (e) { }
@@ -1060,8 +1219,10 @@ body.sun .tag.acc{color:#B8320F}
   }
   // Saving a note keeps the boxes he tapped and the photo he took: it is not a step of the yard.
   async function saveNote(id, note) {
+    var later = function () { return obTap('note', { stopId: id, note: note }).then(function () { toast('Note saved on this phone. It sends when you have signal.'); }); };
+    if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return later();
     try { S.data.today = await api('POST', '/api/crew/note', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Note saved' : 'Note taken off'); }
-    catch (e) { toast(e.message); }
+    catch (e) { if (isNet(e)) { OB.down = true; return later(); } toast(e.message); }
     render();
   }
   // The gate photo is our proof of the visit, so it is never thrown away. It is kept on the phone until the server says it
@@ -1072,11 +1233,16 @@ body.sun .tag.acc{color:#B8320F}
   async function sendPhoto(sid, data, takenAt, typed) {
     if (S.busy) return;
     S.shot = data; S.photoFail = null; S.busy = true; takenAt = takenAt || new Date().toISOString(); photoKeep({ sid: sid, data: data, takenAt: takenAt, typed: !!typed, day: (S.data.today || {}).day }); render();
-    var okSave = false, last = null;
-    for (var k = 0; k < 3 && !okSave; k++) {
-      try { await api('POST', '/api/crew/photo', { stopId: sid, image: data, takenAt: takenAt, manual: !!typed }); okSave = true; }
-      catch (e) { last = e; if (e.status === 400 || e.status === 401 || e.status === 404) break; await new Promise(function (r) { setTimeout(r, 1200 * (k + 1)); }); }
+    var okSave = false, last = null, pb = { stopId: sid, image: data, takenAt: takenAt, manual: !!typed };
+    // No signal: the photo waits on the phone with the other saved taps and the yard moves on (Dec 15, 2026). The copy
+    // kept above stays until the server says it has the photo.
+    var queue = async function () { S.busy = false; OB.down = true; await obTap('photo', pb); return photoDone(sid); };
+    if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return queue();
+    for (var k = 0; k < 2 && !okSave; k++) {
+      try { await api('POST', '/api/crew/photo', pb); okSave = true; }
+      catch (e) { last = e; if (!isNet(e)) break; if (k === 0) await new Promise(function (r) { setTimeout(r, 1200); }); }
     }
+    if (!okSave && isNet(last)) return queue();
     S.busy = false;
     if (!okSave) { S.photoFail = { sid: sid, msg: (last && last.message) || 'The photo did not send.' }; render(); return; }
     photoKeep(null); var cur = current(); if (cur && cur.id === sid) cur.photo_path = 'saved';
@@ -1223,6 +1389,7 @@ body.sun .tag.acc{color:#B8320F}
     app.querySelectorAll('[data-yard]').forEach(function (b) { b.onclick = function () { sheetYard(b.dataset.yard); }; });
     app.querySelectorAll('[data-seen]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem(NEWKEY, '1'); } catch (e) { } setTimeout(render, b.tagName === 'A' ? 400 : 0); }); });
     app.querySelectorAll('[data-nav]').forEach(function (a) { a.addEventListener('click', function () { navTap(a.dataset.nav); }); });
+    app.querySelectorAll('[data-ob]').forEach(function (b) { b.onclick = function () { if (b.dataset.ob === 'see') return sheetStuck(b.dataset.n); OB.down = false; obFlush(); }; });
     app.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { var t = document.getElementById('cn'); if (t) S.cantNote = t.value; S.cantPick = b.dataset.r; render(); }; });
     var cn = document.getElementById('cn'); if (cn) cn.oninput = function () { S.cantNote = cn.value; };
     app.querySelectorAll('[data-o]').forEach(function (b) {
@@ -2156,7 +2323,7 @@ body.sun .tag.acc{color:#B8320F}
     call: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 5 5l1.500-2L20 14.500V18a2 2 0 0 1-2 2C10.800 20 4 13.200 4 6a2 2 0 0 1 2-2z"/></svg>',
     cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/></svg>'
   };
-  function signOutAsk() { sheetAsk('Sign out?', 'You will need a new code to sign back in.', 'Sign out', signOut, 'Stay signed in'); }
+  function signOutAsk() { var w = OB.list.length; sheetAsk('Sign out?', (w ? 'This phone still has ' + w + (w === 1 ? ' saved tap' : ' saved taps') + ' that did not send. They send after you sign back in. ' : '') + 'You will need a new code to sign back in.', 'Sign out', signOut, 'Stay signed in'); }
   // More: the screens that are not on the bar, the training video and Sign out. One tap each.
   function sheetMore() {
     var el = document.createElement('div'); el.className = 'sheet';
@@ -2195,6 +2362,9 @@ body.sun .tag.acc{color:#B8320F}
       '<div class="pg' + (office && !sun ? ' hasnav' : '') + '">' + inner + '</div>' + (office && !sun ? '<nav class="tabs" aria-label="Sections">' + tabs + '</nav>' : '');
   }
   function render() {
+    // The last route the server sent is kept on the phone before the saved taps are drawn on it, so the app can open with no signal.
+    if (!DEMO && S.data.today && S.data.today !== OB.kept && S.data.today.day) { OB.kept = S.data.today; try { localStorage.setItem(TKEY, JSON.stringify(S.data.today)); } catch (e) { } }
+    obApply(S.data.today);
     var sx = window.scrollY, sun = S.view !== 'signin' && sunOn();
     if (document.body.classList.contains('sun') !== sun) document.body.classList.toggle('sun', sun);
     if (S.view === 'signin') { app.innerHTML = viewSignin(); return bindSignin(); }
@@ -2210,12 +2380,13 @@ body.sun .tag.acc{color:#B8320F}
   }
   async function boot() {
     if (DEMO) { S.role = 'owner'; S.view = 'office'; S.tab = 'today'; S.plan = false; navStart(); S.data.team = await api('GET', '/api/office/team'); toast('Demo. Made up yards. Nothing is saved.'); NAV.center = true; render(); return loadTab(); }
+    await obLoad();
     var s = load();
     if (!s) { S.view = 'signin'; NAV.n = 0; si.step = 'email'; navReplace(); return render(); }
     try { var me = await api('GET', '/api/staff/me'); s.role = me.staff.role; s.name = me.staff.name; save(s); S.me = { id: me.staff.id }; }
     catch (e) { if (!load()) return; toast(e.message); }
     S.role = s.role;
-    if (s.role === 'scooper') { S.view = 'route'; navStart(); render(); return refreshRoute(); }
+    if (s.role === 'scooper') { S.view = 'route'; navStart(); render(); await refreshRoute(); return obFlush(); }
     S.view = 'office'; S.tab = 'today'; S.plan = false; navStart();
     try { S.data.team = await api('GET', '/api/office/team'); } catch (e) { }
     NAV.center = true; render(); loadTab();

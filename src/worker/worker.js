@@ -2313,7 +2313,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/crew/note' && m === 'POST') return crewNote(s, env, b);
   if (path === '/api/crew/reopen' && m === 'POST') return crewReopen(s, env, b);
   if (path === '/api/crew/order' && m === 'POST') return crewOrder(s, env, b);
-  if (path === '/api/crew/end' && m === 'POST') return crewEnd(s, env);
+  if (path === '/api/crew/end' && m === 'POST') return crewEnd(s, env, b);
   if (path === '/api/crew/text' && m === 'POST') return markText(s, env, b, true);
 
   // Office: owner and office only.
@@ -3211,13 +3211,26 @@ async function myStop(s, env, stopId) {
 async function advance(env, routeId) { return null; }
 // The worker starts the drive to a yard. With no stop id it is the next yard on the route. Answers the stop id, or null
 // when another yard is still open or none is left. The text only goes for a visit whose day and time the office set.
-async function startStop(env, routeId, stopId) {
+// When a tap from the yard really happened. With weak signal the crew app saves a tap on the phone and sends it later
+// with `at`, the moment it was tapped (Dec 15, 2026). A time in the future, from before the day of the visit, or more
+// than 12 hours old is not believed: the server's own clock is used in its place. No `at`: now.
+function tapTime(b, day) {
+  const now = Date.now(), t = Date.parse(String((b && b.at) || ''));
+  const dayStart = Date.parse((day || azToday()) + 'T00:00:00-07:00');
+  const good = Number.isFinite(t) && t <= now + 2 * 60e3 && t >= now - 12 * 3600e3 && t >= dayStart;
+  return new Date(good ? Math.min(t, now) : now).toISOString();
+}
+// A Navigate tap that reaches the server this late was saved on the phone with no signal. The truck is most likely at
+// the house by now, so the customer is not told "we are on our way" after the fact. Their link still shows the visit.
+const LATE_ONWAY_MIN = 10;
+async function startStop(env, routeId, stopId, at) {
   const busy = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=in.(on_the_way,here)&select=id');
   if (busy.length) return null;
   const next = (await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=eq.scheduled' + (stopId ? '&id=eq.' + parseInt(stopId, 10) : '') + '&order=position,id&limit=1&select=id,day,code,customer:customers(id,phone,texts_visit)'))[0];
   if (!next) return null;
-  await db(env, 'PATCH', 'stops?id=eq.' + next.id + '&status=eq.scheduled', { status: 'on_the_way', on_way_at: new Date().toISOString() }, 'return=minimal');
-  const t = await timesOf(env, [next]).catch(() => ({}));
+  const when = at || new Date().toISOString(), late = Date.now() - Date.parse(when) > LATE_ONWAY_MIN * 60e3;
+  await db(env, 'PATCH', 'stops?id=eq.' + next.id + '&status=eq.scheduled', { status: 'on_the_way', on_way_at: when }, 'return=minimal');
+  const t = late ? {} : await timesOf(env, [next]).catch(() => ({}));
   if (t[next.id]) await queueText(env, next.customer, next.id, 'on_the_way', next.code);
   return next.id;
 }
@@ -3228,14 +3241,15 @@ async function crewOnWay(s, env, b) {
   if (!st) return fail(404, 'That stop is not on your route today.');
   if (st.status !== 'scheduled') return crewToday(s, env);
   if (!st.route || st.route.status !== 'live') return fail(400, 'Tap Start route first.');
-  const started = await startStop(env, st.route.id, st.id);
+  const at = tapTime(b, st.day);
+  const started = await startStop(env, st.route.id, st.id, at);
   // Navigate sends where the phone is at the tap (Dec 11, 2026). Google Maps opens in the same tap and the crew page stops
   // sending its place, so this spot, saved just after the tap, is often the only one the customer's link gets for a
   // while: it gives them a truck on the map and an arrival time that counts down.
   const lat = Number(b.lat), lng = Number(b.lng), acc = Number(b.accuracy);
   if (started && isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(acc > 200)) {
     const n = (v) => (isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
-    try { await db(env, 'POST', 'positions', [{ route_id: st.route.id, lat, lng, accuracy: n(b.accuracy), speed: n(b.speed), heading: n(b.heading), at: new Date().toISOString() }], 'return=minimal'); } catch (e) { console.error('tap spot', e); }
+    try { await db(env, 'POST', 'positions', [{ route_id: st.route.id, lat, lng, accuracy: n(b.accuracy), speed: n(b.speed), heading: n(b.heading), at }], 'return=minimal'); } catch (e) { console.error('tap spot', e); }
   }
   return crewToday(s, env);
 }
@@ -3246,7 +3260,7 @@ async function crewStart(s, env, b) {
     if (!b || !b.locationOk) return fail(428, 'Starting a route shares this phone\'s location with Arizona Pet Waste and with the customer you are driving to, until the route ends.', 'location_consent');
     await db(env, 'PATCH', 'staff?id=eq.' + s.id, { location_ok_at: new Date().toISOString() }, 'return=minimal');
   }
-  if (r.status !== 'live') await db(env, 'PATCH', 'routes?id=eq.' + r.id, { status: 'live', started_at: r.started_at || new Date().toISOString(), ended_at: null }, 'return=minimal');
+  if (r.status !== 'live') await db(env, 'PATCH', 'routes?id=eq.' + r.id, { status: 'live', started_at: r.started_at || tapTime(b, r.day), ended_at: null }, 'return=minimal');
   // Since Dec 11, 2026 the app sends `wait`: Start route only starts the day, and Navigate is the tap for each house,
   // yard 1 included (Joe: "Whenever he clicks navigate, I want that to send the text message to the people that he's on
   // the way"). Without `wait` (an older copy of the app) Start route is the tap for the first house, and tapped again
@@ -3329,7 +3343,7 @@ async function crewArrive(s, env, b) {
   const st = await myStop(s, env, b.stopId);
   if (!st) return fail(404, 'That stop is not on your route today.');
   if (['done', 'skipped', 'cant'].includes(st.status)) return crewToday(s, env);
-  await db(env, 'PATCH', 'stops?id=eq.' + st.id, { status: 'here', arrived_at: st.arrived_at || new Date().toISOString() }, 'return=minimal');
+  await db(env, 'PATCH', 'stops?id=eq.' + st.id, { status: 'here', arrived_at: st.arrived_at || tapTime(b, st.day) }, 'return=minimal');
   const lat = Number(b.lat), lng = Number(b.lng);
   if (st.customer.lat == null && isFinite(lat) && isFinite(lng) && Number(b.accuracy) < 60) {
     await db(env, 'PATCH', 'customers?id=eq.' + st.customer.id, { lat, lng }, 'return=minimal'); // first visit pins the yard
@@ -3430,8 +3444,9 @@ async function crewDone(s, env, b) {
   if (!st) return fail(404, 'That stop is not on your route today.');
   if (st.status === 'done') return crewToday(s, env);
   if (!st.photo_path && !b.noPhoto) return fail(400, 'Take the gate photo first.');
+  const at = tapTime(b, st.day);
   await db(env, 'PATCH', 'stops?id=eq.' + st.id, {
-    status: 'done', done_at: new Date().toISOString(), arrived_at: st.arrived_at || new Date().toISOString(),
+    status: 'done', done_at: at, arrived_at: st.arrived_at || at,
     note: clean(b.note, 500) || st.note, no_photo: !st.photo_path
   }, 'return=minimal');
   await dropOnWayText(env, st.id);
@@ -3444,8 +3459,9 @@ async function crewDone(s, env, b) {
 async function crewCant(s, env, b) {
   const st = await myStop(s, env, b.stopId);
   if (!st) return fail(404, 'That stop is not on your route today.');
+  if (st.status === 'cant' && b.at) return crewToday(s, env); // a saved tap sent twice (the first answer was lost on the way back)
   const reason = REASONS[b.reason] ? b.reason : 'other';
-  await db(env, 'PATCH', 'stops?id=eq.' + st.id, { status: 'cant', reason, note: clean(b.note, 500) || null, done_at: new Date().toISOString() }, 'return=minimal');
+  await db(env, 'PATCH', 'stops?id=eq.' + st.id, { status: 'cant', reason, note: clean(b.note, 500) || null, done_at: tapTime(b, st.day) }, 'return=minimal');
   await dropOnWayText(env, st.id);
   await queueText(env, st.customer, st.id, 'cant', st.code, reason);
   await advance(env, st.route.id);
@@ -3474,9 +3490,9 @@ async function crewReopen(s, env, b) {
   if (st.route.status !== 'live') await db(env, 'PATCH', 'routes?id=eq.' + st.route.id, { status: 'live', ended_at: null }, 'return=minimal');
   return crewToday(s, env);
 }
-async function crewEnd(s, env) {
+async function crewEnd(s, env, b) {
   const r = await myRoute(s, env);
-  if (r) await db(env, 'PATCH', 'routes?id=eq.' + r.id, { status: 'done', ended_at: new Date().toISOString() }, 'return=minimal');
+  if (r) await db(env, 'PATCH', 'routes?id=eq.' + r.id, { status: 'done', ended_at: tapTime(b, r.day) }, 'return=minimal');
   return crewToday(s, env);
 }
 

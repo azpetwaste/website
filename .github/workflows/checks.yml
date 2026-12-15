@@ -99,3 +99,5 @@ jobs:
       # GitHub's machine has Google Chrome at /usr/bin/google-chrome, which is what nav.test.py uses.
       - name: Back buttons, the script rule, the crew app demo
         run: python3 build/nav.test.py
+      - name: The crew app with no signal (taps wait on the phone and go in order)
+        run: python3 build/offline.test.py

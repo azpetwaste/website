@@ -1053,7 +1053,7 @@ const CREW_CSP = [
   "media-src 'self'",
   "connect-src 'self' https://*.googleapis.com https://*.gstatic.com https://*.google.com data: blob:",
   'frame-src https://challenges.cloudflare.com https://*.google.com',
-  'worker-src blob:',
+  "worker-src 'self' blob:", // 'self': /crew/sw.js keeps a copy of the page for a phone with no signal
   "form-action 'self'"
 ].join('; ');
 fs.writeFileSync(path.join(DIST, '_headers'), `/*
