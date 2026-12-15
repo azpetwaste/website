@@ -96,3 +96,7 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
 - `static/crew/sw.js` is new (a copy of the crew page for no signal, `/crew/` navigations only, never `/api/`). `build/build.mjs`: the crew CSP has `worker-src 'self' blob:`.
 - **For the website session:** no public page, price, Stripe or sign up change. No database change.
 
+## Dec 15, 2026: Field App, every page on every phone (pull request)
+- `worker.js`: `/api/track/DEMO01` is answered before the database check (`desk`), so the made up truck link works with no database. No other server change.
+- `static/crew/index.html`, `static/t/index.html`, the training page, the video, `build/nav.test.py` (22 new checks: short phones, a phone on its side, the honest text lines, `?demo&auto`), `docs/video/shots.py` (uses `?demo&auto`).
+- **For the website session:** nothing of yours changed. No public page, price, Stripe or sign up change.
