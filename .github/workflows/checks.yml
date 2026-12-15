@@ -1,0 +1,101 @@
+# Checks (Joe, Dec 15, 2026): every pull request and every push to main runs the tests on its own, so a broken
+# update shows red on GitHub before anyone merges it. main is what Cloudflare Pages puts live in about 80 seconds.
+# No keys and no secrets are used. The database tests run on an empty Postgres made for this run only, and Stripe,
+# Twilio, email and Google are all pretend inside the tests. Nothing here can text, email or charge anyone.
+# Not run here: build/sweep.py (about ten minutes, every public page at five sizes). Run it by hand for a public page change.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  site-and-server:
+    name: Build, copy rules, prices, server and week tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the site
+        run: npm run build
+      - name: Copy rules (npm run check)
+        run: npm run check
+      - name: The server has the prices in src/prices.json
+        run: node build/prices.mjs --check
+      - name: Server tests (sign up, Stripe, billing, My Yard)
+        run: node build/worker.test.mjs
+      - name: Week planner tests
+        run: node build/week.test.mjs
+      - name: First screen of Book now
+        run: node build/book-firstscreen.test.mjs
+      - name: Booking events fire once
+        run: node build/starttrial-dedupe.test.mjs
+
+  field-desk:
+    name: Field desk and sign up load tests (real Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apw_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/apw_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The pg package is only for these tests, so it is not in package.json.
+      - run: npm install --no-save pg
+      # A database test that cannot find pg or the database says "skip" and passes. Each step below also needs the
+      # "passed, 0 failed" line, so a skip shows red here.
+      - name: Field desk (crew app server, routes, texts, Preplan)
+        shell: bash
+        run: node build/desk.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt
+      - name: Ten sign ups, the CRM list, the route order and the crew app
+        shell: bash
+        run: node build/signup10.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt
+      - name: Fifty sign ups at once, break in attempts, money rules
+        shell: bash
+        run: node build/signup50.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt
+
+  crew-app-browser:
+    name: Crew app and back buttons in a real browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: pip install playwright
+      - run: npm run build
+      # GitHub's machine has Google Chrome at /usr/bin/google-chrome, which is what nav.test.py uses.
+      - name: Back buttons, the script rule, the crew app demo
+        run: python3 build/nav.test.py
