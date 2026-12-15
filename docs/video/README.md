@@ -2,17 +2,18 @@
 
 The video is phone shaped (1080 by 1920), about two minutes, with a computer voice. It is built from screenshots of the live demo, one screen for each line of narration.
 
-**Since Dec 3, 2026 the whole rebuild runs on any computer, a cloud session included.** It used to fail there: three screens are maps, the maps come from Google, and a cloud session cannot reach Google, so those screens came up blank and the video was left old. Now `maps_shim.js` stands in for the Google script while the screens are taken. It draws the same dots, numbers and lines on a plain dark map with a one mile street grid. It is never shipped to the site.
+**Since Dec 3, 2026 the whole rebuild runs on any computer, a cloud session included.** It used to fail there: three screens are maps, the maps come from Google, and a cloud session cannot reach Google, so those screens came up blank and the video was left old. Now `maps_shim.js` stands in for the Google script while the screens are taken. It draws the same dots, numbers and lines on a plain navy map with a one mile street grid. It is never shipped to the site.
 
 ```
 npm run build && PORT=8788 node build/serve.mjs &
 pip install kokoro-onnx soundfile fonttools brotli pillow playwright
 # voice model: kokoro-v1.0.onnx and voices-v1.0.bin from the kokoro-onnx GitHub releases (tag model-files-v1.0) into MODEL_DIR
-# font: npm i @fontsource-variable/schibsted-grotesk, FONT_DIR is its "files" folder. Turn the latin woff2 into a ttf with fontTools for build.py.
+# font for the words under each screen: the app's own Archivo, turned into a ttf (nothing to download):
+#   python3 -c "from fontTools.ttLib import TTFont; f=TTFont('static/assets/fonts/archivo-var-v1.woff2'); f.flavor=None; f.save('WORK/archivo.ttf')"
 python3 docs/video/say.py MODEL_DIR WORK/voice            # one wav for each line of lines.json, voice am_michael
-python3 docs/video/shots.py WORK/s FONT_DIR               # one screen for each line, from the demo, 375 by 812 at 2x
+python3 docs/video/shots.py WORK/s                        # one screen for each line, from the demo, 375 by 812 at 2x
 # CHROME=/path/to/chrome for shots.py when the Playwright browser is another version
-python3 docs/video/build.py WORK/s WORK/voice FONT.ttf WORK/out.mp4
+python3 docs/video/build.py WORK/s WORK/voice WORK/archivo.ttf WORK/out.mp4
 ```
 
 - `lines.json` is what the voice says, one line for each clip. `clips.json` is the title and the screen of each clip, in the same order. Change both together.

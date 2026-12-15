@@ -4,90 +4,98 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0A0F24">
 <title>Your visit · Arizona Pet Waste</title>
 <link rel="icon" href="/assets/img/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
+<link rel="preload" href="/assets/fonts/archivo-var-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* The customer's truck link (Dec 11, 2026 look, row C of the redesign). Streets on the map are a little brighter than
-   before so they can be read. Customers are often older: nothing they read is
-   under 15 px and every button is 52 px tall or more. One job per screen, the phone number always one tap away. */
-:root{--ink:#FFF;--soft:#C9CCD6;--mute:#9BA0B2;--dim:#2A2F3E;--panel:#12151F;--line:rgba(255,255,255,.12);--accent:#FF4A1C;--ok:#3DDC97;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+/* The customer's truck link. The structure is from Dec 11, 2026 (row C of the redesign); the look is Yard sign (Joe,
+   Dec 14, 2026: he picked "A. Yard sign"): the company's navy instead of black, the logo font, narrow and heavy, for the
+   minutes and the times, sand for the big numbers, and the gate photo as a print. Streets on the map are bright enough to
+   read. Customers are often older: nothing they read is under 15 px and every button is 52 px tall or more. One job per
+   screen, the phone number always one tap away. */
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/assets/fonts/archivo-var-v1.woff2) format("woff2")}
+:root{--bg:#0A0F24;--ink:#F6F4EF;--sand:#F5EBDA;--soft:#C9CFE6;--mute:#A3ABCB;--dim:#2A3358;--panel:#121A38;--line:rgba(245,235,218,.14);--accent:#FF4A1C;--ok:#3DDC97}
 *{box-sizing:border-box}
-html,body{margin:0;background:#000;color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .w{max-width:480px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .top img{height:26px;width:auto;display:block}
-.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.7);font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;background:#132043;font-size:16px;font-weight:700;color:#fff;white-space:nowrap}
 .chip i{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
-.chip.live{border-color:rgba(61,220,151,.55)}.chip.live i{background:var(--ok);animation:p2 1.8s ease-out infinite}
-.chip.wait{border-color:rgba(255,74,28,.55)}.chip.wait i{background:var(--accent)}
-.chip.demo{border-color:var(--accent);color:var(--accent)}
-h1{font-size:36px;line-height:1.08;letter-spacing:-.035em;font-weight:800;margin:40px 0 0}
-.big{font-family:var(--mono);font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:14px;color:var(--accent)}
-.big.white{color:var(--ink)}
-.lbl{display:block;font-size:16px;color:var(--mute);margin-top:22px}
-.lbl+.big{margin-top:4px}
+.chip.live i{background:var(--ok);animation:p2 1.8s ease-out infinite}
+.chip.wait i{background:var(--accent)}
+.chip.demo{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
+/* The sign font: the logo's letters, narrow and heavy. */
+h1,.big,.mins b{font-stretch:70%;font-weight:860;letter-spacing:0;font-variant-numeric:tabular-nums}
+h1{font-size:48px;line-height:.98;margin:40px 0 0}
+.big{font-size:52px;line-height:1;margin-top:14px;color:var(--accent)}
+.big.white{color:var(--sand)}
+.lbl{display:block;font-size:16px;font-weight:600;color:var(--mute);margin-top:22px}
+.lbl+.big{margin-top:6px}
 .sub{color:var(--soft);font-size:17px;line-height:1.5;margin:14px 0 0}
-.note{margin-top:16px;padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:16px;line-height:1.45;color:var(--soft)}
+.note{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--panel);font-size:16px;line-height:1.45;color:var(--soft)}
 .who{display:flex;align-items:center;gap:14px;margin-top:24px}
-.who div>b{display:block;font-size:19px}.who div>span{display:block;font-size:15px;color:var(--mute);margin-top:2px}
-.av{width:48px;height:48px;border-radius:50%;background:#1C2030;border:2px solid var(--accent);color:var(--ink);display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
+.who div>b{display:block;font-size:20px;font-weight:750}.who div>span{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.av{width:48px;height:48px;border-radius:50%;background:var(--sand);color:var(--bg);display:grid;place-items:center;font-size:21px;font-weight:800;flex:none}
 .h2{font-size:17px;font-weight:700;margin:26px 0 0}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.tiles div{display:flex;align-items:center;gap:10px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:16px;font-weight:700;line-height:1.25}
+.tiles div{display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;background:var(--panel);font-size:16px;font-weight:700;line-height:1.25}
 .tiles svg{flex:none}
+/* Four steps: a short line for each, sand for the steps done, orange for where we are now. */
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:26px}
-.steps div{border-top:3px solid var(--dim);padding-top:7px;font-size:15px;line-height:1.2;color:var(--mute)}
-.steps div.on{border-top-color:var(--accent)}
-.steps div.now{color:var(--ink);font-weight:700}
+.steps div{font-size:15px;font-weight:600;line-height:1.2;color:#8E97BC}
+.steps div::before{content:"";display:block;height:5px;border-radius:3px;background:var(--dim);margin-bottom:8px}
+.steps div.on{color:var(--soft)}.steps div.on::before{background:var(--sand)}
+.steps div.now{color:#fff;font-weight:750}.steps div.now::before{background:var(--accent)}
 .list{margin-top:22px;display:grid;gap:10px}
 .list div{display:flex;align-items:center;gap:12px;font-size:17px;line-height:1.35}
-.list b{width:30px;height:30px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;flex:none}
-figure{margin:20px 0 0}
-.photo{width:100%;display:block;border-radius:18px;border:1px solid var(--line);background:#111}
-figcaption{font-size:15px;color:var(--mute);margin-top:8px}
+.list b{width:30px;height:30px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:15px;flex:none}
+/* The gate photo comes as a print, with the time it was taken written on it. */
+figure{position:relative;margin:24px 4px 0;padding:10px 10px 0;background:var(--ink);border-radius:6px;transform:rotate(-1.2deg);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.photo{width:100%;display:block;border-radius:2px;background:#111}
+figcaption{font-size:15px;font-weight:600;color:#0E1430;padding:10px 4px 12px;line-height:1.35}
+.stamp{position:absolute;right:18px;bottom:58px;border:3px solid var(--accent);color:var(--accent);background:rgba(246,244,239,.92);font-size:24px;font-stretch:72%;font-weight:860;padding:3px 12px;border-radius:8px;transform:rotate(-8deg)}
 .grow{flex:1;min-height:18px}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:12px;border-radius:16px;border:1px solid rgba(255,255,255,.24);color:var(--ink);text-decoration:none;font-size:18px;font-weight:700}
-.btn.acc{background:var(--accent);border-color:var(--accent);color:#000}
-.link{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:4px;color:var(--soft);font-size:16px;font-weight:600}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:12px;border-radius:12px;border:2px solid var(--ink);color:var(--ink);text-decoration:none;font-size:19px;font-weight:750;font-stretch:92%}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#0E1430}
+.link{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:4px;color:var(--soft);font-size:16px;font-weight:600;text-underline-offset:4px;text-decoration-thickness:1.5px}
 /* On the way with a truck on the map: the map is the whole screen, one card at the foot says when we get there. */
 .w.live{max-width:none;padding:0;display:block;height:100vh;height:100dvh;min-height:0;overflow:hidden;position:relative}
-.w.live .mapwrap{position:absolute;inset:0;background:#0B0D14}
+.w.live .mapwrap{position:absolute;inset:0;background:#0D1430}
 #gmap{position:absolute;inset:0}
-.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 40px max(18px,env(safe-area-inset-left));background:linear-gradient(#000 0%,rgba(0,0,0,.7) 45%,rgba(0,0,0,0) 100%);pointer-events:none}
-.card{position:absolute;z-index:2;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:rgba(0,0,0,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 22px calc(16px + env(safe-area-inset-bottom))}
-@media (min-width:560px){.card{bottom:22px;border:1px solid var(--line);border-radius:22px}}
-.card .who{margin-top:0}.card .who h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
-.mins{display:flex;align-items:baseline;gap:10px;margin-top:10px;font-family:var(--mono);line-height:.95}
-.mins b{font-size:84px;font-weight:500;letter-spacing:-.05em}
-.mins span{font-size:20px;color:var(--mute)}
-.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 40px max(18px,env(safe-area-inset-left));background:linear-gradient(#0A0F24 0%,rgba(10,15,36,.7) 45%,rgba(10,15,36,0) 100%);pointer-events:none}
+.card{position:absolute;z-index:2;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:var(--panel);border-radius:26px 26px 0 0;padding:20px 22px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.3)}
+@media (min-width:560px){.card{bottom:22px;border-radius:26px}}
+.card .who{margin-top:0}.card .who h2{margin:0;font-size:21px;font-weight:750;letter-spacing:-.01em}
+.mins{display:flex;align-items:baseline;gap:10px;margin-top:12px;line-height:.85}
+.mins b{font-size:104px;color:var(--sand)}
+.mins span{font-size:24px;font-weight:700;font-stretch:90%;color:var(--ink)}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
 .meta div{padding:10px 0;min-width:0}
-.meta div+div{border-left:1px solid var(--line);padding-left:16px}
-.meta span{display:block;font-size:15px;color:var(--mute)}
-.meta b{display:block;font-family:var(--mono);font-size:22px;font-weight:600;margin-top:2px}
-.card .big{font-size:46px;margin-top:2px}
+.meta div+div{border-left:1.5px solid var(--line);padding-left:16px}
+.meta span{display:block;font-size:15px;font-weight:600;color:var(--mute)}
+.meta b{display:block;font-size:24px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+.card .big{font-size:52px;margin-top:2px}
 .card .lbl{margin-top:12px}
-.card .steps{margin-top:14px}
+.card .steps{margin-top:16px}
 .card .sub{font-size:16px;margin-top:12px}
-.card .note{margin-top:12px;font-size:15px;padding:12px 14px}
+.card .note{margin-top:12px;font-size:15px;padding:12px 14px;background:#1A2448}
 .seen{font-size:15px;color:var(--mute);margin:6px 0 0}
 .card .btn{min-height:52px;margin-top:12px}
 @keyframes p2{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}70%{box-shadow:0 0 0 9px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
-@media (max-height:700px){.mins b{font-size:64px}.card .sub{display:none}}
+@media (max-height:700px){.mins b{font-size:76px}.card .sub{display:none}}
 @media (max-height:600px){.card .steps,.card .stepn{display:none}}
-.stepn{display:none;margin:8px 0 0;font-size:15px;color:var(--mute)}.stepn b{color:var(--ink)}
-@media (max-width:380px){.steps div{font-size:0;padding-top:0}.stepn{display:block}}
-@media (max-width:360px){h1{font-size:31px}.big{font-size:38px}.w{padding-left:18px;padding-right:18px}.tiles{grid-template-columns:1fr}}
+.stepn{display:none;margin:8px 0 0;font-size:15px;color:var(--mute)}.stepn b{color:#fff}
+@media (max-width:380px){.steps div{font-size:0}.steps div::before{margin-bottom:0}.stepn{display:block}}
+@media (max-width:360px){h1{font-size:42px}.big{font-size:44px}.w{padding-left:18px;padding-right:18px}.tiles{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.chip.live i{animation:none}}
 /* A phone on its side, or the iPhone Duo open and turned (Dec 15, 2026). The card at the foot covered 85 percent of a
    phone on its side, so the truck and the home were hidden. On a wide, short screen the card sits on the right side. */
 @media (orientation:landscape) and (min-width:600px) and (max-height:700px){
-  .card{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;max-height:calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(380px,46vw);max-width:none;margin:0;border:1px solid var(--line);border-radius:22px;overflow:auto;padding-bottom:16px}
+  .card{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;max-height:calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(380px,46vw);max-width:none;margin:0;border-radius:22px;overflow:auto;padding-bottom:16px}
   .w.live .top{right:calc(min(380px,46vw) + 14px)}
-  .mins b{font-size:60px}.card .steps,.card .stepn{display:none}
+  .mins b{font-size:68px}.card .steps,.card .stepn{display:none}
 }
 </style>
 </head>
@@ -145,7 +153,7 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
       // No truck on the map: the phone has had no signal for a while, or the map cannot show. Say when, honestly.
       v.innerHTML = top(chip('wait', 'On the way')) + '<div class="who" style="margin-top:34px">' + av(d.scooper) + '<div><b>' + who + ' is on the way.</b></div></div>' +
         (d.eta && !d.late ? '<span class="lbl">Arrives about</span><div class="big white">' + h(t(d.eta)) + '</div>'
-          : d.late ? '<div class="big white" style="font-size:34px;font-family:inherit;margin-top:24px">Running a little behind.</div>' : '') +
+          : d.late ? '<div class="big white" style="font-size:40px;margin-top:24px">Running a little behind.</div>' : '') +
         (d.signal === 'lost' ? '<div class="note">' + (d.late ? who + ' is still on the way to you. ' : '') + 'The map shows our truck again as soon as his phone has signal.' + (d.seen ? ' Truck seen ' + h(ago(Date.now() - Date.parse(d.seen))) + '.' : '') + '</div>' : '') +
         before() + steps(1) + foot();
     } else if (d.status === 'here') {
@@ -154,7 +162,7 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
         '<div class="list"><div><b>1</b>We pick up every pile and spray.</div><div><b>2</b>We latch your gate.</div><div><b>3</b>We send you a photo of the latched gate.</div></div>' + foot();
     } else if (d.status === 'done') {
       v.innerHTML = top() + '<h1>Your yard is done.</h1><p class="sub">Finished at ' + h(t(d.doneAt)) + '. ' + (d.photo ? 'Here is your latched gate.' : 'No gate photo this time, so this visit is free.') + '</p>' +
-        (d.photo ? '<figure><img class="photo" src="' + h(d.photo) + '" alt="Your latched gate">' + (d.photoAt ? '<figcaption>Latched · ' + h(day(d.photoAt)) + ' · ' + h(t(d.photoAt)) + (d.timeTyped ? '. Our scooper typed this time in by hand.' : '') + '</figcaption>' : '') + '</figure>' : '') +
+        (d.photo ? '<figure><img class="photo" src="' + h(d.photo) + '" alt="Your latched gate"><span class="stamp" aria-hidden="true">Gate latched</span>' + (d.photoAt ? '<figcaption>Latched · ' + h(day(d.photoAt)) + ' · ' + h(t(d.photoAt)) + (d.timeTyped ? '. Our scooper typed this time in by hand.' : '') + '</figcaption>' : '<figcaption>Latched</figcaption>') + '</figure>' : '') +
         steps(3) + '<p class="sub">Missed a pile? Text us and we come back within 24 hours.</p>' + foot('See every visit in My Yard');
     } else if (d.status === 'cant') {
       v.innerHTML = top() + '<h1>We could not get in today.</h1><p class="sub">The reason: ' + h(d.reason) + '. Text us and we will set a time.</p>' + foot();
@@ -189,18 +197,18 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
   }
   var gm = { el: null, map: null, truck: null, halo: null, home: null, line: null, glow: null, anim: null, pos: null, ready: null, fitted: false, key: '', live: null };
   var DARK = [
-    { elementType: 'geometry', stylers: [{ color: '#0b0d14' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#a3a9bb' }] },
-    { elementType: 'labels.text.stroke', stylers: [{ color: '#0b0d14' }] },
+    { elementType: 'geometry', stylers: [{ color: '#0D1430' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#A3ABCB' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#0D1430' }] },
     { featureType: 'poi', stylers: [{ visibility: 'off' }] },
     { featureType: 'transit', stylers: [{ visibility: 'off' }] },
     { featureType: 'landscape.man_made', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#262d40' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#222C5A' }] },
     { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'simplified' }] },
     { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#333c55' }] },
-    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3f4a69' }] },
-    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#05070f' }] },
+    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#2F3B6E' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3D4A85' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#16305A' }] },
     { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
     { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] }
   ];
@@ -220,7 +228,7 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
   function truckIcon(live, heading) {
     return live
       ? { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 7, rotation: heading || 0 }
-      : { path: google.maps.SymbolPath.CIRCLE, fillColor: '#0B0D14', fillOpacity: 1, strokeColor: '#9BA0B2', strokeWeight: 3, scale: 11 };
+      : { path: google.maps.SymbolPath.CIRCLE, fillColor: '#0D1430', fillOpacity: 1, strokeColor: '#A3ABCB', strokeWeight: 3, scale: 11 };
   }
   function easeTo(to, dur) {
     var from = gm.pos || to, t0 = performance.now();
@@ -256,11 +264,11 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
     var marker = await google.maps.importLibrary('marker');
     await google.maps.importLibrary('geometry');
     if (!gm.map) {
-      gm.map = new maps.Map(gm.el, { center: tr, zoom: 14, styles: DARK, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, backgroundColor: '#0b0d14', keyboardShortcuts: false });
+      gm.map = new maps.Map(gm.el, { center: tr, zoom: 14, styles: DARK, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, backgroundColor: '#0D1430', keyboardShortcuts: false });
       gm.glow = new maps.Polyline({ map: gm.map, strokeColor: '#FF4A1C', strokeOpacity: 0.22, strokeWeight: 14 });
       gm.line = new maps.Polyline({ map: gm.map, strokeColor: '#FF4A1C', strokeOpacity: 1, strokeWeight: 5 });
       gm.home = new marker.Marker({ map: gm.map, position: home, title: 'Your home', zIndex: 1,
-        icon: { path: 'M -9 1 L 0 -8 L 9 1 L 9 10 L -9 10 Z', fillColor: '#ffffff', fillOpacity: 1, strokeColor: '#000000', strokeWeight: 2, scale: 1.4, anchor: new google.maps.Point(0, 10) } });
+        icon: { path: 'M -9 1 L 0 -8 L 9 1 L 9 10 L -9 10 Z', fillColor: '#F5EBDA', fillOpacity: 1, strokeColor: '#0A0F24', strokeWeight: 2, scale: 1.4, anchor: new google.maps.Point(0, 10) } });
       gm.halo = new marker.Marker({ map: gm.map, position: tr, clickable: false, zIndex: 2,
         icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#FF4A1C', fillOpacity: 0.3, strokeWeight: 0, scale: 12 } });
       gm.hd = d.truck.heading;

@@ -1,18 +1,18 @@
 """Takes every screen of the training video from the demo on this computer. No Google and no live site needed.
 
     npm run build && node build/serve.mjs &          (PORT=8788)
-    python3 docs/video/shots.py OUT_DIR [FONT_DIR]
+    python3 docs/video/shots.py OUT_DIR
 
 Writes OUT_DIR/s01.png ... one screen for each line of lines.json that shows a screen (clips.json names them). The
 customer's truck link (s16) is the real page with a made up visit, since Dec 11, 2026. Since Dec 11, 2026 the video is "New app. Watch this first.": the
 scooper's day first, then one screen for the office. The button to tap on each screen has a blue ring (`ring`), so a
 scooper who does not read well can follow the taps. The Google Maps script is answered with maps_shim.js, and the
-demo is told it has a maps key, so the route map draws. FONT_DIR is the "files" folder of the npm package
-@fontsource-variable/schibsted-grotesk: with it the screens use the app's real font."""
+demo is told it has a maps key, so the route map draws. The pages load their font (Archivo) from this computer's
+server, so the screens use the app's real font with nothing to download (since Yard sign, Dec 14, 2026)."""
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = sys.argv[1]; FONTS = sys.argv[2] if len(sys.argv) > 2 else ''
+OUT = sys.argv[1]
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8788')
 SHIM = open(os.path.join(HERE, 'maps_shim.js')).read()
 DEBUG = os.environ.get('DEBUG')
@@ -24,14 +24,8 @@ async def page(ctx, url):
     async def withkey(route):
         r = await route.fetch(); d = await r.json(); d['mapsKey'] = 'video'
         await route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
-    async def css(route):
-        await route.fulfill(status=200, content_type='text/css', body="@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 900;src:url(https://fonts.gstatic.com/sg.woff2) format('woff2')}" if FONTS else '')
-    async def font(route):
-        await route.fulfill(status=200, content_type='font/woff2', headers={'access-control-allow-origin': '*'}, body=open(os.path.join(FONTS, 'schibsted-grotesk-latin-wght-normal.woff2'), 'rb').read())
     await pg.route('https://maps.googleapis.com/**', maps)
     await pg.route('**/api/demo/week*', withkey)
-    await pg.route('https://fonts.googleapis.com/**', css)
-    await pg.route('https://fonts.gstatic.com/**', font)
     # The "New app. Watch this first." card is the video itself: it is not shown inside the video.
     await pg.add_init_script("try { localStorage.setItem('apw_newapp_dec11', '1') } catch (e) {}")
     pg.on('pageerror', lambda e: print('PAGE ERROR', str(e)[:300]))
@@ -147,12 +141,8 @@ async def main():
                  'truck': {'lat': 33.6347, 'lng': -112.3631, 'heading': 250}, 'home': {'lat': 33.6292, 'lng': -112.3955}}
         async def maps(route): await route.fulfill(status=200, content_type='text/javascript', body=SHIM)
         async def track(route): await route.fulfill(status=200, content_type='application/json', body=json.dumps(visit))
-        async def css(route): await route.fulfill(status=200, content_type='text/css', body="@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 900;src:url(https://fonts.gstatic.com/sg.woff2) format('woff2')}" if FONTS else '')
-        async def font(route): await route.fulfill(status=200, content_type='font/woff2', headers={'access-control-allow-origin': '*'}, body=open(os.path.join(FONTS, 'schibsted-grotesk-latin-wght-normal.woff2'), 'rb').read())
         await pg.route('https://maps.googleapis.com/**', maps)
         await pg.route('**/api/track/**', track)
-        await pg.route('https://fonts.googleapis.com/**', css)
-        await pg.route('https://fonts.gstatic.com/**', font)
         await pg.goto(BASE + '/t/ABC123'); await pg.wait_for_timeout(2500)
         await shot(16, 100)
         await b.close()

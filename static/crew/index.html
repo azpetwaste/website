@@ -4,177 +4,197 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#0A0F24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>APW Field Desk</title>
 <link rel="icon" href="/assets/img/icon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="preload" href="/assets/fonts/archivo-var-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Field App version 2 (Dec 2026). Phone first: big words, big buttons, one bright action on a screen, tabs at the thumb. */
-/* One light look for the whole app (Joe, Dec 11, 2026: "go with the color of my route... You decide"). The office screens are
-   the soft version (thin lines, white panels); the scooper's route screens add thick black lines for the sun (body.sun). */
-:root{color-scheme:light;--bg:#F4F2EE;--bg2:#FFFFFF;--bg3:#EEEBE5;--ink:#0B0D12;--mute:#565C6A;--dim:#7A7F8A;--line:#E2DED6;--accent:#FF4A1C;--acc2:#B8320F;--ok:#0B7A53;--warn:#8A5300;--bad:#C62828;--sh:0 1px 2px rgba(16,18,24,.06),0 4px 14px rgba(16,18,24,.05);--r:14px;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;--navh:64px}
+/* Yard sign (Joe, Dec 14, 2026, 8 PM Phoenix: he picked "A. Yard sign" over "B. Map first" after asking "please make it
+   not look like ai slop"). The company's own look from the website: a navy band on top with the logo, the logo font
+   (Archivo, narrow and heavy) for what a scooper reads from arm's length (addresses, gate codes, counts), orange for the
+   one button, sand and cream behind. Lists are thin lines, not boxes; only a thing you tap gets a box. The office screens
+   are cream with white panels. The scooper's route screens are white (body.sun) so they read in the Arizona sun. */
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/assets/fonts/archivo-var-v1.woff2) format("woff2")}
+:root{color-scheme:light;--bg:#F6F4EF;--bg2:#FFFFFF;--bg3:#EEEAE2;--ink:#0E1430;--navy:#0A0F24;--sand:#F5EBDA;--mute:#565C70;--dim:#676C7E;--line:#E3DFD6;--line2:#CFC9BD;--accent:#FF4A1C;--acc2:#B02A08;--ok:#0B7A53;--warn:#8A5300;--bad:#C62828;--sh:none;--r:12px;--mono:"Archivo",system-ui,sans-serif;--navh:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{touch-action:manipulation}
 a{color:inherit}
-.mono{font-family:var(--mono)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+/* The sign font: the logo's letters, narrow and heavy, for the words read from arm's length. */
+.addr,.h1,.big,.big2,.phead h1,.stat b,.gate,.gband b,.facts b.code,.signin .stitle,.daynav h2,.wk button b,.tiles b,.ytap .n{font-stretch:70%;font-weight:860;letter-spacing:0;font-variant-numeric:tabular-nums}
 .lbl{font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--mute)}
 .wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 .narrow{max-width:520px;margin:0 auto;padding:0 16px}
-header.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
-header.bar .in{display:flex;align-items:center;gap:12px;height:54px}
+header.bar{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding-top:env(safe-area-inset-top)}
+header.bar .in{display:flex;align-items:center;gap:12px;height:58px}
 .brand{font-size:14px;font-weight:700}
-button.brand{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;text-align:left;min-height:44px}
+button.brand{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;text-align:left;min-height:44px;color:inherit}
 header.bar .sp{flex:1}
-.bk{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px 0 12px;cursor:pointer;font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap;position:relative}
+.bk{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1.5px solid var(--line2);border-radius:12px;min-height:44px;padding:0 16px 0 12px;cursor:pointer;font-size:16px;font-weight:700;color:var(--ink);white-space:nowrap;position:relative}
 .bk::after{content:"";position:absolute;inset:-5px}
+header.bar .bk{background:transparent;border-color:rgba(245,235,218,.5);color:var(--sand)}
 .out{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;font-weight:600;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
+header.bar .out{color:var(--sand)}
 /* The tabs. On a phone: a bar at the bottom, under the thumb, four screens and More. On a computer: a rail down the left side. */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 12px rgba(16,18,24,.05);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1.5px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tgrp,.me{display:none}
 .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;height:var(--navh);padding:0 2px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
 .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab.on{color:var(--ink);font-weight:800}
 .tab.on svg{stroke:var(--accent)}
-.tab .n{position:absolute;top:7px;left:50%;margin-left:6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.tab.on::before{content:"";position:absolute;top:-1.5px;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.tab .n{position:absolute;top:7px;left:50%;margin-left:6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:var(--ink);font-size:13px;font-weight:800;line-height:20px;text-align:center}
 .tab.x2{display:none}
 /* Words on the bar stay 13 px on the smallest phones (Dec 15, 2026: the rule is no words under 13 px). */
 @media (max-width:340px){.tab{padding:0;letter-spacing:-.02em}}
 .hasnav{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom))}
 .more{display:grid;gap:8px;margin-top:14px}
-.more button,.more a{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 18px;background:#fff;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:18px;font-weight:700;text-align:left}
+.more button,.more a{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 18px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:18px;font-weight:700;text-align:left}
 .more button svg,.more a svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 24px}
 .more button.on{border-color:var(--accent)}
 .more button.quiet,.more a.quiet{text-decoration:none;background:transparent;color:var(--mute);font-weight:600}
 .more button.quiet svg,.more a.quiet svg{stroke:var(--mute)}
 .prog{height:4px;background:var(--line)}
 .prog i{display:block;height:4px;background:var(--accent);transition:width .4s}
-.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;width:100%;min-height:62px;padding:8px 18px;border:0;border-radius:var(--r);background:var(--accent);color:#000;cursor:pointer;font-size:19px;font-weight:800;letter-spacing:-.005em;line-height:1.15}
+/* Buttons: orange with navy words, like Book now on the website. Navy for Navigate. White with a navy line for the rest. */
+.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;width:100%;min-height:62px;padding:8px 18px;border:0;border-radius:var(--r);background:var(--accent);color:var(--ink);cursor:pointer;font-size:20px;font-weight:780;font-stretch:92%;line-height:1.15}
 .btn:active{transform:scale(.985)}
 .btn:disabled{background:var(--bg3);color:var(--dim);cursor:default;transform:none}
-.btn.ghost{background:#fff;color:var(--ink);border:1px solid #CFCAC0}
-.btn.ghost:hover{border-color:var(--ink)}
-.btn.ghost:disabled{color:var(--dim)}
-.btn.sm{min-height:52px;font-size:16.5px;font-weight:700;width:auto;padding:6px 18px}
-.btn svg{width:22px;height:22px;margin-right:8px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px}
-.link{background:none;border:0;padding:12px 2px;min-height:48px;color:var(--mute);cursor:pointer;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
-input.f,select.f,textarea.f{width:100%;min-height:56px;padding:14px 14px;background:#fff;border:1px solid #CFCAC0;border-radius:12px;font-size:18px;outline:none}
+.btn.dark{background:var(--navy);color:#fff}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.ghost:disabled{color:var(--dim);border-color:var(--line2)}
+.btn.sm{min-height:52px;font-size:17px;font-weight:720;width:auto;padding:6px 18px}
+.btn svg{width:22px;height:22px;margin-right:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px}
+.link{background:none;border:0;padding:12px 2px;min-height:48px;color:var(--mute);cursor:pointer;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+input.f,select.f,textarea.f{width:100%;min-height:56px;padding:14px 14px;background:#fff;border:1.5px solid var(--line2);border-radius:12px;font-size:18px;outline:none}
 textarea.f{min-height:96px;resize:vertical}
-input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--accent)}
+input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--ink)}
 .err{color:var(--bad);font-size:15px;margin:10px 0 0;min-height:20px}
 .ok{color:var(--ok)}
 .hr{height:1px;background:var(--line);margin:0}
-.toast{position:fixed;left:50%;bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:13px 18px;border-radius:12px;font-size:15.5px;font-weight:700;z-index:60;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 30px rgba(16,18,24,.25)}
+.toast{position:fixed;left:50%;bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;padding:13px 18px;border-radius:12px;font-size:15.5px;font-weight:700;z-index:60;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 30px rgba(10,15,36,.3)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* sign in */
-.signin{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:40px 20px}
-.signin .stitle{font-size:40px;line-height:1;letter-spacing:-.04em;margin:14px 0 30px;font-weight:800}
+/* sign in: the navy band from the top bar fills the screen, with the form on a white card */
+.siwrap{min-height:100vh;min-height:100dvh;background:var(--navy);color:#fff}
+.signin{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:calc(40px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom))}
+.signin .card{color:var(--ink);border:0}
+.signin .stitle{font-size:52px;line-height:.95;margin:10px 0 22px}
+.signin .demo{display:inline-flex;align-items:center;min-height:44px;color:var(--sand);font-size:16px;font-weight:600;text-decoration-thickness:1.5px;text-underline-offset:4px}
 
 /* route */
-.big{font-size:32px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:6px 0 0}
+.big{font-size:40px;line-height:1;margin:6px 0 0}
 .sub{color:var(--mute);font-size:16px;line-height:1.4;margin:8px 0 0}
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:16px}
-.gatebox{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 16px;border-radius:var(--r);background:var(--bg2);border:1px solid var(--line)}
+.card{background:var(--bg2);border:1.5px solid var(--line);border-radius:14px;padding:16px}
+.gatebox{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--bg2);border:1.5px solid var(--line)}
 .gatebox.has{border-color:var(--accent)}
-.gate{font-family:var(--mono);font-size:44px;font-weight:700;letter-spacing:.06em;line-height:1}
-.note{margin-top:10px;padding:13px 16px;border-radius:var(--r);background:var(--bg2);border-left:4px solid var(--warn)}
-.note .lbl{display:block;margin-bottom:2px;color:var(--warn)}
-.note p{margin:0;font-size:17px;line-height:1.4}
-.note.red{border-left-color:var(--bad)}.note.red .lbl{color:var(--bad)}
-.note.mine{border-left-color:var(--dim)}.note.mine .lbl{color:var(--mute)}
-.kv{scroll-margin-top:112px;display:grid;grid-template-columns:104px 1fr;gap:10px 14px;margin:0;padding:18px 0;border-top:1px solid var(--line)}
+.gate{font-size:52px;letter-spacing:.06em;line-height:1}
+/* Notes on a yard are lines, like a list. Do not spray is the one red card. */
+.note{display:block;padding:13px 0;border-bottom:1.5px solid var(--line)}
+.note .lbl{display:block;margin-bottom:2px;font-size:15px;font-weight:700;color:var(--mute)}
+.note p{margin:0;font-size:18px;line-height:1.4;font-weight:550}
+.note.red{background:var(--bad);color:#fff;border:0;border-radius:12px;padding:14px 16px;margin-top:12px}
+.note.red .lbl{color:#fff;font-size:19px;font-weight:800}
+.note.red p{font-size:17px;font-weight:500}
+.kv{scroll-margin-top:112px;display:grid;grid-template-columns:104px 1fr;gap:10px 14px;margin:0;padding:18px 0;border-top:1.5px solid var(--line)}
 .kv dt{margin:0}
 .kv dd{margin:0;font-size:17px;line-height:1.4}
-.tag{display:inline-block;white-space:nowrap;padding:3px 9px;border-radius:7px;border:1px solid currentColor;font-size:13px;font-weight:700;line-height:1.35}
-.tag{border:0;border-radius:999px;padding:4px 10px;background:var(--bg3);color:var(--ink)}
+.tag{display:inline-block;white-space:nowrap;border:0;border-radius:999px;padding:4px 10px;background:var(--bg3);color:var(--ink);font-size:13px;font-weight:700;line-height:1.35}
 .tag.warn{color:#6B4100;background:#FFF1D0}.tag.ok{color:#08593D;background:#DDF3E8}.tag.bad{color:#9E1B1B;background:#FDE7E7}.tag.acc{color:var(--acc2);background:#FFE9E1}.tag.dim{color:var(--mute);background:var(--bg3)}
-.steps{display:flex;gap:6px;margin:10px 0 14px}.steps span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 8px;border-radius:22px;background:var(--bg2);border:1px solid var(--line);color:var(--dim);font-size:15px;font-weight:700}.steps b{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:50%;font-size:13px}.steps .on{border-color:var(--accent);color:var(--ink);background:#FFE9E1}.steps .on b{background:var(--accent);color:#fff;border-color:var(--accent)}.steps .was{color:var(--ok)}.steps .was b{background:var(--ok);color:#fff;border-color:var(--ok)}.todo{font-size:18px;line-height:1.35;margin:0 0 16px;font-weight:700}
-.dock{position:sticky;bottom:0;z-index:4;background:linear-gradient(rgba(244,242,238,0),var(--bg) 22%);padding:26px 0 calc(14px + env(safe-area-inset-bottom))}
+.steps{display:flex;gap:6px;margin:10px 0 14px}.steps span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 8px;border-radius:22px;background:var(--bg2);border:1.5px solid var(--line);color:var(--dim);font-size:15px;font-weight:700}.steps b{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:50%;font-size:13px}.steps .on{border-color:var(--accent);color:var(--ink);background:#FFE9E1}.steps .on b{background:var(--accent);color:var(--ink);border-color:var(--accent)}.steps .was{color:var(--ok)}.steps .was b{background:var(--ok);color:#fff;border-color:var(--ok)}.todo{font-size:18px;line-height:1.35;margin:0 0 16px;font-weight:700}
+.dock{position:sticky;bottom:0;z-index:4;background:linear-gradient(rgba(246,244,239,0),var(--bg) 22%);padding:26px 0 calc(14px + env(safe-area-inset-bottom))}
 .hasnav .dock{bottom:calc(var(--navh) + env(safe-area-inset-bottom));padding-bottom:12px}
+.dock .btn+.btn{margin-top:10px}
 .dock .alt{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
 .dock .alt.one{justify-content:center}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.check{display:flex;align-items:center;gap:16px;width:100%;min-height:68px;padding:0 18px;margin-top:10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;text-align:left;font-size:19px;font-weight:700}
-.check i{width:30px;height:30px;border:2px solid var(--mute);border-radius:50%;flex:0 0 30px;display:grid;place-items:center;font-style:normal;font-size:17px;font-weight:800}
-.check.on{border-color:var(--ok);background:#E3F4EC}
+.check{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:0 16px;margin-top:10px;background:#fff;border:2px solid var(--ink);border-radius:12px;cursor:pointer;text-align:left;font-size:19px;font-weight:700}
+.check i{width:30px;height:30px;border:2px solid var(--ink);border-radius:8px;flex:0 0 30px;display:grid;place-items:center;font-style:normal;font-size:17px;font-weight:800}
+.check.on{border-color:var(--ok);background:#E3F3EA}
 .check.on i{background:var(--ok);border-color:var(--ok);color:#fff}
-.shot{width:100%;max-height:260px;object-fit:cover;display:block;margin-top:12px;border:1px solid var(--line);border-radius:var(--r)}
+.shot{width:100%;max-height:260px;object-fit:cover;display:block;margin-top:12px;border-radius:14px}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;min-height:64px;padding:12px 0;border-bottom:1px solid var(--line)}
-.list .n{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--mute)}
+.list li{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;min-height:64px;padding:12px 0;border-bottom:1.5px solid var(--line)}
+.list .n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;color:var(--mute)}
 .list .a{font-size:17.5px;font-weight:700;line-height:1.25}
 .list .s{font-size:15px;color:var(--mute);margin-top:3px;line-height:1.35}
-.fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:18px;padding:0 16px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:17px;font-weight:700;text-align:left}
-.fold span{color:var(--mute);font-weight:600}
-.sheet{position:fixed;inset:0;z-index:40;background:rgba(11,13,18,.45);display:flex;align-items:flex-end}
-.sheet .pane{width:100%;max-width:520px;margin:0 auto;background:#fff;border:1px solid var(--line);border-bottom:0;box-shadow:0 -8px 30px rgba(16,18,24,.15);border-radius:22px 22px 0 0;padding:24px 18px calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
+/* All my yards today: a line you tap, not a box. */
+.fold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:60px;margin-top:18px;padding:0;background:none;border:0;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);border-radius:0;cursor:pointer;font-size:18px;font-weight:700;text-align:left;color:var(--ink)}
+.fold span{flex:none;white-space:nowrap;color:var(--mute);font-weight:600;font-size:16.5px}
+@media (max-width:380px){.fold{font-size:16.5px}.fold span{font-size:15px}}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(10,15,36,.5);display:flex;align-items:flex-end}
+.sheet .pane{width:100%;max-width:520px;margin:0 auto;background:#fff;box-shadow:0 -8px 30px rgba(10,15,36,.18);border-radius:22px 22px 0 0;padding:24px 18px calc(20px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
 .sheet .pane .btn+.btn{margin-top:10px}
-.texts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;margin-top:14px;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent);cursor:pointer;background:transparent;width:100%;font-size:16px;font-weight:700}
+.texts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;margin-top:14px;border:1.5px solid var(--accent);border-radius:12px;color:var(--acc2);cursor:pointer;background:transparent;width:100%;font-size:16px;font-weight:700}
 
 /* office */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
-.stat{padding:14px 16px 13px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}
-.stat b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5px;margin:16px 0;background:var(--line);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
+.stat{padding:13px 16px 14px;background:#fff;min-width:0}
+.stat b{display:block;font-size:40px;line-height:1;margin-top:6px}
 .daynav{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}
-.daynav h2{margin:0 4px 0 0;font-size:28px;letter-spacing:-.03em}
-.arrow{width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:var(--bg2);cursor:pointer;font-size:22px;line-height:1}
+.daynav h2{margin:0 4px 0 0;font-size:34px;line-height:1}
+.arrow{width:48px;height:48px;border:1.5px solid var(--line2);border-radius:50%;background:var(--bg2);cursor:pointer;font-size:22px;line-height:1}
 .sec{margin:26px 0 0}
-.sec h3{margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:20px;letter-spacing:-.015em}
+.sec h3{margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:20px;letter-spacing:-.01em}
 table.t{width:100%;border-collapse:collapse;font-size:15.5px}
-table.t th{text-align:left;font-size:13px;font-weight:600;color:var(--mute);padding:10px 8px;border-bottom:1px solid var(--line)}
+table.t th{text-align:left;font-size:13px;font-weight:600;color:var(--mute);padding:10px 8px;border-bottom:1.5px solid var(--line)}
 table.t td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 table.t tr.click{cursor:pointer}
-table.t tr.click:hover td{background:#FAF8F5}
-.ib{background:var(--bg2);border:1px solid var(--line);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;font-size:15px;font-weight:600;padding:0 12px}
+table.t tr.click:hover td{background:#FAF8F4}
+.ib{background:var(--bg2);border:1.5px solid var(--line2);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;font-size:15px;font-weight:600;padding:0 12px}
 .ib:hover{border-color:var(--ink)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .pg a[href^="tel:"]:not(.btn),.drawer a[href^="tel:"]:not(.btn){display:inline-block;padding:11px 0}select.ib{min-height:46px}
-.chip{min-height:46px;background:var(--bg2);border:1px solid var(--line);border-radius:23px;padding:8px 16px;cursor:pointer;font-size:15.5px;font-weight:600;color:var(--mute)}
-.chip.on{color:#fff;background:var(--ink);border-color:var(--ink)}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(16,18,24,.12);z-index:30;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}
+.chip{min-height:46px;background:var(--bg2);border:1.5px solid var(--line);border-radius:23px;padding:8px 16px;cursor:pointer;font-size:15.5px;font-weight:600;color:var(--mute)}
+.chip.on{color:#fff;background:var(--navy);border-color:var(--navy)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;box-shadow:-12px 0 40px rgba(10,15,36,.14);z-index:30;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fl{display:block;margin-top:16px}
 .fl .lbl{display:block;margin-bottom:6px;font-size:15px}
 .empty{padding:28px 0;color:var(--mute);font-size:17px}
 .scroll{overflow-x:auto}
 .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
-.wk button{background:var(--bg2);border:1px solid var(--line);border-radius:12px;min-height:64px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);padding:0}
-.wk button b{display:block;font-size:20px;color:inherit;margin-top:1px;font-weight:800}
-.wk button.on{border-color:var(--ink);color:#fff;background:var(--ink)}
+.wk button{background:var(--bg2);border:1.5px solid var(--line);border-radius:12px;min-height:68px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);padding:0}
+.wk button b{display:block;font-size:24px;line-height:1;color:var(--ink);margin-top:4px}
+.wk button.on{border-color:var(--navy);color:#AEB5D3;background:var(--navy)}
+.wk button.on b{color:var(--sand)}
 .wk button.now:not(.on){color:var(--acc2);border-color:var(--accent)}
+.wk button.now:not(.on) b{color:var(--acc2)}
 .list li.tap{cursor:pointer}
-.list li.tap:hover{background:#FAF8F5}
+.list li.tap:hover{background:#FAF8F4}
 .list .r{text-align:right}
-.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:14px 16px;cursor:pointer;text-align:left;min-height:64px}
+.rhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;min-height:64px}
 .rhead b{font-size:20px;letter-spacing:-.01em}
 .rhead .c{margin-left:auto;font-size:15px;font-weight:600;color:var(--mute);white-space:nowrap}
 .acts1 .btn{margin-top:10px}
-.tcard{border-top:1px solid var(--line);padding:16px 0}
+.tcard{border-top:1.5px solid var(--line);padding:16px 0}
 .tcard p{margin:8px 0 12px;font-size:16.5px;line-height:1.45}
 .tcard .acts{display:grid;grid-template-columns:2fr 1fr;gap:8px;max-width:420px}
-.sendrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 16px;margin-top:14px;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent);text-decoration:none;font-size:16.5px;font-weight:700}
+.sendrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 16px;margin-top:14px;background:#fff;border:2px solid var(--acc2);border-radius:12px;color:var(--acc2);text-decoration:none;font-size:16.5px;font-weight:700}
+.sendrow span:last-child{white-space:nowrap;flex:none}
 .homecta{display:grid;gap:10px;margin-top:14px}
 @media (max-width:999px){.hide-s{display:none}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.drawer{border-left:0}}
-@media (max-width:380px){.big{font-size:28px}.gate{font-size:38px}.wk{gap:4px}.wk button b{font-size:18px}}
+@media (max-width:380px){.big{font-size:34px}.gate{font-size:44px}.wk{gap:4px}.wk button b{font-size:21px}}
 /* A computer, or a tablet on its side: the tabs are a rail on the left and every screen is on it. */
 @media (min-width:1000px){
   :root{--navh:0px}
-  nav.tabs{top:0;right:auto;bottom:0;width:248px;display:flex;flex-direction:column;gap:2px;padding:78px 14px 16px;border-top:0;border-right:1px solid var(--line);box-shadow:none;overflow:auto}
+  nav.tabs{top:0;right:auto;bottom:0;width:248px;display:flex;flex-direction:column;gap:2px;padding:82px 14px 16px;border-top:0;border-right:1.5px solid var(--line);overflow:auto}
   .tab{flex-direction:row;justify-content:flex-start;gap:12px;height:48px;min-height:48px;padding:0 14px;border-radius:12px;font-size:16px;color:var(--mute)}
   .tab:hover{background:var(--bg)}
-  .tab.on{background:#FFE9E1;color:var(--ink)}
+  .tab.on{background:var(--sand);color:var(--ink)}
+  .tab.on::before{display:none}
   .tab.x2{display:flex}.tab.mo{display:none}
   .tab .n{position:static;margin-left:auto}
   .tgrp{display:block;margin:16px 14px 4px;font-size:13px;font-weight:700;color:var(--dim)}
   .tgrp:first-child{margin-top:0}
-  .me{display:flex;align-items:center;gap:10px;margin-top:auto;padding:12px 10px 4px;border-top:1px solid var(--line)}
+  .me{display:flex;align-items:center;gap:10px;margin-top:auto;padding:12px 10px 4px;border-top:1.5px solid var(--line)}
   .me .avatar{width:36px;height:36px;flex-basis:36px;font-size:14px}
   .me b{display:block;font-size:15px}.me span{display:block;font-size:13.5px;color:var(--mute)}
   .me+.tab{margin-top:4px}
@@ -185,26 +205,26 @@ table.t tr.click:hover td{background:#FAF8F5}
 }
 
 /* The office screens (Dec 11, 2026 revamp). Every screen has the same parts: a page head (what this is, one line on what to
-   do, the one or two things you can do), white panels, tiles for the numbers, rows you can tap. */
-.phead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:22px 0 4px}
-.phead h1{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.03em;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.phead p{margin:6px 0 0;color:var(--mute);font-size:15.5px;line-height:1.45;max-width:640px}
+   do, the one or two things you can do), white panels, a row of numbers, rows you can tap. */
+.phead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:24px 0 4px}
+.phead h1{margin:0;font-size:46px;line-height:.98;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.phead p{margin:8px 0 0;color:var(--mute);font-size:16px;line-height:1.45;max-width:640px}
 .pact{display:flex;gap:8px;flex-wrap:wrap}
-.pact .btn{width:auto;min-height:48px;font-size:16px;font-weight:800;padding:6px 18px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:16px 18px;margin-top:14px}
-.panel>h3,.ptitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 4px;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.pact .btn{width:auto;min-height:48px;font-size:17px;padding:6px 18px}
+.panel{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.panel>h3,.ptitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 4px;font-size:19px;font-weight:780;letter-spacing:-.01em}
 .panel>h3 .sp{flex:1}
 .panel .hint{margin:0 0 8px;color:var(--mute);font-size:15px;line-height:1.45}
 .panel .list li:last-child,.panel .tcard:last-child{border-bottom:0}
 .panel .tcard:first-of-type{border-top:0}
 .panel .list{margin-top:4px}
 .panel.flush{padding:4px 18px}
-.avatar{width:42px;height:42px;border-radius:50%;background:var(--bg3);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:15px;flex:0 0 42px;letter-spacing:.02em}
-.avatar.acc{background:#FFE9E1;color:var(--acc2)}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--sand);color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:15px;flex:0 0 42px;letter-spacing:.02em}
+.avatar.acc{background:var(--navy);color:var(--sand)}
 .list li.cust{grid-template-columns:42px 1fr auto;gap:12px}
-.banner{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;font-size:15.5px;line-height:1.45;margin-top:14px}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;font-size:15.5px;line-height:1.45;margin-top:14px}
 .banner i{width:10px;height:10px;border-radius:50%;background:currentColor;flex:0 0 10px;margin-top:7px}
-.banner.ok{background:#E3F4EC;color:#08593D}.banner.warn{background:#FFF1D0;color:#5C3A00}.banner.bad{background:#FDE7E7;color:#8A1C1C}
+.banner.ok{background:#E3F3EA;color:#08593D}.banner.warn{background:#FFF1D0;color:#5C3A00}.banner.bad{background:#FDE7E7;color:#8A1C1C}
 .search{position:relative;max-width:560px;margin-top:14px}
 .search input.f{padding-left:46px}
 .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;pointer-events:none}
@@ -212,7 +232,7 @@ table.t tr.click:hover td{background:#FAF8F5}
 .chips.seg::-webkit-scrollbar{display:none}
 .chips.seg .chip{flex:0 0 auto}
 .stats .stat .lbl{font-size:14px}
-.stat.go{cursor:pointer}.stat.go:hover{border-color:var(--ink)}
+.stat.go{cursor:pointer}.stat.go:hover{background:#FAF8F4}
 .kv2{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 0;font-size:15.5px}
 .kv2 dt{color:var(--mute)}.kv2 dd{margin:0}
 .rowact{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -226,104 +246,100 @@ table.t tr.click:hover td{background:#FAF8F5}
 @media (max-width:400px){.panel{padding-left:14px;padding-right:14px}.panel.flush{padding:4px 14px}}
 @media (max-width:340px){.daynav{gap:6px}}
 .mgrid{display:grid;gap:0 14px}@media (min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
-.big2{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:6px}
-.signin .card{padding:22px 20px;border-radius:20px;box-shadow:var(--sh)}
-@media (max-width:999px){.phead{margin-top:18px}.phead h1{font-size:27px}.pact{width:100%}.pact .btn{flex:1 1 auto}}
+.big2{font-size:44px;line-height:1;margin-top:6px}
+.signin .card{padding:22px 20px;border-radius:18px}
+@media (max-width:999px){.phead{margin-top:20px}.phead h1{font-size:40px}.pact{width:100%}.pact .btn{flex:1 1 auto}}
 
-/* Daylight (Dec 11, 2026). Joe: "Let's do the built for the sun. One job per screen... super easy to understand." The
-   scooper's route screens are light with thick black lines, so they read outside in the Arizona sun. body.sun is on
-   while a route screen is open. Since the revamp the office screens are light too, with thin lines. */
-html:has(body.sun){background:#F3F1EC}
-body.sun{--bg:#F3F1EC;--bg2:#FFFFFF;--bg3:#E9E6DF;--ink:#0B0D12;--mute:#4E5462;--dim:#6B6F7A;--line:#D5D1C8;--ok:#0B7A53;--warn:#8A5300;--bad:#C62828;color-scheme:light;background:#F3F1EC;color:#0B0D12}
-body.sun header.bar{background:#fff;border-bottom:2px solid var(--ink)}
-body.sun .bk{background:#fff;border:2px solid var(--ink)}
-body.sun .out{color:var(--ink)}
-body.sun .btn{border:2px solid var(--ink)}
-body.sun .btn:disabled{background:var(--bg);border:2px dashed #A9A498;color:var(--mute)}
-body.sun .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--ink)}
-body.sun .btn.dark{background:var(--ink);color:#fff}
-body.sun .link{color:var(--ink);font-weight:700}
-body.sun .card,body.sun .fold{background:#fff;border:2px solid var(--ink)}
-body.sun .fold{gap:10px}body.sun .fold>span{flex:none;white-space:nowrap;font-weight:600;color:var(--mute)}
-@media (max-width:380px){body.sun .fold{font-size:16px;padding:0 12px}body.sun .fold>span{font-size:15px}}
-body.sun .note{background:#fff;border:2px solid var(--ink);border-left:8px solid var(--warn)}
-body.sun .note.red{border-left-color:var(--bad)}body.sun .note.mine{border-left-color:var(--dim)}
-body.sun .check{background:#fff;border:2px solid var(--ink)}
-body.sun .check i{border-radius:8px;border-color:var(--ink)}
-body.sun .check.on{background:#DDF3E8;border-color:var(--ok)}
-body.sun .check.on i{background:var(--ok);border-color:var(--ok);color:#fff}
-body.sun .dock{background:#fff;border-top:2px solid var(--ink);margin:18px -16px 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
-body.sun .toast{background:var(--ink);color:#fff;top:calc(66px + env(safe-area-inset-top));bottom:auto}
-body.sun .sheet{background:rgba(11,13,18,.45)}
-body.sun .sheet .pane{border:2px solid var(--ink);border-bottom:0}
-body.sun input.f,body.sun textarea.f{background:#fff;border:2px solid var(--ink)}
-body.sun .sendrow{background:#fff;border:2px solid #B8320F;color:#B8320F}
-.sendrow span:last-child{white-space:nowrap;flex:none}
+/* The scooper's route screens (body.sun): Today, Drive, Yard, Photo, Done and Can't do. White, so the words read in the
+   Arizona sun (Joe, Dec 11, 2026: "Let's do the built for the sun. One job per screen... super easy to understand"), with
+   the navy band on top. Since Dec 14, 2026 (Yard sign) the sun comes from big sign letters and a white page, not thick
+   black lines. body.sun is on while a route screen is open. */
+html:has(body.sun){background:#fff}
+body.sun{--bg:#FFFFFF;background:#fff}
+body.sun .link{color:var(--ink);font-weight:650}
+body.sun .btn:disabled{background:var(--bg3);color:var(--mute)}
+body.sun .dock{background:#fff;border-top:1.5px solid var(--line);margin:18px -16px 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+body.sun .toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
 .newapp .btn{white-space:nowrap}
-body.sun .shot{border:2px solid var(--ink);max-height:52vh;width:auto;max-width:100%;margin:12px auto 0;object-fit:contain;background:#0B0D12}
-body.sun .rscreen{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr, 56px));min-height:calc(100dvh - var(--hdr, 56px))}
+body.sun .shot{max-height:52vh;width:auto;max-width:100%;margin:12px auto 0;object-fit:contain;background:var(--navy)}
+body.sun .rscreen{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr, 58px));min-height:calc(100dvh - var(--hdr, 58px))}
 body.sun .rscreen>.rbody{flex:1 0 auto}
 /* A phone on its side (Dec 15, 2026). The screen is about 390 px tall, so a bar stuck to the top and a foot stuck to the
    bottom left a strip of 120 px and hid the address and the gate code. On a short screen both scroll with the page. */
 @media (max-height:520px){header.bar{position:static}.dock,.hasnav .dock,body.sun .dock{position:static}}
 /* The yard screen's foot before the boxes are tapped: it looks like a button that waits, and a tap on it scrolls to the boxes. */
-.btn.wait{background:var(--bg3);color:var(--mute)}body.sun .btn.wait{background:var(--bg);border:2px dashed #A9A498;color:var(--mute)}
+.btn.wait{background:#fff;border:2px dashed var(--line2);color:var(--mute)}
 @keyframes ckflash{0%,100%{box-shadow:none}40%{box-shadow:0 0 0 5px rgba(255,74,28,.45)}}.check.flash{animation:ckflash .9s ease-in-out 2}
-body.sun .tag.acc{color:#B8320F}
 .dsub{margin:8px 0 0;text-align:center;font-size:15px;color:var(--mute)}
-.h1{font-size:38px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:4px 0 0}
-.h1.sm{font-size:24px;line-height:1.2;letter-spacing:-.015em;margin-top:12px}
-.addr{font-size:34px;line-height:1.08;letter-spacing:-.03em;font-weight:800;margin:8px 0 0;overflow-wrap:anywhere}
-.addr.sm{font-size:26px;margin-top:14px}
-.who{font-size:17px;margin:6px 0 0;color:#2A2F3A}
-.lead{margin:20px 0 8px;font-size:16.5px;font-weight:800}
-.back{display:inline-flex;align-items:center;padding:8px 0 0;min-height:48px;text-decoration:none;font-size:17px;font-weight:800;color:var(--ink)}
-.sbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px}
-.sbar span{min-height:48px;border-radius:12px;border:2px solid #CFCAC0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:700;color:var(--mute)}
-.sbar b{font-family:var(--mono)}.sbar .on{background:var(--ink);border-color:var(--ink);color:#fff}.sbar .was{background:#DDF3E8;border-color:#DDF3E8;color:#08593D}
-.strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:12px;min-height:48px;padding:10px 14px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.3}
+.h1{font-size:48px;line-height:.98;margin:4px 0 0}
+.h1.sm{font-size:24px;line-height:1.2;font-stretch:100%;font-weight:750;letter-spacing:-.01em;margin-top:14px}
+.addr{font-size:clamp(40px,12vw,56px);line-height:.95;margin:6px 0 0;overflow-wrap:anywhere}
+.addr.sm{font-size:clamp(34px,10vw,44px);margin-top:18px}
+.who{font-size:19px;font-weight:600;margin:8px 0 0;color:var(--ink)}
+.who span{color:var(--mute);font-weight:500}
+.lead{margin:22px 0 8px;font-size:16px;font-weight:700;color:var(--mute)}
+.back{display:inline-flex;align-items:center;padding:8px 0 0;min-height:48px;text-decoration:none;font-size:17px;font-weight:750;color:var(--ink)}
+/* The three steps of a yard sit in the navy band under the top bar: a short line for each, orange for the step you are on.
+   The band runs to both edges of the screen, however wide (the shadow and clip trick). */
+.sbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 0 16px;background:var(--navy);box-shadow:0 0 0 100vmax var(--navy);clip-path:inset(0 -100vmax)}
+.sbar span{display:block;font-size:16px;font-weight:650;color:#8E97BC}
+.sbar i{display:block;height:5px;border-radius:3px;background:#2A3358;margin-bottom:9px}
+.sbar .on{color:#fff}.sbar .on i{background:var(--accent)}
+.sbar .was{color:var(--sand)}.sbar .was i{background:var(--sand)}
+.strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:16px;min-height:48px;padding:12px 16px;border-radius:12px;font-size:17px;font-weight:600;line-height:1.35}
 .strip i{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor}
-.strip.ok{background:#DDF3E8;color:#08593D}.strip.wait{background:#FFF1D0;color:#5C3A00}.strip.bad{background:#FDE2DD;color:#8A1C0B}
+.strip.ok{background:#E3F3EA;color:#08593D}.strip.wait{background:var(--sand);color:var(--ink)}.strip.wait i{background:var(--accent)}.strip.bad{background:#FDE2DD;color:#8A1C0B}
 .strip>span{flex:1 1 0;min-width:0}.strip .link{margin-left:auto;padding:0;min-height:44px;color:inherit}
-.ycard{background:#fff;border:2px solid var(--ink);border-radius:18px;padding:16px 18px;margin-top:12px}
-.yhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:15px;font-weight:700}
-.gchip{display:inline-flex;align-items:center;gap:10px;margin-top:12px;padding:6px 12px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px}
-.gchip b{font-family:var(--mono);font-size:22px}.gchip.none{background:var(--bg3);color:var(--ink)}
-.gband{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:92px;padding:0 20px;border-radius:18px;background:var(--ink);color:#fff}
-.gband span{font-size:17px;font-weight:700}.gband b{font-family:var(--mono);font-size:54px;font-weight:700;letter-spacing:.05em;color:#FFB59E;line-height:1}
-.gband.none b{font-family:inherit;font-size:20px;letter-spacing:0;color:#fff}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-.tiles div{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;min-width:0}
-.tiles span{display:block;font-size:13.5px;font-weight:700;color:var(--mute)}
-.tiles b{display:block;font-size:22px;font-weight:800;margin-top:2px;line-height:1.15}
-.mapbox{margin-top:12px;border:2px solid var(--ink);border-radius:16px;overflow:hidden}
-.ohead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}
-.ohead b{font-size:17px}.ohead .btn{min-height:48px;font-size:15.5px;padding:4px 14px}
-.yrows{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
-.yrow{background:#fff;border:2px solid #D5D1C8;border-radius:14px}
-.yrow.first{border-color:var(--ink)}
-.ytap{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
-.ytap .n{width:34px;height:34px;border-radius:10px;background:var(--bg3);display:grid;place-items:center;font-family:var(--mono);font-size:15px;font-weight:700;flex:0 0 34px}
-.yrow.first .n{background:var(--accent)}
-.ytap .yt{flex:1;min-width:0}.ytap .a{display:block;font-size:17.5px;font-weight:800;line-height:1.25}.ytap .s{display:block;font-size:15px;color:var(--mute);margin-top:2px}
-.ytap .chev{font-size:22px;color:var(--mute)}
-.octl{display:grid;grid-template-columns:60px 60px 1fr;gap:8px;padding:0 12px 12px}
-.octl .ib{min-height:48px;background:var(--bg);border:2px solid var(--ink);border-radius:12px;font-size:18px;font-weight:800;color:var(--ink)}
-.donep{margin:0 -16px;padding:24px 20px 20px;background:#DDF3E8;border-bottom:2px solid var(--ink)}
-.donep.bad{background:#FDE7E7}
-.donep .ic{width:56px;height:56px;border-radius:16px;background:var(--ok);display:grid;place-items:center}
+.ycard{margin-top:20px}
+.yhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:16px;font-weight:650;color:var(--mute)}
+/* Told and the gate code, side by side between two lines. */
+.facts{display:flex;margin:18px 0 0;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+.facts>div{flex:1 1 0;min-width:0;padding:12px 0}
+.facts>div+div{border-left:1.5px solid var(--line);padding-left:16px}
+.facts small{display:block;font-size:15px;font-weight:600;color:var(--mute)}
+.facts b{display:block;font-size:20px;font-weight:750;margin-top:4px;line-height:1.15;overflow-wrap:anywhere}
+.facts b.code{font-size:38px;letter-spacing:.06em;line-height:1}
+.facts b.none{font-size:18px;font-weight:650;color:var(--mute)}
+.gband{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:16px;padding:16px 20px 18px;border-radius:14px;background:var(--navy);color:#fff}
+.gband>div{min-width:0}
+.gband span{display:block;font-size:16px;font-weight:650;color:#AEB5D3}
+.gband b{display:block;font-size:68px;letter-spacing:.08em;color:var(--sand);line-height:.9;margin-top:8px;overflow-wrap:anywhere}
+.gband svg{flex:none;width:30px;height:30px;fill:none;stroke:var(--sand);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.gband.none b{font-stretch:100%;font-weight:750;font-size:24px;letter-spacing:0;color:#fff;line-height:1.15}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:16px;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+.tiles div{padding:12px 0;min-width:0}
+.tiles div+div{border-left:1.5px solid var(--line);padding-left:16px}
+.tiles span{display:block;font-size:15px;font-weight:600;color:var(--mute)}
+.tiles b{display:block;font-size:34px;line-height:1;margin-top:4px}
+.mapbox{margin-top:16px;border-radius:14px;overflow:hidden}
+.ohead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px}
+.ohead b{font-size:18px}.ohead .btn{min-height:48px;font-size:16px;padding:4px 14px}
+/* The yards of the day: lines, the next one marked orange. */
+.yrows{list-style:none;margin:8px 0 0;padding:0}
+.yrow{border-bottom:1.5px solid var(--line)}
+.ytap{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:12px 0;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.ytap .n{width:36px;height:36px;border-radius:10px;background:var(--bg3);display:grid;place-items:center;font-size:20px;flex:0 0 36px}
+.yrow.first .n{background:var(--accent);color:var(--ink)}
+.ytap .yt{flex:1;min-width:0}.ytap .a{display:block;font-size:18px;font-weight:750;line-height:1.25}.ytap .s{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.yrow.fin .a{color:var(--mute)}
+.ytap .chev{font-size:24px;color:var(--mute)}
+.octl{display:grid;grid-template-columns:60px 60px 1fr;gap:8px;padding:0 0 12px}
+.octl .ib{min-height:48px;background:#fff;border:1.5px solid var(--ink);border-radius:12px;font-size:18px;font-weight:800;color:var(--ink)}
+.donep{margin:0 -16px;padding:26px 20px 22px;background:#E3F3EA;box-shadow:0 0 0 100vmax #E3F3EA;clip-path:inset(0 -100vmax)}
+.donep.bad{background:#FDE7E7;box-shadow:0 0 0 100vmax #FDE7E7}
+.donep .ic{width:56px;height:56px;border-radius:14px;background:var(--ok);display:grid;place-items:center}
 .donep.bad .ic{background:var(--bad)}
-.donep .h1{margin-top:12px}.donep .dp{margin:4px 0 0;font-size:16px}
+.donep .h1{margin-top:14px}.donep .dp{margin:6px 0 0;font-size:17px;font-weight:600}
 .donep ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px;font-size:16px;font-weight:700;color:#08593D}
 .donep.bad ul{color:#8A1C1C}
 .rtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
-.rtile{min-height:112px;padding:14px;border-radius:16px;background:#fff;border:2px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;font-size:18px;font-weight:800;cursor:pointer;color:var(--ink)}
+.rtile{min-height:112px;padding:14px;border-radius:14px;background:#fff;border:2px solid var(--line2);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;font-size:18px;font-weight:750;cursor:pointer;color:var(--ink)}
 .rtile svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.rtile.on{background:#FFE3D9;border:3px solid var(--accent)}
-.newapp{margin-top:14px;padding:16px;border-radius:16px;background:#FFF1D0;border:2px solid var(--ink)}
+.rtile.on{background:#FFF0EA;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.newapp{margin-top:14px;padding:16px;border-radius:14px;background:var(--sand)}
 .newapp b{font-size:19px}.newapp p{margin:4px 0 12px;font-size:15.5px}
-.gatepic{display:block;width:100%;height:auto;margin-top:12px;border-radius:18px;border:2px solid var(--ink)}
-@media (max-width:380px){.h1{font-size:32px}.addr{font-size:28px}.gband b{font-size:44px}.tiles b{font-size:20px}}
+.gatepic{display:block;width:100%;height:auto;margin-top:12px;border-radius:14px}
+@media (max-width:380px){.h1{font-size:42px}.gband b{font-size:56px}.tiles b{font-size:30px}.facts b.code{font-size:34px}}
 </style>
 </head>
 <body>
@@ -852,16 +868,16 @@ body.sun .tag.acc{color:#B8320F}
   /* ---------- sign in ---------- */
   var si = { step: 'email', email: '', err: '', info: '' };
   function viewSignin() {
-    return '<div class="narrow signin"><img src="' + BRAND.logo + '" alt="' + h(BRAND.name) + '" style="height:40px;width:auto;display:block;margin:0 0 22px"><div class="card"><div class="lbl">Staff only</div><div class="stitle">Sign in</div>' +
+    return '<div class="siwrap"><div class="narrow signin"><img src="' + BRAND.logoDark + '" alt="' + h(BRAND.name) + '" style="height:40px;width:auto;display:block;margin:0 0 24px"><div class="card"><div class="lbl">Staff only</div><div class="stitle">Sign in</div>' +
       (si.step === 'email' ? '<p style="color:var(--mute);margin:0 0 18px;font-size:17px;line-height:1.45">Type your work email. We email you a 6 digit code. No password.</p>' : '') +
-      (si.step === 'email' ? '<details style="margin:0 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);overflow:hidden"><summary style="cursor:pointer;padding:16px;font-size:16.5px;font-weight:700">New here? Watch this first, about 2 minutes</summary><video controls playsinline preload="none" poster="/crew/how-it-works.jpg" style="width:100%;display:block;background:#000;max-height:70vh"><source src="/crew/how-it-works.mp4" type="video/mp4"></video></details>' : '') +
+      (si.step === 'email' ? '<details style="margin:0 0 22px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg2);overflow:hidden"><summary style="cursor:pointer;padding:16px;font-size:16.5px;font-weight:700">New here? Watch this first, about 2 minutes</summary><video controls playsinline preload="none" poster="/crew/how-it-works.jpg" style="width:100%;display:block;background:#000;max-height:70vh"><source src="/crew/how-it-works.mp4" type="video/mp4"></video></details>' : '') +
       (si.step === 'email'
         ? '<label class="lbl" for="em">Work email</label><input id="em" class="f" type="email" autocomplete="email" inputmode="email" value="' + h(si.email) + '" style="margin-top:8px">' +
           '<div style="height:14px"></div><button class="btn" id="go">Email me a code</button>'
         : '<p style="color:var(--mute);margin:0 0 18px;font-size:15px;line-height:1.5">' + h(si.info) + '<br>' + h(si.email) + '</p>' +
           '<label class="lbl" for="cd">6 digit code</label><input id="cd" class="f mono" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="margin-top:8px;font-size:28px;letter-spacing:.3em">' +
           '<div style="height:14px"></div><button class="btn" id="go">Sign in</button><button class="link" id="back">Use a different email</button>') +
-      '<p class="err" role="alert">' + h(si.err) + '</p></div><p style="margin-top:22px"><a href="/crew/?demo" style="display:inline-flex;align-items:center;min-height:44px;color:var(--mute);font-size:15.5px">See a demo with made up yards</a></p></div>';
+      '<p class="err" role="alert">' + h(si.err) + '</p></div><p style="margin-top:22px"><a class="demo" href="/crew/?demo">See a demo with made up yards</a></p></div></div>';
   }
   function bindSignin() {
     var go = document.getElementById('go');
@@ -981,8 +997,13 @@ body.sun .tag.acc{color:#B8320F}
   function dogsSay(c) { return (c.dogs || 1) + ((c.dogs || 1) == 1 ? ' dog' : ' dogs'); }
   function sbar(step) {
     return '<div class="sbar">' + [[1, 'Drive'], [2, 'Scoop'], [3, 'Photo']].map(function (x) {
-      return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '">' + (x[0] < step ? '✓ ' : '<b>' + x[0] + '</b>') + x[1] + '</span>';
+      return '<span class="' + (x[0] === step ? 'on' : x[0] < step ? 'was' : '') + '"' + (x[0] === step ? ' aria-current="step"' : '') + '><i></i>' + (x[0] < step ? x[1] + ' ✓' : x[1]) + '</span>';
     }).join('') + '</div>';
+  }
+  // Told (the time window the customer was given) and the gate code, side by side between two lines.
+  function facts(c, told) {
+    return '<div class="facts">' + (told ? '<div><small>Told</small><b>' + h(told) + '</b></div>' : '') +
+      '<div><small>Gate code</small>' + (c.gate_code ? '<b class="code">' + h(c.gate_code) + '</b>' : '<b class="none">No code</b>') + '</div></div>';
   }
   // "New app. Watch this first." on top of the route until the scooper taps it once (Joe, Dec 11, 2026).
   var NEWKEY = 'apw_newapp_dec11';
@@ -1021,6 +1042,9 @@ body.sun .tag.acc{color:#B8320F}
     // The big button sits at the foot of the screen even when a screen is short (the dock is sticky, so on a short
     // screen it used to sit right under the words, half way up the phone).
     var i = out.lastIndexOf('<div class="dock">');
+    // The step bar (Drive, Scoop, Photo) joins the navy top bar, so it goes first, above a Send text row or a Not done box.
+    var sb = out.match(/<div class="sbar">[\s\S]*?<\/div>/);
+    if (sb && out.indexOf(sb[0]) > 0) { out = sb[0] + out.replace(sb[0], ''); i = out.lastIndexOf('<div class="dock">'); }
     return '<div class="narrow rscreen">' + (i < 0 ? out : '<div class="rbody">' + out.slice(0, i) + '</div>' + out.slice(i)) + '</div>';
   }
   // The yards of the day, in driving order. Change the order turns on the arrows and Do next.
@@ -1051,7 +1075,7 @@ body.sun .tag.acc{color:#B8320F}
     var n = stops.length;
     return '<div class="lbl" style="margin-top:20px;font-size:16px">' + h(d.dayName) + '</div><p class="h1">' + n + (n === 1 ? ' yard' : ' yards') + ' today</p>' +
       '<div class="tiles"><div><span>Miles</span><b id="rtmi">…</b></div><div><span>Drive time</span><b id="rtmin">…</b></div></div>' +
-      (d.mapsKey ? '<div id="rtmap" class="mapbox"><div class="rtm" style="height:240px;background:#0b0d14"></div><p class="rts" hidden></p></div>' : '') +
+      (d.mapsKey ? '<div id="rtmap" class="mapbox"><div class="rtm" style="height:240px;background:#0D1430"></div><p class="rts" hidden></p></div>' : '') +
       orderBlock(d, stops, 'In driving order') +
       '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button><p class="dsub">Then tap Navigate at each house. That texts the customer you are on the way.</p></div>';
   }
@@ -1064,10 +1088,10 @@ body.sun .tag.acc{color:#B8320F}
     var strip = tap
       ? (timed && c.texts_visit ? '<div class="strip wait"><i></i><span>Tap Navigate. It texts ' + h(nm) + ' that you are on the way.</span></div>' : '<div class="strip wait"><i></i><span>Tap Navigate to drive. ' + h(nm) + ' gets no text: ' + (timed ? 'texts are off for them.' : 'the office has not set a time.') + '</span></div>')
       : '<div class="strip ok"><i></i><span>' + (held ? h(nm) + ' can see your truck. The text did not go out: tap Send text at the top.' : timed && c.texts_visit ? 'We texted ' + h(nm) + '. They can see your truck.' : h(nm) + ' can see your truck.') + '</span></div>';
-    return sbar(1) + strip +
-      '<div class="ycard"><div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span>' + (told ? '<span>Told ' + h(told) + '</span>' : '') + '</div>' +
-      '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + ' · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</p>' +
-      (c.gate_code ? '<span class="gchip">Gate code <b>' + h(c.gate_code) + '</b></span>' : '<span class="gchip none">No gate code</span>') + '</div>' +
+    return sbar(1) +
+      '<div class="ycard"><div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span></div>' +
+      '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + '<span> · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</span></p>' +
+      facts(c, told) + '</div>' + strip +
       (tap ? '<button class="link" data-a="onway" style="margin-top:4px">Know the way? Start this yard without the map</button>' : '') +
       yardsFold(d, stops) +
       '<div class="dock"><a class="btn dark" href="' + h(maps(c)) + '" target="_blank" rel="noopener" data-nav="' + cur.id + '">' + ICON.nav + 'Navigate</a>' +
@@ -1084,8 +1108,9 @@ body.sun .tag.acc{color:#B8320F}
     if (String(S.photoFor) === String(cur.id) || S.shot || cur.photo_path || failed) return viewPhoto(d, stops, cur, failed);
     var note = function (cls, label, text) { return '<div class="note' + (cls ? ' ' + cls : '') + '"><span class="lbl">' + label + '</span><p>' + text + '</p></div>'; };
     var boxes = spray ? 3 : 2;
-    return sbar(2) + '<p class="addr sm">' + h(c.address) + '</p><p class="who">' + h(fname(c)) + (c.dog_names ? ' · Dogs: ' + h(c.dog_names) : ' · ' + dogsSay(c)) + '</p>' +
-      '<div class="kv" style="display:block;border:0;padding:0;margin:0">' + (c.gate_code ? '<div class="gband"><span>Gate code</span><b>' + h(c.gate_code) + '</b></div>' : '<div class="gband none"><span>Gate code</span><b>No code needed</b></div>') +
+    var key = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="4.2"/><path d="m11 12.5 9-9M16.5 7l3 3"/></svg>';
+    return sbar(2) + '<p class="addr sm">' + h(c.address) + '</p><p class="who">' + h(fname(c)) + '<span>' + (c.dog_names ? ' · Dogs: ' + h(c.dog_names) : ' · ' + dogsSay(c)) + '</span></p>' +
+      '<div class="kv" style="display:block;border:0;padding:0;margin:0">' + '<div class="gband' + (c.gate_code ? '' : ' none') + '"><div><span>Gate code</span><b>' + (c.gate_code ? h(c.gate_code) : 'No code needed') + '</b></div>' + key + '</div>' +
       (spray ? '' : note('red', 'Do not spray', 'This customer asked for no spray.')) +
       (c.gate_notes ? note('', 'Gate note', h(c.gate_notes)) : '') +
       (c.problem_spots ? note('', 'Watch for', h(c.problem_spots)) : '') +
@@ -1126,8 +1151,8 @@ body.sun .tag.acc{color:#B8320F}
       '<p class="h1">' + (bad ? 'Yard ' + j.idx + ': Not done' : 'Yard ' + j.idx + ' done') + '</p><p class="dp">' + h(j.address) + '</p><ul>' + rec.filter(Boolean).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
     if (next) {
       var c = next.customer, told = (route().told || {})[next.id];
-      out += '<p class="lead">Next yard</p><div class="ycard"><div class="yhead"><span>Yard ' + (stops.indexOf(next) + 1) + ' of ' + stops.length + '</span>' + (told ? '<span>Told ' + h(told) + '</span>' : '') + '</div><p class="addr" style="font-size:30px">' + h(c.address) + '</p><p class="who">' + h(c.name) + ' · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</p>' +
-        (c.gate_code ? '<span class="gchip">Gate code <b>' + h(c.gate_code) + '</b></span>' : '') + '</div>';
+      out += '<p class="lead">Next yard</p><div class="ycard" style="margin-top:0"><div class="yhead"><span>Yard ' + (stops.indexOf(next) + 1) + ' of ' + stops.length + '</span></div><p class="addr sm" style="margin-top:6px">' + h(c.address) + '</p><p class="who">' + h(c.name) + '<span> · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</span></p>' +
+        facts(c, told) + '</div>';
     } else out += '<p class="lead">That was your last yard.</p>';
     out += yardsFold(d, stops);
     return out + '<div class="dock">' + (next
@@ -1845,24 +1870,24 @@ body.sun .tag.acc{color:#B8320F}
   // A map is built once and kept while what it shows stays the same, so a screen refresh does not load a new map.
   var MAPS = {};
   function keepMap(id, sig, build) { var ph = document.getElementById(id); if (!ph) return; var m = MAPS[id]; if (m && m.sig === sig) { ph.replaceWith(m.el); return; } MAPS[id] = { sig: sig, el: ph }; build(ph); }
-  // Same dark map look as the customer truck link.
+  // Same navy map look as the customer truck link (Yard sign, Dec 14, 2026).
   var MAPDARK = [
-    { elementType: 'geometry', stylers: [{ color: '#0b0d14' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#6b7186' }] },
-    { elementType: 'labels.text.stroke', stylers: [{ color: '#0b0d14' }] },
+    { elementType: 'geometry', stylers: [{ color: '#0D1430' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#7480AA' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#0D1430' }] },
     { featureType: 'poi', stylers: [{ visibility: 'off' }] },
     { featureType: 'transit', stylers: [{ visibility: 'off' }] },
     { featureType: 'landscape.man_made', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1a1f2e' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1A2348' }] },
     { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'simplified' }] },
     { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#232a3d' }] },
-    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#2c3450' }] },
-    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#05070f' }] },
+    { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#27315C' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#34407A' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#16305A' }] },
     { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
     { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] }
   ];
-  function mapOpts() { return { center: { lat: 33.45, lng: -112.45 }, zoom: 10, disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, backgroundColor: '#0b0d14', styles: MAPDARK }; }
+  function mapOpts() { return { center: { lat: 33.45, lng: -112.45 }, zoom: 10, disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, backgroundColor: '#0D1430', styles: MAPDARK }; }
   // The scooper's day on a map before they start (Joe, Dec 1, 2026: "upgrade the map"): where the truck starts, every
   // yard numbered in driving order, the drive along the real roads, and under it how far and how long the drive is.
   // The server answers the start, the road line and the numbers (/api/crew/drive). With none of that the yards are
@@ -1874,14 +1899,14 @@ body.sun .tag.acc{color:#B8320F}
     if (!pts.length) { box0.style.display = 'none'; return; }
     var map = new maps.Map(el, mapOpts()), box = new google.maps.LatLngBounds(), line = [];
     pts.forEach(function (x, i) { var q = { lat: +x.customer.lat, lng: +x.customer.lng }; box.extend(q); line.push(q);
-      new google.maps.Marker({ map: map, position: q, zIndex: 100 - i, title: x.customer.address || '', label: { text: String((d.stops || []).indexOf(x) + 1), color: '#0b0d14', fontSize: '12px', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 12, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1.5 } }); });
+      new google.maps.Marker({ map: map, position: q, zIndex: 100 - i, title: x.customer.address || '', label: { text: String((d.stops || []).indexOf(x) + 1), color: '#0D1430', fontSize: '12px', fontWeight: '700' }, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 12, fillColor: '#FF4A1C', fillOpacity: 1, strokeColor: '#0D1430', strokeWeight: 1.5 } }); });
     map.fitBounds(box, 36);
     var dr = null;
     try { dr = S.drive ? await S.drive.p : await api('GET', '/api/crew/drive'); } catch (e) { dr = null; }
     var path = line;
     if (dr && dr.start) {
       box.extend(dr.start); path = [dr.start].concat(line);
-      new google.maps.Marker({ map: map, position: dr.start, zIndex: 200, title: 'Truck start', label: { text: 'S', color: '#0b0d14', fontSize: '12px', fontWeight: '700' }, icon: { path: 'M -9 -9 L 9 -9 L 9 9 L -9 9 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1.5 } });
+      new google.maps.Marker({ map: map, position: dr.start, zIndex: 200, title: 'Truck start', label: { text: 'S', color: '#0D1430', fontSize: '12px', fontWeight: '700' }, icon: { path: 'M -9 -9 L 9 -9 L 9 9 L -9 9 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0D1430', strokeWeight: 1.5 } });
       map.fitBounds(box, 36);
     }
     if (dr && dr.line) { try { var geo = await google.maps.importLibrary('geometry'); var road = geo.encoding.decodePath(dr.line); if (road && road.length > 1) path = road; } catch (e) { } }
@@ -1893,14 +1918,14 @@ body.sun .tag.acc{color:#B8320F}
     try { await wkMapsReady(w.mapsKey); var maps = await google.maps.importLibrary('maps'); await google.maps.importLibrary('marker'); } catch (e) { el.innerHTML = '<p class="empty">The map did not load. The list still works.</p>'; return; }
     var map = new maps.Map(el, mapOpts());
     var box = new google.maps.LatLngBounds(), sel = S.wk && S.wk.sel != null ? w.slots[S.wk.sel] : null;
-    var dot = function (p, col, n, title) { box.extend({ lat: p[0], lng: p[1] }); return new google.maps.Marker({ map: map, position: { lat: p[0], lng: p[1] }, title: title || '', label: n ? { text: String(n), color: '#0b0d14', fontSize: '10px', fontWeight: '700' } : undefined, icon: { path: google.maps.SymbolPath.CIRCLE, scale: n ? 9 : 4.5, fillColor: col, fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1 } }); };
+    var dot = function (p, col, n, title) { box.extend({ lat: p[0], lng: p[1] }); return new google.maps.Marker({ map: map, position: { lat: p[0], lng: p[1] }, title: title || '', label: n ? { text: String(n), color: '#0D1430', fontSize: '10px', fontWeight: '700' } : undefined, icon: { path: google.maps.SymbolPath.CIRCLE, scale: n ? 9 : 4.5, fillColor: col, fillOpacity: 1, strokeColor: '#0D1430', strokeWeight: 1 } }); };
     if (sel) {
       (sel.pts || []).forEach(function (p, i) { dot(p, DAYCOL[sel.day], i + 1, p[2]); });
       var line = (sel.pts || []).map(function (p) { return { lat: p[0], lng: p[1] }; });
       if (w.start) { line = [w.start].concat(line, [w.start]); }
       new google.maps.Polyline({ map: map, path: line, strokeColor: DAYCOL[sel.day], strokeOpacity: 0.7, strokeWeight: 2 });
     } else w.slots.forEach(function (x) { (x.pts || []).forEach(function (p) { dot(p, DAYCOL[x.day], 0, x.name + ', ' + x.dayName); }); });
-    if (w.start) { box.extend(w.start); new google.maps.Marker({ map: map, position: w.start, title: 'Truck start', icon: { path: 'M -6 -6 L 6 -6 L 6 6 L -6 6 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0b0d14', strokeWeight: 1 } }); }
+    if (w.start) { box.extend(w.start); new google.maps.Marker({ map: map, position: w.start, title: 'Truck start', icon: { path: 'M -6 -6 L 6 -6 L 6 6 L -6 6 Z', fillColor: '#fff', fillOpacity: 1, strokeColor: '#0D1430', strokeWeight: 1 } }); }
     if (!box.isEmpty()) map.fitBounds(box, 28);
   }
   function wkDays(o) { return String(o.days || '').split(',').filter(function (x) { return x !== ''; }).map(Number); }
@@ -1935,7 +1960,7 @@ body.sun .tag.acc{color:#B8320F}
     var sel = o.sel != null ? w.slots[o.sel] : null;
     out += '<div class="sec"><div class="daynav"><h3 style="margin:0">' + (sel ? h(sel.name) + ', ' + h(sel.dayName) : 'The whole week on the map') + '</h3>' + (sel ? '<button class="chip" data-slot="-1">Show the whole week</button>' : '') + '</div>' +
       '<p style="color:var(--mute);font-size:15.5px;margin:6px 0 10px">' + (sel ? '<b style="color:var(--ink)">' + sel.yards + '</b> yards, ' + sel.miles + ' miles, ' + h(sel.towns || '') + '. The numbers are the driving order.' : 'Each dot is a yard. The color is its day. Tap a box in the table to see that day in driving order.') + '</p>' +
-      (w.mapsKey ? '<div id="wkmap" style="height:360px;background:#0b0d14;border:1px solid var(--line)"></div>' : '') +
+      (w.mapsKey ? '<div id="wkmap" style="height:360px;background:#0D1430;border-radius:14px;overflow:hidden"></div>' : '') +
       (sel ? '' : '<div class="chips" style="margin-top:10px">' + dayNames.map(function (d) { return '<span class="mono" style="font-size:15px;color:var(--mute);margin-right:12px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:' + DAYCOL[order.indexOf(d) === 6 ? 0 : order.indexOf(d) + 1] + '"></span>' + d.slice(0, 3).toUpperCase() + '</span>'; }).join('') + '</div>') +
       (sel && sel.pts ? '<ol style="list-style:none;padding:0;margin:14px 0 0">' + sel.pts.map(function (p, i) { return '<li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="mono" style="color:var(--mute);min-width:26px">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span>' + h(p[2]) + '</span></li>'; }).join('') + '</ol>' : '') + '</div>';
     if (w.applied) out += '<p class="tag ok" style="display:inline-block;margin-top:14px">Saved' + (w.emailed ? '. ' + w.emailed + ' customers got an email with their day' : '') + '</p>';
@@ -1948,7 +1973,7 @@ body.sun .tag.acc{color:#B8320F}
     if (!m) return out + '<p class="empty">Loading…</p>';
     var names = function (list, cash) { return list && list.length ? '<ul class="list" style="margin-top:8px;border-top:1px solid var(--line);max-width:640px">' + list.map(function (c) {
       return '<li style="grid-template-columns:1fr auto"><div class="a">' + h(c.name || 'No name') + '</div><div class="r mono" style="font-size:15.5px">' + (cash ? money(c.monthly) + ' a month' : c.phone ? '<a href="tel:+1' + h(c.phone) + '">' + h(phone(c.phone)) + '</a>' : '') + '</div></li>'; }).join('') + '</ul>' : ''; };
-    var block = function (title, big, line, more, bad) { return '<div class="panel"><span class="lbl">' + title + '</span><div class="mono" style="font-size:40px;line-height:1.1;margin-top:8px' + (bad ? ';color:var(--bad)' : '') + '">' + big + '</div><p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0;max-width:640px">' + line + '</p>' + (more || '') + '</div>'; };
+    var block = function (title, big, line, more, bad) { return '<div class="panel"><span class="lbl">' + title + '</span><div class="big2" style="font-size:48px' + (bad ? ';color:var(--bad)' : '') + '">' + big + '</div><p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0;max-width:640px">' + line + '</p>' + (more || '') + '</div>'; };
     var p = m.paying.count, f = m.freeMonth.count, pd = m.pastDue.length, ppl = function (n) { return n + (n === 1 ? ' customer' : ' customers'); };
     out += '<div class="mgrid">' + block('Coming in every month', money(m.paying.monthly), p ? 'From ' + ppl(p) + ' who pay now.' : 'Nobody is paying yet. This number goes up when a free month ends.') +
       block('Free month now', money(m.freeMonth.monthly), f ? ppl(f) + ' in a free month. This is what they pay each month once it ends.' : 'Nobody is in a free month.', names(m.freeMonth.list, true)) +
@@ -2247,7 +2272,7 @@ body.sun .tag.acc{color:#B8320F}
 
   /* ---------- shell ---------- */
   // White label (Joe, Dec 11, 2026: "one day we will white label this"): the company's name, logo and phone live here.
-  var BRAND = { name: 'Arizona Pet Waste', logo: '/assets/img/logo-horizontal.svg', phone: '623.309.6104' };
+  var BRAND = { name: 'Arizona Pet Waste', logo: '/assets/img/logo-horizontal.svg', logoDark: '/assets/img/logo-horizontal-dark.svg', phone: '623.309.6104' };
   var TABS = [['today', 'Schedule'], ['route', 'My route'], ['customers', 'Customers'], ['leads', 'Leads'], ['texts', 'Texts'], ['team', 'Team'], ['money', 'Money'], ['health', 'Health']];
   /* ---------- moving around ----------
      Back works three ways: the Back button on the screen, the phone's own back button or swipe, and the browser's back arrow.
@@ -2376,7 +2401,7 @@ body.sun .tag.acc{color:#B8320F}
       '<button class="tab mo' + (PRIMARY.indexOf(S.tab) < 0 ? ' on' : '') + '" id="mo" aria-haspopup="dialog">' + ICON.more + '<span>More</span></button>' +
       '<div class="me"><span class="avatar acc" aria-hidden="true">' + h(initials(DEMO ? 'Demo' : me.name)) + '</span><div><b>' + h(DEMO ? 'Demo' : me.name || 'Signed in') + '</b><span>' + h(ROLES[S.role] || '') + '</span></div></div>' +
       '<button class="tab x2" id="so">' + ICON.out + '<span>Sign out</span></button>' : '';
-    var logo = '<img src="' + BRAND.logo + '" alt="' + h(BRAND.name) + '" height="28" style="height:28px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:8px">Demo</span>' : '');
+    var logo = '<img src="' + BRAND.logoDark + '" alt="' + h(BRAND.name) + '" height="28" style="height:28px;width:auto;vertical-align:middle">' + (DEMO ? ' <span class="tag acc" style="margin-left:8px">Demo</span>' : '');
     return '<header class="bar"><div class="' + (office && !sun ? 'wrap' : 'narrow') + ' in">' +
       (office && !atHome() && !sun ? '<button class="bk" id="bk" aria-label="Back to the Schedule">‹ Back</button>' : '') +
       (office ? '<button class="brand" id="hm" aria-label="Home. Open today\'s Schedule" title="Home">' + logo + '</button>' : '<span class="brand">' + logo + '</span>') +
