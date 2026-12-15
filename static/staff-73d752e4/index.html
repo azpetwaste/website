@@ -5,38 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0A0F24">
 <title>Staff training · Arizona Pet Waste</title>
 <link rel="icon" href="/assets/img/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<link rel="preload" href="/assets/fonts/archivo-var-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--ink:#FFF;--mute:#8B90A3;--line:rgba(255,255,255,.14);--accent:#FF4A1C;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+/* The Field App's look, Yard sign (Joe, Dec 14, 2026): the company's navy, the logo font, orange for the one button. */
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/assets/fonts/archivo-var-v1.woff2) format("woff2")}
+:root{--ink:#F6F4EF;--mute:#A3ABCB;--line:rgba(245,235,218,.14);--accent:#FF4A1C;--mono:"Archivo",system-ui,sans-serif}
 *{box-sizing:border-box}
-html,body{margin:0;background:#000;color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:#0A0F24;color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .w{max-width:760px;margin:0 auto;padding:24px 22px calc(60px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;justify-content:space-between}
 .top img{height:26px}
-.lbl{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.lbl{font-size:14px;font-weight:700;color:var(--mute)}
 .k{color:var(--accent)}
-h1{font-size:44px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:44px 0 12px}
-h2{font-size:26px;letter-spacing:-.03em;margin:0 0 6px}
+h1{font-size:56px;line-height:.95;font-stretch:70%;font-weight:860;margin:44px 0 12px}
+h2{font-size:32px;line-height:1;font-stretch:72%;font-weight:860;margin:0 0 8px}
 p{color:var(--mute);font-size:17px;line-height:1.55;margin:0 0 14px}
-video{width:100%;max-width:380px;display:block;margin:26px 0 0;border:1px solid var(--line);background:#000;aspect-ratio:9/16}
+video{width:100%;max-width:380px;display:block;margin:26px 0 0;border-radius:14px;background:#000;aspect-ratio:9/16}
 section{border-top:1px solid var(--line);margin-top:40px;padding-top:28px}
 ol{margin:14px 0 0;padding:0;list-style:none;counter-reset:n}
 ol li{counter-increment:n;position:relative;padding:14px 0 14px 46px;border-top:1px solid var(--line);font-size:17px;line-height:1.45}
-ol li:before{content:counter(n,decimal-leading-zero);position:absolute;left:0;top:16px;font-family:var(--mono);font-size:13px;color:var(--accent)}
+ol li:before{content:counter(n);position:absolute;left:0;top:11px;font-size:26px;line-height:1;font-stretch:70%;font-weight:860;font-variant-numeric:tabular-nums;color:var(--accent)}
 ol li b{display:block}
 ol li span{color:var(--mute);font-size:15px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
-.btn{display:flex;align-items:center;justify-content:center;min-height:58px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;text-align:center;padding:0 10px}
-.btn.acc{background:var(--accent);border-color:var(--accent);color:#000}
+.btn{display:flex;align-items:center;justify-content:center;min-height:58px;border:2px solid var(--ink);border-radius:12px;color:var(--ink);text-decoration:none;font-size:19px;font-weight:780;font-stretch:92%;text-align:center;padding:0 14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#0E1430}
 table{width:100%;border-collapse:collapse;margin-top:14px}
 td{border-top:1px solid var(--line);padding:14px 0;vertical-align:top;font-size:16px;line-height:1.45}
 td:first-child{font-weight:600;padding-right:18px;width:42%}
 td:last-child{color:var(--mute)}
-@media (max-width:520px){h1{font-size:36px}.btns{grid-template-columns:1fr}}
+@media (max-width:520px){h1{font-size:46px}.btns{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -66,9 +67,9 @@ td:last-child{color:var(--mute)}
 <li><b>Open the app. Tap My route.</b><span>You see your yards, the miles and the map. The app puts the yards in the best driving order for you.</span></li>
 <li><b>Want a different order? Tap Change the order.</b><span>Use the up and down arrows, or tap Do next. The app says how many minutes of driving that adds. Tap Use the app's best order to go back. Nobody gets a text for any of this.</span></li>
 <li><b>In the truck, tap Start route.</b><span>The first time, tap OK and Allow so we can share your location while the route is live. Nobody gets a text yet.</span></li>
-<li><b>Step 1, Drive. Tap Navigate.</b><span>Google Maps opens with the address. That same tap texts the customer that you are on the way, with the link to watch your truck. The top of the screen says who got the text.</span></li>
+<li><b>Step 1, Drive. Tap Navigate.</b><span>Google Maps opens with the address. That same tap texts the customer that you are on the way, with the link to watch your truck. Under the address the screen says who got the text. If it says the text did not go out, tap Send text at the top.</span></li>
 <li><b>When you park, come back to this app. Tap I'm here.</b><span>The customer's map shows your truck while this app is on screen.</span></li>
-<li><b>Step 2, Scoop. Read the gate code and the notes. Scoop every pile. Spray. Close and latch the gate.</b><span>Tap each box when it is done. Then tap Take gate photo.</span></li>
+<li><b>Step 2, Scoop. Read the gate code and the notes. Scoop every pile. Spray. Close and latch the gate.</b><span>Tap each box when it is done. Then tap Take gate photo. Can't see the boxes on a small phone? Tap the button with the dashed line at the bottom. The app takes you to them.</span></li>
 <li><b>Step 3, Photo. Take one picture of the shut gate, with the latch in it.</b><span>The app writes the date and time on the photo. The photo is our proof we were there. No photo means the visit is free for the customer.</span></li>
 <li><b>Camera not working? Use your phone's own camera.</b><span>Take the picture. Tap Camera not working?, then Upload a photo from this phone. Check the time. It fills in the time from the photo. If you change it, the photo says the time was entered by staff. Always tell the truth about the time.</span></li>
 <li><b>Yard done. Tap Next house, then Navigate.</b><span>When the photo saves, you see Yard done and the next house. If you see Photo not sent, tap Send photo again. The picture is safe on your phone.</span></li>
@@ -83,7 +84,7 @@ td:last-child{color:var(--mute)}
 <h2>Each day</h2>
 <ol>
 <li><b>Tap a tab to open it. Tap Back, top left, to return to the Schedule.</b><span>On a phone the tabs are at the bottom: Schedule, My route, Customers, Texts and More. More holds Leads, Team, Money, Health, this video and Sign out. On a computer every screen is on the left side. The logo opens the Schedule too. So does the back button on your phone. With a customer or a pop up open, Back closes it first.</span></li>
-<li><b>New sign up: set their service day.</b><span>Schedule tab, under Booked houses with no day and time yet. Tap one and pick the day and the time: Morning (8 AM to 12 PM) or Afternoon (1 PM to 4 PM). The customer is told that window, not a clock time. Only pick an exact time when the customer needs one: they are told that time with 30 minutes each side.</span></li>
+<li><b>New sign up: set their service day.</b><span>Schedule tab, under Needs a day and time. Tap Preplan my days and the app plans them all for you. Or tap one house and pick the day and the time: Morning (8 AM to 12 PM) or Afternoon (1 PM to 4 PM). The customer is told that window, not a clock time. Only pick an exact time when the customer needs one: they are told that time with 30 minutes each side.</span></li>
 <li><b>Texts go out on their own.</b><span>The day and time, the night before text, on the way (when the scooper taps Navigate), the gate photo and can't do. The Texts tab is the log. A text that did not send shows there with the reason.</span></li>
 <li><b>Visit day: watch the Schedule tab.</b><span>A yard with no tag is still to do. The rest show On the way, At the yard, Done or Not done.</span></li>
 <li><b>My route shows what your scooper sees.</b><span>Tap Office, top right, to go back to the Schedule.</span></li>

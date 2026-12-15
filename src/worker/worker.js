@@ -2285,8 +2285,10 @@ async function staffRefresh(request, env) {
 /* ---------- router ---------- */
 async function desk(path, request, env, ctx) {
   const m = request.method;
+  // The made up truck link needs no database, so it works even when the database cannot be reached (Dec 15, 2026).
+  if (path.startsWith('/api/track/') && m === 'GET' && path.slice(11).toUpperCase() === DEMO_CODE) return trackDemo(env);
   if (!sbLive(env)) return fail(503, 'The field desk needs the Supabase keys in Cloudflare first.');
-  if (path.startsWith('/api/track/') && m === 'GET') return path.slice(11).toUpperCase() === DEMO_CODE ? trackDemo(env) : track(path.slice(11), env);
+  if (path.startsWith('/api/track/') && m === 'GET') return track(path.slice(11), env);
   if (path === '/api/staff/code' && m === 'POST') return staffCode(request, env);
   if (path === '/api/staff/verify' && m === 'POST') return staffVerify(request, env);
   if (path === '/api/staff/refresh' && m === 'POST') return staffRefresh(request, env);

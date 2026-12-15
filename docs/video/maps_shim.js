@@ -1,6 +1,6 @@
 // A stand in for the Google Maps script, for the training video only (docs/video/shots.py serves it in place of
 // maps.googleapis.com). A cloud session cannot reach Google, so the real map never loaded there and the video
-// could not be rebuilt. This draws the same dots, numbers and lines the crew app asks for, on a plain dark map
+// could not be rebuilt. This draws the same dots, numbers and lines the crew app asks for, on a plain navy map
 // with a faint one mile street grid (the West Valley is laid out on one). It is never shipped to the site.
 (function () {
   var MILE = 1 / 69.05;
@@ -10,7 +10,7 @@
   Bounds.prototype.isEmpty = function () { return !this.pts.length; };
   function Map(el, o) {
     this.el = el; this.items = []; this.fit = null; this.pad = 30;
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.style.overflow = 'hidden'; el.style.background = (o && o.backgroundColor) || '#0b0d14';
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.style.overflow = 'hidden'; el.style.background = (o && o.backgroundColor) || '#0D1430';
     this.c = document.createElement('canvas'); this.c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
     el.appendChild(this.c); this.draw();
   }
@@ -22,7 +22,7 @@
     var w = this.el.clientWidth, hgt = this.el.clientHeight, k = window.devicePixelRatio || 1, c = this.c, g = c.getContext('2d');
     if (!w || !hgt) return;
     c.width = w * k; c.height = hgt * k; g.setTransform(k, 0, 0, k, 0, 0);
-    g.fillStyle = '#0b0d14'; g.fillRect(0, 0, w, hgt);
+    g.fillStyle = '#0D1430'; g.fillRect(0, 0, w, hgt);
     var pts = this.fit && this.fit.length ? this.fit : [];
     if (!pts.length) this.items.forEach(function (it) { if (it.pos) pts.push(it.pos); (it.path || []).forEach(function (q) { pts.push(q); }); });
     if (!pts.length) return;
@@ -38,9 +38,9 @@
     var step = s * MILE > 70 ? MILE / 2 : s * MILE < 14 ? MILE * 4 : MILE;
     var la0 = lat0 - hgt / s, la1 = lat0 + hgt / s, ln0 = (cc + d) / 2 - w / s / cos, ln1 = (cc + d) / 2 + w / s / cos, i, v;
     g.lineWidth = 1;
-    for (i = Math.floor(la0 / step); i <= Math.ceil(la1 / step); i++) { v = Y(i * step); g.strokeStyle = i % 2 ? '#151a27' : '#1d2334'; g.beginPath(); g.moveTo(0, v); g.lineTo(w, v); g.stroke(); }
+    for (i = Math.floor(la0 / step); i <= Math.ceil(la1 / step); i++) { v = Y(i * step); g.strokeStyle = i % 2 ? '#161E40' : '#1F2950'; g.beginPath(); g.moveTo(0, v); g.lineTo(w, v); g.stroke(); }
     var stx = step / cos;
-    for (i = Math.floor(ln0 / stx); i <= Math.ceil(ln1 / stx); i++) { v = X(i * stx); g.strokeStyle = i % 2 ? '#151a27' : '#1d2334'; g.beginPath(); g.moveTo(v, 0); g.lineTo(v, hgt); g.stroke(); }
+    for (i = Math.floor(ln0 / stx); i <= Math.ceil(ln1 / stx); i++) { v = X(i * stx); g.strokeStyle = i % 2 ? '#161E40' : '#1F2950'; g.beginPath(); g.moveTo(v, 0); g.lineTo(v, hgt); g.stroke(); }
     this.items.filter(function (it) { return it.path; }).forEach(function (it) {
       g.globalAlpha = it.o.strokeOpacity == null ? 1 : it.o.strokeOpacity; g.strokeStyle = it.o.strokeColor || '#fff'; g.lineWidth = it.o.strokeWeight || 2; g.lineJoin = 'round';
       g.beginPath(); it.path.forEach(function (q, n) { if (n) g.lineTo(X(q.lng), Y(q.lat)); else g.moveTo(X(q.lng), Y(q.lat)); }); g.stroke(); g.globalAlpha = 1;
@@ -49,7 +49,7 @@
       var x = X(it.pos.lng), y = Y(it.pos.lat), ic = it.o.icon || {}, sq = typeof ic.path === 'string', r = ic.scale || 6;
       if ((ic.fillOpacity === 0 || ic.fillOpacity < 0.02) && !ic.strokeWeight) return;
       g.globalAlpha = ic.fillOpacity == null ? 1 : Math.max(ic.fillOpacity, 0.0001);
-      g.fillStyle = ic.fillColor || '#FF4A1C'; g.strokeStyle = ic.strokeColor || '#0b0d14'; g.lineWidth = ic.strokeWeight || 1;
+      g.fillStyle = ic.fillColor || '#FF4A1C'; g.strokeStyle = ic.strokeColor || '#0D1430'; g.lineWidth = ic.strokeWeight || 1;
       if (sq) { g.save(); g.translate(x, y); g.scale(ic.scale || 1, ic.scale || 1); g.lineWidth = (ic.strokeWeight || 1) / (ic.scale || 1); var pth = new Path2D(ic.path); g.fill(pth); g.globalAlpha = 1; if (ic.strokeWeight) g.stroke(pth); g.restore(); }
       else if (ic.path === 1) { g.save(); g.translate(x, y); g.rotate((ic.rotation || 0) * Math.PI / 180); g.beginPath(); g.moveTo(0, -2.6 * r); g.lineTo(1.5 * r, 1.2 * r); g.lineTo(0, 0.4 * r); g.lineTo(-1.5 * r, 1.2 * r); g.closePath(); g.fill(); g.globalAlpha = 1; g.lineWidth = ic.strokeWeight || 1; g.stroke(); g.restore(); }
       else { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); g.globalAlpha = 1; if (ic.strokeWeight !== 0) g.stroke(); }
