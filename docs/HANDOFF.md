@@ -90,3 +90,9 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
   - `desk` also broke outright from Dec 13 on: a pause saved as fixed dates (Dec 20 to Jan 3) covered the day the "move a stop" check plans. The pause is now two months from today.
   - `signup50`, prepaid card: the check wanted the "Prepaid card: name" email from before Joe's Nov 23 rule. It now wants "Prepaid card turned away", the card taken off and nobody booked. The logged crash was the pretend Stripe not knowing `payment_methods/.../detach`; `build/stripe.fake.mjs` answers it now.
 - **For the website session:** your pull requests get the same checks. Wait for green before you merge.
+
+## Dec 15, 2026: Field App, crew taps work with weak signal (branch `claude/project-thread-16hw88`)
+- `worker.js`: `tapTime` and `LATE_ONWAY_MIN`. `crewOnWay`, `crewArrive`, `crewDone`, `crewCant`, `crewStart`, `crewEnd` take an optional `at` (when the tap happened on the phone). `startStop` takes `at` and sends no "on our way" text for a tap over 10 minutes old. `crewCant` with `at` on a yard already marked Not done changes nothing. Without `at` everything is as before.
+- `static/crew/sw.js` is new (a copy of the crew page for no signal, `/crew/` navigations only, never `/api/`). `build/build.mjs`: the crew CSP has `worker-src 'self' blob:`.
+- **For the website session:** no public page, price, Stripe or sign up change. No database change.
+

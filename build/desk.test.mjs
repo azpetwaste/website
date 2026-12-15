@@ -1286,6 +1286,45 @@ else {
   r = await call('/api/office/health', 'GET', null, owner);
   ok('a failed text shows on the Health screen', r.d.errors.some((e) => e.message === 'A text did not send'));
 
+  // Weak signal (Dec 15, 2026): the crew app saves taps on the phone and sends them later with `at`, when they were tapped.
+  {
+    await db.query(`update public.stops set status = 'done', done_at = now() where id = $1`, [nextUp.id]);
+    const lateC = await mk('late@example.com', 'Lia Late', '6235550208', true, wd);
+    await call('/api/office/plan', 'POST', { date: today }, owner);
+    const ls = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [lateC, today])).rows[0];
+    const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+    const tOnway = ago(20), tHere = ago(6), tDone = ago(1);
+    t0 = TW.sent.length;
+    r = await call('/api/crew/onway', 'POST', { stopId: ls.id, at: tOnway, lat: 33.45, lng: -112.37, accuracy: 8 }, tt);
+    let row = (await db.query('select status, on_way_at, arrived_at, done_at from public.stops where id = $1', [ls.id])).rows[0];
+    ok('a Navigate tap saved with no signal keeps the time it was tapped', r.status === 200 && row.status === 'on_the_way' && Math.abs(new Date(row.on_way_at) - new Date(tOnway)) < 1000, row);
+    ok('and it reached the server 20 minutes late, so no "on our way" text goes out after the fact', TW.sent.length === t0 && !(await msgs(lateC)).some((x) => x.kind === 'on_the_way'), TW.sent.slice(t0));
+    const spot = (await db.query('select at from public.positions order by id desc limit 1')).rows[0];
+    ok('the spot sent with that tap is kept at the tap time too', spot && Math.abs(new Date(spot.at) - new Date(tOnway)) < 1000, spot);
+    await call('/api/crew/arrive', 'POST', { stopId: ls.id, at: tHere }, tt);
+    await call('/api/crew/photo', 'POST', { stopId: ls.id, image: jpg }, tt);
+    r = await call('/api/crew/done', 'POST', { stopId: ls.id, at: tDone }, tt);
+    row = (await db.query('select status, arrived_at, done_at from public.stops where id = $1', [ls.id])).rows[0];
+    ok('I\'m here and Done keep their own times', r.status === 200 && row.status === 'done' && Math.abs(new Date(row.arrived_at) - new Date(tHere)) < 1000 && Math.abs(new Date(row.done_at) - new Date(tDone)) < 1000, row);
+    ok('the done text still goes, once', TW.sent.length === t0 + 1 && /Your yard is done/.test(TW.sent[t0].body), TW.sent.slice(t0).map((x) => x.body));
+    r = await call('/api/crew/done', 'POST', { stopId: ls.id, at: tDone }, tt);
+    ok('the same saved Done sent twice changes nothing and texts nobody twice', r.status === 200 && TW.sent.length === t0 + 1);
+    const odd = await mk('odd@example.com', 'Ola Odd', '6235550209', false, wd);
+    await call('/api/office/plan', 'POST', { date: today }, owner);
+    const os = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [odd, today])).rows[0];
+    const before = Date.now();
+    await call('/api/crew/onway', 'POST', { stopId: os.id, at: new Date(Date.now() + 3600e3).toISOString() }, tt);
+    await call('/api/crew/arrive', 'POST', { stopId: os.id, at: '2020-01-01T10:00:00Z' }, tt);
+    r = await call('/api/crew/cant', 'POST', { stopId: os.id, reason: 'gate_locked', at: 'not a time' }, tt);
+    row = (await db.query('select on_way_at, arrived_at, done_at, status from public.stops where id = $1', [os.id])).rows[0];
+    const near = (v) => new Date(v).getTime() >= before - 2000 && new Date(v).getTime() <= Date.now() + 2000;
+    ok('a time in the future, from another day or not a time is not believed: the server clock is used', row.status === 'cant' && near(row.on_way_at) && near(row.arrived_at) && near(row.done_at), row);
+    const doneAt = row.done_at;
+    r = await call('/api/crew/cant', 'POST', { stopId: os.id, reason: 'other', at: new Date().toISOString() }, tt);
+    row = (await db.query('select reason, done_at from public.stops where id = $1', [os.id])).rows[0];
+    ok('a saved "I can\'t do this yard" sent twice keeps the first one', row.reason === 'gate_locked' && String(row.done_at) === String(doneAt), row);
+  }
+
   // Moving a visit to another day. One time: the customer hears that visit's new day, at their usual time.
   const mover = await mk('mover@example.com', 'Mo Mover', '6235550208', true);
   await db.query(`update public.customers set service_day = $1, service_time = '08:00' where id = $2`, [wd2, mover]);

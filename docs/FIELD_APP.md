@@ -231,3 +231,18 @@ Joe picked direction B of the redesign canvas (Project doc `claude/field-tool-re
 - **Not changed:** the server, every button and what it does (all the `data-` hooks stayed), the security rule (no `onclick=`, every value through `h()`), the gate photo rules.
 - **Video.** Three office clips now: the Schedule (Preplan ringed), Customers (the search ringed) and More. 2 min 33 s.
 - **Tested.** `nav.test.py` 85 (the day check reads the day strip now), `worker.test.mjs` 640, `week.test.mjs` 117, `desk.test.mjs` 417 of 418, `signup10` 40, `signup50` 129 of 131 (the same old checks as before), every office screen opened in the demo at 390 and 1280 wide with no script error and no sideways scroll.
+
+## Dec 15, 2026: taps keep working with weak signal (pull request, not live until Joe says)
+A scooper in a yard with one bar used to see a grey button, then "Something went wrong", and the tap was lost. Only the gate photo was kept. Now:
+- **Every tap from the yard waits on the phone.** I'm here, Navigate, the gate photo, Done, I can't do this yard, a note, Start route and End my route. When one cannot reach the server (no answer in 15 seconds, 60 for a photo), it is saved on the phone (IndexedDB, so a photo fits and it lives through a reload), the screen moves on as if it went, and the saved taps go one by one, oldest first, when signal comes back (the phone says it is online, the app comes back on screen, every 15 seconds, or Try now). `OB`, `obTap`, `obFlush`, `obApply` in the crew page.
+- **The yellow bar** on top of My route: "No signal. 3 taps and 1 gate photo saved on this phone. They send when signal comes back." with Try now. It is gone when all are sent, with a toast "Signal is back".
+- **Real times.** Each saved tap carries `at`, when it was tapped. The server uses it for `on_way_at`, `arrived_at`, `done_at`, `started_at`, `ended_at` and the Navigate spot (`tapTime` in `worker.js`). A time in the future, more than 12 hours old or from another day is not believed.
+- **No late "on our way" text.** A Navigate tap that reaches the server more than 10 minutes after it was tapped marks the yard on the way but sends no text (`LATE_ONWAY_MIN`): the truck is most likely there already. The done text and the can't do text still go.
+- **The gate photo is still never lost.** The localStorage copy stays until the server has the photo. A photo the server refuses (not a signal problem) stays on the phone with a red bar, "A gate photo did not send", and See photo, which shows it and saves it to the phone for the office to upload.
+- **No sign out for no signal.** An old sign in with no signal used to sign the scooper out. Now only a real "no" from the server does.
+- **The app opens with no signal.** `/crew/sw.js` keeps one copy of the crew page, fetched fresh whenever there is signal, used only when the fetch fails or takes 10 seconds. The last route the server sent is kept on the phone (`apw_today`, cleared at sign out). The crew CSP allows `worker-src 'self'`. To take the worker off phones, delete `sw.js`.
+- With taps waiting, Change the order and Go back and do this yard say to wait until they are sent, so they reach the server in the right order.
+- Demo: `/crew/?demo&nosignal=2` makes the next 2 taps from the yard find no signal.
+- Test: `build/offline.test.py` (a real browser, the phone goes offline, reloads, comes back). `build/desk.test.mjs` has a block for `at` and the late text. The pause in `desk.test.mjs` was fixed dates (Dec 20 to Jan 3) and broke the "Move a stop" step from Dec 13: it is now 60 days out.
+- Video and training page rebuilt: line 12 is now "No signal? Keep going."
+

@@ -41,7 +41,7 @@ async def page(ctx, url):
 async def main():
     os.makedirs(OUT, exist_ok=True)
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)  # CHROME: a browser of your own, as in build/nav.test.py
         ctx = await b.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True)
         pg = await page(ctx, '/crew/?demo')
 
@@ -125,17 +125,17 @@ async def main():
         await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
-        # 12 a photo that did not send
-        pg = await page(ctx, '/crew/?demo&photofail=3')
+        # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
+        pg = await page(ctx, '/crew/?demo&nosignal=99')
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
         await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()
-        await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(700)
+        await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(900)
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)
         await pg.click('[data-a="tophoto"]'); await pg.wait_for_timeout(500)
         await pg.click('[data-a="photo"]')
-        await pg.wait_for_timeout(9000)   # three tries fail before the app says Photo not sent
-        await top(); await shot(12, 100, ring='[data-a="resend"]')
+        await pg.wait_for_selector('.donep'); await pg.wait_for_function("() => /No signal/.test((document.querySelector('.obar') || {}).textContent || '')")
+        await top(); await shot(12, 100, ring='.obar')
         await pg.close()
         # 16 what the customer sees: the truck link on the way, with a made up visit (the page is the real one; only its
         # answer from /api/track is made up, so the truck and the home are not anyone's).

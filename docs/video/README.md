@@ -11,6 +11,7 @@ pip install kokoro-onnx soundfile fonttools brotli pillow playwright
 # font: npm i @fontsource-variable/schibsted-grotesk, FONT_DIR is its "files" folder. Turn the latin woff2 into a ttf with fontTools for build.py.
 python3 docs/video/say.py MODEL_DIR WORK/voice            # one wav for each line of lines.json, voice am_michael
 python3 docs/video/shots.py WORK/s FONT_DIR               # one screen for each line, from the demo, 375 by 812 at 2x
+# CHROME=/path/to/chrome for shots.py when the Playwright browser is another version
 python3 docs/video/build.py WORK/s WORK/voice FONT.ttf WORK/out.mp4
 ```
 
