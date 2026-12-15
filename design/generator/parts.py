@@ -73,7 +73,7 @@ def usd(n):
 PRICE_METHODS = r"""  _price(id, dogs) {
     // src/prices.json, written into the page when it is built: dollars a month for 1 to 6 dogs.
     const t = __PRICE_TABLE__;
-    if (id === 'once') return __ONCE__;  // the one time cleanup: the lowest price, a big job gets a custom quote
+    if (id === 'once') return __ONCE__;  // dollars an hour for a one time cleanup (Joe, Dec 14, 2026), not a flat price
     if (!t[id]) return 0;  // Monthly has no set price yet (Joe, Nov 19, 2026): the office sends one
     return t[id][Math.min(6, Math.max(1, dogs)) - 1];
   }
@@ -250,7 +250,7 @@ FAQ_ITEMS = [
     ('Are you bonded and insured?', 'Yes. We are insured and bonded. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
     ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),
     ('Can I pick my day?', 'No. We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. Then you get a text the night before each visit with your arrival window.'),
-    ('Can you come today? We have a party.', 'Yes, when we have a spot. Text us as early as you can. A one time pickup starts at %s. A big job gets a quote first.' % usd(PRICES['once'])),
+    ('Can you come today? We have a party.', 'Yes, when we have a spot. Text us as early as you can. One time cleanups are %s an hour.' % usd(PRICES['once'])),
     ('When do you charge my card?', 'Once a month, on your bill day. [[bf:With the Black Friday sale, your first month is free. We save your card and you pay $0 that day. Your free month runs one month from the day you sign up. The day it ends is your bill day.||Your bill day is the day you sign up.]] We charge the month price that day, and on that day each month. We do not charge for part of a month.'),
     ('Who sees my gate code?', 'Only your scooper, and only on your day. You add it after you sign up. If you cancel, we delete it.'),
     ('What if a dog in the yard is not safe to be near?', 'We don’t go in. We text you to bring the dog inside. We can come back the same day.'),
@@ -359,8 +359,8 @@ CTA_PRICE = '<b>%s</b> a month for 2 dogs. <span>Billed once a month.</span>' % 
 # how much, one button. Joe, Nov 18, 2026: "as soon as you land on it, you know exactly what it is... easy to click, easy to join."
 
 # Under the card: the one time pickup and the way to every price.
-PRICE_MORE = ('<div class="pr-x"><p class="pr-once"><strong>Need one cleanup?</strong> A <a href="/one-time-dog-poop-cleanup/">one time cleanup</a> starts at %s, depending on job size.</p>'
-              '<div class="pr-xl"><a href="Booking.dc.html?plan=once" class="tl">Book one cleanup</a><a href="Pricing.dc.html" class="tl">See every price</a></div></div>' % usd(PRICES['once']))
+PRICE_MORE = ('<div class="pr-x"><p class="pr-once"><strong>Need one cleanup?</strong> A <a href="/one-time-dog-poop-cleanup/">one time cleanup</a> is %s an hour.</p>'
+              '<div class="pr-xl"><a href="Booking.dc.html?plan=once" class="tl">Request one cleanup</a><a href="Pricing.dc.html" class="tl">See every price</a></div></div>' % usd(PRICES['once']))
 
 # Every price in plain lines, for /pricing/, Terms and llms.txt. The weekly plan has its own price for each number of dogs.
 def price_lines():

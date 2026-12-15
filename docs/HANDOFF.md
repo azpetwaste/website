@@ -106,3 +106,11 @@ Details in `docs/FIELD_APP.md` under the same date.
 - `worker.js`: new `POST /api/crew/yardnote` (`crewYardNote`) writes `customers.office_notes` for a yard on the scooper's route today. `firstVisitNotes` sends its line as `customer.first_visit` and no longer puts it in front of `office_notes`.
 - Database: `supabase/patch-2026-12-15-yard-notes.sql` adds `customers.office_notes_at` and `office_notes_by` (who changed the yard notes and when, a second key from `customers` to `staff`). Read and written in a try of their own, so the site works before it is run. Nothing embeds `staff` from `customers`; if you add one, name the key (`staff!scooper_id`).
 - **For the website session:** `/api/me/visits` no longer sends `note` on each visit (it is the crew's note to the office). `design/generator/account.prod.tpl.html` never read it, so My Yard looks the same. The overdue yard line the Stripe webhook writes into `office_notes` is now shown to the crew as Yard notes, and the crew can change or remove it.
+
+## Dec 15, 2026: one time cleanups are $30 an hour (Joe, Dec 14)
+Joe: remove the $99 one time price everywhere. One time cleanups are $30 an hour. Weekly plans stay, from $89 a month for 1 dog.
+- `once` in `src/prices.json` is 30, and it means dollars an hour. The pages, FAQ, schema, `llms.txt`, Book now and the office email say "$30 an hour".
+- Just once still posts `/api/request`. No card and no Stripe price. The office email says the hourly rate and to give the price before the visit.
+- Weekly $99 a month for 2 dogs is unchanged. The $60 overdue fee on a plan's first bill is unchanged.
+- **For the field app:** no crew screen, database or customer text change. The training video was not rebuilt.
+- **Not in this repo:** the Google profile and any ad that still says one time from $99. Joe changes those.

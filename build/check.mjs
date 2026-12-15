@@ -21,8 +21,11 @@ const bad = (page, msg) => { problems++; console.log('  x', page, msg); };
 // Joe, Nov 16, 2026: deodorizing is included free with every visit, and the insurance is in force.
 // Nothing sells a turf odor treatment for a price, and nothing says the insurance starts on a date. Both run on the words with the tags taken out.
 const PAID_TURF = /turf odor treatment[^.\n]{0,40}\$\d|turf odor treatment","price":"[1-9]/i;
-// Joe, Nov 16, 2026, night: same day and one time are one service, the one time pickup, from $99. The old $49 and $95 prices are gone.
+// Joe, Nov 16, 2026, night: same day and one time are one service. The old $49 and $95 prices are gone.
 const OLD_EXTRA = /(same day|one time)[^.\n]{0,60}\$(49|95)\b|\$(49|95)\b[^.\n]{0,40}(same day|one time)/i;
+// Joe, Dec 14, 2026: one time cleanups are $30 an hour. A dollar amount next to those words has to say "an hour".
+// Weekly $99 a month for 2 dogs is a different price and is not this check.
+const FLAT_ONCE = /(?:one time cleanups?|one time pickups?|same day)[^.\n]{0,90}\$\d+(?:\.\d{2})?(?!\d)(?!\s+an hour)/i;
 // Joe, Nov 16, 2026, night: the "keep your plan 60 days" rule is off the site. The offer is first month free and nothing more.
 // (Pausing still opens "after your first 60 days". That is a different rule and it stays.)
 const KEEP_60 = /keep(s|ing)? (your|the) plan (for |until )?(60 days)?[^.\n]{0,40}free month stays free|cancel(ing)? in (your|the) first 60 days|the 60 day rule/i;
@@ -30,7 +33,8 @@ const INS_DATE = /insurance[^.\n]{0,30}\bstart(s|ing)\b|starts Nov(ember)? 16/i;
 const owner = (page, text) => {
   const words = text.replace(/<[^>]+>/g, ' ');
   if (PAID_TURF.test(words)) bad(page, 'sells a paid turf odor treatment (deodorizing is included free with every visit)');
-  if (OLD_EXTRA.test(words)) bad(page, 'shows the old same day ($49) or one time ($95) price (it is one time pickup, from $99)');
+  if (OLD_EXTRA.test(words)) bad(page, 'shows the old same day ($49) or one time ($95) price');
+  if (FLAT_ONCE.test(words)) bad(page, 'shows a flat one time price (one time cleanups are $30 an hour)');
   if (KEEP_60.test(words)) bad(page, 'says the "keep your plan 60 days" rule (it is off: the offer is first month free)');
   if (INS_DATE.test(words)) bad(page, 'says the insurance starts on a date (say "Insured and bonded")');
 };
@@ -116,7 +120,19 @@ for (const file of pages) {
   if (!/^Sitemap: https:\/\/\S+\/sitemap\.xml$/m.test(robots)) bad('/robots.txt', 'no Sitemap line');
   console.log('sitemap  ' + locs.size + ' pages');
 }
-// the file AI search reads gets the same two owner checks as the pages
-if (fs.existsSync(path.join(DIST, 'llms.txt'))) owner('/llms.txt', fs.readFileSync(path.join(DIST, 'llms.txt'), 'utf8'));
+// the file AI search reads gets the same owner checks as the pages
+{
+  const llmsPath = path.join(DIST, 'llms.txt');
+  if (fs.existsSync(llmsPath)) {
+    const llms = fs.readFileSync(llmsPath, 'utf8');
+    owner('/llms.txt', llms);
+    if (!/One time pickup: \$\d+ an hour/.test(llms)) bad('/llms.txt', 'one time pickup must be an hourly rate');
+  } else bad('/llms.txt', 'missing');
+  const oncePath = path.join(DIST, 'one-time-dog-poop-cleanup', 'index.html');
+  if (!fs.existsSync(oncePath) || !/\$\d+ an hour/.test(fs.readFileSync(oncePath, 'utf8'))) bad('/one-time-dog-poop-cleanup/', 'must say the hourly rate');
+  const home = fs.existsSync(path.join(DIST, 'index.html')) ? fs.readFileSync(path.join(DIST, 'index.html'), 'utf8') : '';
+  const offer = home.match(/"name":"One time pickup".{0,1200}/);
+  if (!offer || !/"unitCode":"HUR"/.test(offer[0]) || /"minPrice"/.test(offer[0])) bad('/', 'one time offer must be an hourly rate, not a flat price');
+}
 console.log(problems ? '\n' + problems + ' problems' : '\nAll checks passed.');
 process.exit(problems ? 1 : 0);
