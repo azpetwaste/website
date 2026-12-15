@@ -91,6 +91,9 @@ async def main():
         # 7 the yard: gate code and notes
         await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(800); await top(); await dump('yard')
         await shot(7, ring='.gband')
+        # 20 yard notes: one note per yard for the team, Change yard notes (Joe, Dec 14, 2026)
+        await into('.note.team', 260); await shot(20, 100, ring='.note.team')
+        await top()
         # 8 the boxes, then Take gate photo
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)

@@ -40,6 +40,9 @@ alter table public.customers add column if not exists scooper_id uuid references
 alter table public.customers add column if not exists pause_from date;
 alter table public.customers add column if not exists pause_until date;
 alter table public.customers add column if not exists office_notes text;
+-- Who changed the yard notes (office_notes) last and when (Dec 15, 2026, patch-2026-12-15-yard-notes.sql).
+alter table public.customers add column if not exists office_notes_at timestamptz;
+alter table public.customers add column if not exists office_notes_by uuid references public.staff (id) on delete set null;
 -- How long it had been since the last cleanup when they signed up (Joe, Nov 23, 2026). Book now asks every home.
 -- The owner reads it in the New booking email and the crew on the stop card of the first visit. No fee hangs on it.
 alter table public.customers add column if not exists last_cleanup text check (last_cleanup is null or last_cleanup in ('week', '1to4w', '1to3m', '3mplus', 'unsure'));

@@ -43,6 +43,10 @@ if (NOPIN) await db.query('alter table public.customers drop column if exists pi
 // slot, an exact time is refused with a plain line, and nothing else changes.
 const NOEXACT = process.env.NO_EXACT === '1';
 if (NOEXACT) await db.query('alter table public.customers drop column if exists time_exact, drop column if exists time_exact2; alter table public.stops drop column if exists visit_exact;');
+// NO_NOTE_STAMP=1: the database as it is before supabase/patch-2026-12-15-yard-notes.sql is run (no name or time on the
+// yard notes). The notes still save and show, with no name on them.
+const NOSTAMP = process.env.NO_NOTE_STAMP === '1';
+if (NOSTAMP) await db.query('alter table public.customers drop column if exists office_notes_at, drop column if exists office_notes_by');
 if (OLD) await db.query(`alter table public.customers drop column if exists service_time, drop column if exists service_time2, drop column if exists texts_stopped_at;
   alter table public.stops drop column if exists visit_time;
   alter table public.messages drop column if exists provider_id, drop column if exists error, drop column if exists delivered_at;`);
@@ -299,23 +303,24 @@ r = await call('/api/crew/today', 'GET', null, mt);
 ok('Maria sees 2 stops with gate fields', r.d.stops.length === 2 && 'gate_code' in r.d.stops[0].customer, r.d.stops.map((s) => s.status));
 { // How long since the last cleanup (Joe, Nov 23, 2026): the scooper sees it on the stop card of the first visit.
   const [a1, a2] = r.d.stops.map((s) => s.customer.id), day0 = r.d.day, noteWas = r.d.stops[0].customer.office_notes;
-  ok('with no answer on file the card is as it was', r.d.stops.every((s) => !/FIRST VISIT/.test(s.customer.office_notes || '')));
+  ok('with no answer on file the card is as it was', r.d.stops.every((s) => !s.customer.first_visit && !/FIRST VISIT/.test(s.customer.office_notes || '')));
   await db.query("update customers set last_cleanup = '3mplus', office_notes = 'Dog is shy.' where id = $1", [a1]);
   await db.query("update customers set last_cleanup = 'week', office_notes = null where id = $1", [a2]);
   r = await call('/api/crew/today', 'GET', null, mt);
-  const n1 = r.d.stops.find((s) => s.customer.id === a1).customer.office_notes, n2 = r.d.stops.find((s) => s.customer.id === a2).customer.office_notes;
-  ok('first visit, 3+ months: "From the office" leads with it and says to plan extra time, and the office note is still there', n1 === 'FIRST VISIT. Last cleanup: 3+ months. Plan extra time. Dog is shy.', n1);
+  const c1 = r.d.stops.find((s) => s.customer.id === a1).customer, c2 = r.d.stops.find((s) => s.customer.id === a2).customer, n1 = c1.first_visit, n2 = c2.first_visit;
+  ok('first visit, 3+ months: its own line says to plan extra time', n1 === 'FIRST VISIT. Last cleanup: 3+ months. Plan extra time.', n1);
   ok('first visit, within the last week: it says so, with no "extra time"', n2 === 'FIRST VISIT. Last cleanup: Within the last week.', n2);
+  ok('the yard notes are sent as they are, with no first visit line in them, so the crew never saves it there', c1.office_notes === 'Dog is shy.' && c2.office_notes === null, [c1.office_notes, c2.office_notes]);
   ok('nothing was saved over the office note', (await db.query('select office_notes from customers where id = $1', [a1])).rows[0].office_notes === 'Dog is shy.');
   // A finished visit on an earlier day: it is no longer a first visit.
   const old = (await db.query("insert into routes (day, staff_id, status) select ($1::date - 7), staff_id, 'done' from routes where day = $1 limit 1 returning id", [day0])).rows[0].id;
   await db.query("insert into stops (route_id, customer_id, day, status, code, done_at) values ($1, $2, ($3::date - 7), 'done', 'OLDV01', now())", [old, a1, day0]);
   r = await call('/api/crew/today', 'GET', null, mt);
-  ok('from the second visit on the line is gone, for that yard only', r.d.stops.find((s) => s.customer.id === a1).customer.office_notes === 'Dog is shy.' && /^FIRST VISIT/.test(r.d.stops.find((s) => s.customer.id === a2).customer.office_notes), r.d.stops.map((s) => s.customer.office_notes));
+  ok('from the second visit on the line is gone, for that yard only', !r.d.stops.find((s) => s.customer.id === a1).customer.first_visit && /^FIRST VISIT/.test(r.d.stops.find((s) => s.customer.id === a2).customer.first_visit), r.d.stops.map((s) => s.customer.first_visit));
   // A finished visit long ago (back from a long pause) counts too.
   await db.query("update stops set day = ($1::date - 200) where code = 'OLDV01'", [day0]); await db.query("update routes set day = ($1::date - 200) where id = $2", [day0, old]);
   r = await call('/api/crew/today', 'GET', null, mt);
-  ok('a visit from long ago counts as well', r.d.stops.find((s) => s.customer.id === a1).customer.office_notes === 'Dog is shy.', r.d.stops.map((s) => s.customer.office_notes));
+  ok('a visit from long ago counts as well', !r.d.stops.find((s) => s.customer.id === a1).customer.first_visit, r.d.stops.map((s) => s.customer.first_visit));
   await db.query('delete from routes where id = $1', [old]);
   await db.query('update customers set last_cleanup = null, office_notes = $2 where id = $1', [a1, noteWas || null]); await db.query('update customers set last_cleanup = null where id = $1', [a2]);
   r = await call('/api/crew/today', 'GET', null, mt);
@@ -651,6 +656,64 @@ console.log('\nA yard marked Not done: the note, going back, and the office fini
   ok('a note on a yard that is not his is refused', r.status === 404);
   r = await call('/api/office/stop', 'POST', { id: patStop.id, action: 'note', note: 'Office note' }, owner);
   ok('the office changes the note from the Schedule', r.status === 200 && (await row()).note === 'Office note', r.d.error);
+
+  // Yard notes (Joe, Dec 14, 2026: "an area where the tech can have a note for every customer internally, just for every
+  // yard"). One note per yard for the team, kept from visit to visit, shared with the office card. The customer never gets it.
+  {
+    const cust = was.customer_id, NOTE = 'Gray dog gets out. Close the gate fast.';
+    const yardNote = async () => (await db.query('select office_notes from public.customers where id = $1', [cust])).rows[0].office_notes;
+    const notesWas = await yardNote();
+    r = await call('/api/crew/yardnote', 'POST', { stopId: patStop.id, note: '  ' + NOTE + '  ' }, mt);
+    ok('the scooper writes a yard note: it is saved on the yard and sent back with the yard', r.status === 200 && (await yardNote()) === NOTE && r.d.stops.find((x) => x.id === patStop.id).customer.office_notes === NOTE, r.d.error);
+    ok('the note on the visit did not change', (await row()).note === 'Office note' && (await row()).status === 'cant');
+    // Who changed it and when (Joe, Dec 14, 2026: "sure do the optional too").
+    const who = async () => NOSTAMP ? {} : (await db.query('select c.office_notes_at as at, s.name from public.customers c left join public.staff s on s.id = c.office_notes_by where c.id = $1', [cust])).rows[0];
+    let yc = r.d.stops.find((x) => x.id === patStop.id).customer, w1 = await who();
+    if (NOSTAMP) ok('with no patch the note saves and has no name on it', yc.office_notes === NOTE && yc.notes_by === undefined && yc.notes_at === undefined, yc);
+    else {
+      ok('the note says who changed it and when: the scooper, just now', w1.name === 'Maria Lopez' && Date.now() - Date.parse(w1.at) < 60e3, w1);
+      ok('the scooper\'s app gets the name and the time', yc.notes_by === 'Maria Lopez' && yc.notes_at === w1.at, [yc.notes_by, yc.notes_at]);
+      r = await call('/api/crew/yardnote', 'POST', { stopId: patStop.id, note: NOTE }, mt);
+      ok('saving the same words again puts no new time on it', (await who()).at === w1.at);
+    }
+    r = await call('/api/office/customer?id=' + cust, 'GET', null, owner);
+    ok('the office reads the same note on the customer card', r.status === 200 && r.d.customer.office_notes === NOTE, r.d.customer && r.d.customer.office_notes);
+    if (!NOSTAMP) ok('with the name of who changed it', r.d.customer.notes_by === 'Maria Lopez' && !!r.d.customer.notes_at, [r.d.customer.notes_by, r.d.customer.notes_at]);
+    r = await call('/api/office/customer', 'POST', { id: cust, office_notes: NOTE + ' Park on the street.' }, owner);
+    const w2 = await who();
+    if (!NOSTAMP) ok('a change on the office card puts the office person\'s name on it', w2.name === 'Joe' && w2.at > w1.at, w2);
+    r = await call('/api/crew/today', 'GET', null, mt);
+    ok('a change on the office card shows on the scooper\'s yard', r.d.stops.find((x) => x.id === patStop.id).customer.office_notes === NOTE + ' Park on the street.');
+    r = await call('/api/office/customer', 'POST', { id: cust, gate_code: '1212' }, owner);
+    ok('an office save that does not send the note leaves it alone', (await yardNote()) === NOTE + ' Park on the street.' && (NOSTAMP || (await who()).at === w2.at));
+    r = await call('/api/office/customer', 'POST', { id: cust, office_notes: NOTE + ' Park on the street.' }, owner);
+    ok('an office save with the same words puts no new name or time on it', NOSTAMP || ((await who()).at === w2.at && (await who()).name === 'Joe'));
+    {
+      // The next visit to the yard, on another day and on another route, reads the same note.
+      const nxt = (await db.query("insert into public.stops (route_id, customer_id, day, status, code) values ($1, $2, ($3::date + 7), 'scheduled', 'YNOTE1') returning id", [was.route_id, cust, today])).rows[0].id;
+      const q = (await db.query("select c.office_notes from public.stops s join public.customers c on c.id = s.customer_id where s.id = $1", [nxt])).rows[0];
+      ok('the note stays with the yard for the next visit', q.office_notes === NOTE + ' Park on the street.');
+      r = await call('/api/crew/yardnote', 'POST', { stopId: nxt, note: 'x' }, mt);
+      ok('a yard note for a visit that is not today is refused', r.status === 404 && (await yardNote()) === NOTE + ' Park on the street.');
+      await db.query('delete from public.stops where id = $1', [nxt]);
+    }
+    r = await call('/api/crew/yardnote', 'POST', { stopId: 99999999, note: 'x' }, mt);
+    ok('a yard note on a yard that is not his is refused', r.status === 404);
+    r = await call('/api/crew/yardnote', 'POST', { stopId: patStop.id, note: 'y'.repeat(1500) }, mt);
+    ok('a long yard note is cut at 1,000 letters', r.status === 200 && (await yardNote()).length === 1000);
+    r = await call('/api/crew/yardnote', 'POST', { stopId: patStop.id, note: NOTE }, mt);
+    // Never to the customer: My Yard, the visit list and the truck link.
+    const pat = (await db.query('select email from public.customers where id = $1', [cust])).rows[0];
+    users['pat_tok'] = { id: cust, email: pat.email };
+    const seen = [await call('/api/me', 'GET', null, 'pat_tok'), await call('/api/me/visits', 'GET', null, 'pat_tok'), await call('/api/track/' + patStop.code, 'GET')];
+    ok('the customer can open My Yard, the visit list and the truck link', seen.every((x) => x.status === 200), seen.map((x) => x.status));
+    ok('the yard note, and who changed it, is in none of them', seen.every((x) => !/Gray dog|notes_by|notes_at|office_notes/.test(JSON.stringify(x.d))), seen.map((x) => x.d));
+    ok('the visit list has the visit but not the note on it', seen[1].d.visits.some((v) => v.status === 'cant') && seen[1].d.visits.every((v) => !('note' in v)) && !JSON.stringify(seen[1].d).includes('Office note'), seen[1].d);
+    r = await call('/api/crew/yardnote', 'POST', { stopId: patStop.id, note: '   ' }, mt);
+    ok('an empty yard note takes it off', r.status === 200 && (await yardNote()) === null && r.d.stops.find((x) => x.id === patStop.id).customer.office_notes === null);
+    await db.query('update public.customers set office_notes = $2 where id = $1', [cust, notesWas]);
+    if (!NOSTAMP) await db.query('update public.customers set office_notes_at = null, office_notes_by = null where id = $1', [cust]);
+  }
 
   // The office cannot call a visit done with no gate photo
   r = await call('/api/office/stop', 'POST', { id: patStop.id, action: 'done' }, owner);
@@ -1427,7 +1490,11 @@ else {
   const st2 = (await db.query('select s.customer_id from public.stops s where s.day = $1 and s.customer_id = any($2)', [day2, mine4])).rows;
   ok('the visits are on the Schedule for those days, with no button to press', st1.length === 2 && st2.length === 1 && st2[0].customer_id === pB, [st1.length, st2.length]);
   const tA = (ra.service_time || '').slice(0, 5), tC = (rc.service_time || '').slice(0, 5);
-  ok('the route for that day runs in time order', (mins(tA) < mins(tC)) === (st1[0].customer_id === pA), [tA, tC, st1.map((x) => x.position)]);
+  // Since Dec 1, 2026 a slot is a group and the shortest drive orders the houses inside it (Joe: "it's zigzagging"),
+  // not the clock. Both houses here are Morning and no truck start is saved at this point, so the two orders are the same
+  // drive and either one is right. This check used to want clock order and passed only by the order rows came back in.
+  const slotAB = (t) => (mins(t) < 12 * 60 ? 'Morning' : 'Afternoon');
+  ok('the route for that day runs by slot, and inside one slot the drive decides', slotAB(tA) === slotAB(tC) ? st1.length === 2 : (mins(tA) < mins(tC)) === (st1[0].customer_id === pA), [tA, tC, st1.map((x) => x.position)]);
   const aTexts = TW.sent.filter((x) => x.to === '+16235550301').slice(-2).map((x) => x.body), aMsgs = await msgs(pA, true);
   ok('test mode: the customer on the test list gets the day and time by text and by email', aTexts.some((b) => /Your service day is \w+, \d+ [AP]M to \d+ [AP]M/.test(b)) && mailsTo('pre-a@example.com').some((m) => /Your service day is/.test(m.subject)), aTexts);
   ok('and, since the evening run has gone by, the night before text and email for tomorrow', aTexts.some((b) => /We will be there tomorrow/.test(b)) && mailsTo('pre-a@example.com').some((m) => /^We will be there tomorrow, \d+ [AP]M to \d+ [AP]M$/.test(m.subject) && /between/.test(m.text) && /arizonapetwaste\.com\/t\//.test(m.text)) && r.d.done.night && r.d.done.night.emailed >= 1, r.d.done.night);

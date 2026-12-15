@@ -178,6 +178,13 @@ try:
             ok('the photo button waits for the boxes', page.query_selector('[data-a="tophoto"]') is None)
             for k in page.evaluate("() => [...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
                 page.click('[data-ck="%s"]' % k); page.wait_for_timeout(120)
+            # Yard notes (Joe, Dec 14, 2026): one note per yard for the team, there at every visit.
+            ok('the yard shows Yard notes for the team, with a button to add or change them', page.query_selector('.note.team [data-a="ynote"]') is not None, page.inner_text('#app')[:300])
+            page.click('[data-a="ynote"]'); page.wait_for_selector('.sheet textarea')
+            ok('the yard notes box says the customer never sees it', 'never sees' in page.inner_text('.sheet'), page.inner_text('.sheet')[:200])
+            page.fill('.sheet textarea', 'Gate sticks. Lift it a little.'); page.click('.sheet #fy'); page.wait_for_timeout(500)
+            ok('a yard note saves on the yard, and the boxes he tapped stay tapped', 'Gate sticks' in page.inner_text('.note.team') and page.query_selector('[data-a="tophoto"]') is not None, page.inner_text('.note.team'))
+            ok('it says who changed it and when', 'Changed by' in page.inner_text('.note.team'), page.inner_text('.note.team'))
             page.click('[data-a="tophoto"]'); page.wait_for_timeout(400)
             page.click('[data-a="photo"]'); page.wait_for_timeout(1800)
             page.wait_for_timeout(1500)

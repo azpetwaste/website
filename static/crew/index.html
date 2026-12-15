@@ -103,6 +103,7 @@ input.f:focus,select.f:focus,textarea.f:focus{border-color:var(--ink)}
 .note.red{background:var(--bad);color:#fff;border:0;border-radius:12px;padding:14px 16px;margin-top:12px}
 .note.red .lbl{color:#fff;font-size:19px;font-weight:800}
 .note.red p{font-size:17px;font-weight:500}
+.note.team .lbl{color:var(--ink)}.note.team p{white-space:pre-wrap}.note.team p.none{color:var(--mute);font-weight:500}.note.team p.by{font-size:15px;font-weight:500;color:var(--mute);margin-top:6px}
 .kv{scroll-margin-top:112px;display:grid;grid-template-columns:104px 1fr;gap:10px 14px;margin:0;padding:18px 0;border-top:1.5px solid var(--line)}
 .kv dt{margin:0}
 .kv dd{margin:0;font-size:17px;line-height:1.4}
@@ -490,7 +491,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
      with a toast and a line in the Health tab. A gate photo the server refuses is never dropped: it stays on the phone
      with "See photo" so the office can add it by hand. */
   var OB = { list: [], busy: false, down: false, db: null, n: 0 };
-  var OBQ = { start: 1, onway: 1, arrive: 1, photo: 1, done: 1, cant: 1, note: 1, end: 1 };
+  var OBQ = { start: 1, onway: 1, arrive: 1, photo: 1, done: 1, cant: 1, note: 1, yardnote: 1, end: 1 };
   function azDay() { return new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10); }
   function obOpen() {
     if (OB.db) return Promise.resolve(OB.db);
@@ -543,6 +544,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       if (it.kind === 'done') { st.status = 'done'; st.done_at = st.done_at || it.at; }
       if (it.kind === 'cant') { st.status = 'cant'; st.reason = b.reason; st.note = b.note || null; }
       if (it.kind === 'note') st.note = String(b.note || '').trim() || null;
+      if (it.kind === 'yardnote' && st.customer) { var yv = String(b.note || '').trim() || null; if (yv !== (st.customer.office_notes || null)) { st.customer.office_notes = yv; st.customer.notes_at = it.at; st.customer.notes_by = null; } }
     });
     return d;
   }
@@ -550,7 +552,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   // A tap that goes in the line: saved, drawn, then sent when it can be.
   async function obTap(kind, body) {
     await obAdd(kind, body);
-    if (kind !== 'note' && kind !== 'photo') { S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
+    if (kind !== 'note' && kind !== 'yardnote' && kind !== 'photo') { S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
     render(); // draws the saved tap on the route (obApply)
     var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
     obFlush();
@@ -632,7 +634,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     for (var i = 0; i < 500; i++) {
       var z = ZIP[i % ZIP.length], dogs = 1 + (i % 3), first = FN[i % FN.length];
       cs.push({ id: 'c' + (i + 1), name: first + ' ' + LN[(i * 7) % LN.length], email: first.toLowerCase() + (i + 1) + '@example.com', phone: '623555' + String(1000 + i), address: (100 + i * 3) + ' ' + ST[(i * 5) % ST.length], zip: z[0], area: z[1],
-        dogs: dogs, dog_names: DOGS.slice(i % 9, i % 9 + dogs).join(', '), gate_code: i % 4 === 0 ? '' : String(1000 + (i * 37) % 9000), gate_notes: i % 6 === 0 ? 'Side gate on the left.' : '', problem_spots: i % 9 === 0 ? 'Back corner by the shed.' : '', office_notes: '', skip_spray: i % 11 === 0,
+        dogs: dogs, dog_names: DOGS.slice(i % 9, i % 9 + dogs).join(', '), gate_code: i % 4 === 0 ? '' : String(1000 + (i * 37) % 9000), gate_notes: i % 6 === 0 ? 'Side gate on the left.' : '', problem_spots: i % 9 === 0 ? 'Back corner by the shed.' : '', office_notes: ['Gray dog gets out. Close the gate fast.', '', '', 'Park on the street, not the driveway.', ''][i % 5], notes_by: i % 5 === 0 || i % 5 === 3 ? 'Sam' : null, notes_at: i % 5 === 0 || i % 5 === 3 ? new Date(Date.now() - 3 * 864e5).toISOString() : null, skip_spray: i % 11 === 0,
         plan: i % 10 === 0 ? 'twice' : i % 7 === 0 ? 'eow' : 'week', status: i % 40 === 39 ? 'past_due' : i % 5 === 0 ? 'trialing' : 'active', lat: 33.43 + (i % 50) / 500, lng: -112.36 - (i % 30) / 300,
         service_day: 1 + (i % 5), service_time: String(8 + (i % 8)).padStart(2, '0') + (i % 2 ? ':30' : ':00'), service_time2: null, service_day2: null, eow_week: 0, stop_order: null, scooper_id: 's' + (2 + (i % 3)), texts_visit: i % 8 !== 7, texts_deals: false, pause_from: null, pause_until: null });
     }
@@ -790,6 +792,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     if (p === '/api/crew/done') { st.status = 'done'; st.done_at = new Date().toISOString(); st.no_photo = !!b.noPhoto; demoText('done', st, 'Arizona Pet Waste: your yard is done and the gate is latched. Photo: arizonapetwaste.com/t/DEMO01'); return demoToday(); }
     if (p === '/api/crew/cant') { st.status = 'cant'; st.reason = b.reason; st.note = b.note || null; st.done_at = new Date().toISOString(); return demoToday(); }
     if (p === '/api/crew/note') { st.note = String(b.note || '').trim() || null; return demoToday(); }
+    if (p === '/api/crew/yardnote') { var yv = String(b.note || '').trim().slice(0, 1000) || null; if (yv !== (st.customer.office_notes || null)) { st.customer.office_notes = yv; st.customer.notes_by = 'Joe'; st.customer.notes_at = new Date().toISOString(); } return demoToday(); }
     if (p === '/api/crew/reopen') { if (mine().some(function (x) { return x.status === 'here'; })) throw new Error('Finish the yard you are in first. Then open this one.'); st.status = 'here'; st.reason = null; st.done_at = null; D.route.status = 'live'; return demoToday(); }
     if (p === '/api/crew/end') { D.route.status = 'done'; return demoToday(); }
     if (p === '/api/crew/text' || p === '/api/office/text') { D.texts.forEach(function (t) { if (String(t.id) === String(b.id)) t.status = b.status; }); return { ok: true }; }
@@ -840,6 +843,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     if (p === '/api/office/customer') {
       var c = D.customers.filter(function (x) { return x.id === b.id; })[0];
       ['name', 'gate_code', 'dog_names', 'gate_notes', 'problem_spots', 'office_notes', 'skip_spray'].forEach(function (k) { if (k in b) c[k] = b[k]; });
+      if ('office_notes' in b) { c.notes_by = 'Joe'; c.notes_at = new Date().toISOString(); }
       ['service_day', 'service_day2', 'stop_order'].forEach(function (k) { if (k in b) c[k] = b[k] === '' || b[k] == null ? null : +b[k]; });
       ['pause_from', 'pause_until', 'scooper_id', 'service_time', 'service_time2', 'time_exact', 'time_exact2'].forEach(function (k) { if (k in b) c[k] = b[k] || null; });
       var dc = demoCust(b.id); dc.told = c.service_day != null && !c.service_time ? { needTime: true } : { off: true }; return dc;
@@ -1012,7 +1016,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function newApp() {
     var seen = false; try { seen = !!localStorage.getItem(NEWKEY); } catch (e) { }
     if (seen) return '';
-    return '<div class="newapp"><b>New app. Watch this first.</b><p>Two minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
+    return '<div class="newapp"><b>New app. Watch this first.</b><p>Under three minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
   }
   // A yard marked Not done keeps a way back at the top of the route all day (Joe, Nov 23, 2026).
   function notDoneBoxes(stops) {
@@ -1100,6 +1104,15 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       '<button class="btn" data-a="arrive" style="margin-top:10px"' + (S.busy ? ' disabled' : '') + '>I\'m here</button>' +
       '<div class="alt"><a class="link" href="tel:+1' + h(String(c.phone || '').replace(/\D/g, '').slice(-10)) + '">Call ' + h(nm) + '</a><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
   }
+  // Yard notes (Joe, Dec 14, 2026: "an area where the tech can have a note for every customer internally, just for every
+  // yard"). One note per yard for the team, kept from visit to visit. It is the customer's `office_notes`, the same note
+  // the office writes on the customer card. The customer never sees it. Always shown, so the crew knows where it is.
+  function notesWho(c) { return c.notes_at ? (c.notes_by ? 'Changed by ' + c.notes_by + ', ' : 'Changed ') + stamp(c.notes_at) : ''; }
+  function yardNotes(c) {
+    var t = String(c.office_notes || '').trim();
+    return '<div class="note team"><span class="lbl">Yard notes, team only</span>' + (t ? '<p>' + h(t) + '</p>' + (notesWho(c) ? '<p class="by">' + h(notesWho(c)) + '</p>' : '') : '<p class="none">Nothing yet. Write what the next visit should know.</p>') +
+      '<button class="link" data-a="ynote" style="padding:6px 0 0;min-height:44px">' + (t ? 'Change yard notes' : '+ Add a yard note') + '</button></div>';
+  }
   // At the yard: B3. Gate code first, the notes, then the boxes. The photo is its own screen (B4).
   function viewYard(d, stops, cur) {
     var c = cur.customer, spray = !c.skip_spray, ck = S.check, ready = ck.scoop && (ck.spray || !spray) && ck.latch;
@@ -1109,15 +1122,16 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var failed = S.photoFail && String(S.photoFail.sid) === String(cur.id) && !cur.photo_path;
     if (String(S.photoFor) === String(cur.id) || S.shot || cur.photo_path || failed) return viewPhoto(d, stops, cur, failed);
     var note = function (cls, label, text) { return '<div class="note' + (cls ? ' ' + cls : '') + '"><span class="lbl">' + label + '</span><p>' + text + '</p></div>'; };
-    var boxes = spray ? 3 : 2;
+    var boxes = spray ? 3 : 2, first = String(c.first_visit || '').replace(/^FIRST VISIT\.\s*/, '');
     var key = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="4.2"/><path d="m11 12.5 9-9M16.5 7l3 3"/></svg>';
     return sbar(2) + '<p class="addr sm">' + h(c.address) + '</p><p class="who">' + h(fname(c)) + '<span>' + (c.dog_names ? ' · Dogs: ' + h(c.dog_names) : ' · ' + dogsSay(c)) + '</span></p>' +
       '<div class="kv" style="display:block;border:0;padding:0;margin:0">' + '<div class="gband' + (c.gate_code ? '' : ' none') + '"><div><span>Gate code</span><b>' + (c.gate_code ? h(c.gate_code) : 'No code needed') + '</b></div>' + key + '</div>' +
       (spray ? '' : note('red', 'Do not spray', 'This customer asked for no spray.')) +
+      (first ? note('', 'First visit', h(first)) : '') +
+      yardNotes(c) +
       (c.gate_notes ? note('', 'Gate note', h(c.gate_notes)) : '') +
       (c.problem_spots ? note('', 'Watch for', h(c.problem_spots)) : '') +
-      (c.office_notes ? note('', 'From the office', h(c.office_notes)) : '') +
-      (cur.note ? '<div class="note mine"><span class="lbl">Your note</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:44px">Change my note</button></div>' : '') + '</div>' +
+      (cur.note ? '<div class="note mine"><span class="lbl">Your note for the office, today only</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:44px">Change my note</button></div>' : '') + '</div>' +
       '<p class="lead">Tap each one when it is done</p>' + chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') +
       yardsFold(d, stops) +
       '<div class="dock">' + (ready ? '<button class="btn" data-a="tophoto"' + (S.busy ? ' disabled' : '') + '>' + ICON.cam + 'Take gate photo</button>' : '<button class="btn wait" data-a="boxes">Tap the ' + boxes + ' boxes first</button>') +
@@ -1196,16 +1210,19 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">' + h(s.customer.name) + ' · ' + h((STATUS[s.status] || [s.status])[0]) + '</div><p class="big" style="font-size:26px">' + h(s.customer.address) + '</p>' +
       (s.customer.gate_code ? '<p style="font-size:17px;margin:6px 0 0">Gate code <b class="mono" style="font-size:20px">' + h(s.customer.gate_code) + '</b></p>' : '') +
-      '<div class="lbl" style="margin-top:14px">Your note</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note yet.</span>') + '</p>' +
+      '<div class="lbl" style="margin-top:14px">Yard notes, team only</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (String(s.customer.office_notes || '').trim() ? h(String(s.customer.office_notes).trim()) : '<span style="color:var(--mute)">No yard notes yet.</span>') + '</p>' +
+      '<div class="lbl">Your note for the office, today only</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note yet.</span>') + '</p>' +
       (canNext ? '<button class="btn" id="yg">Do this yard next</button><div style="height:8px"></div>' : '') +
       (s.status === 'cant' ? '<button class="btn" id="yr">Go back and do this yard</button><div style="height:8px"></div>' : '') +
-      '<button class="btn ghost" id="yn">' + (s.note ? 'Change my note' : 'Add a note') + '</button>' +
+      '<button class="btn ghost" id="yy">' + (String(s.customer.office_notes || '').trim() ? 'Change yard notes' : 'Add a yard note') + '</button>' +
+      '<button class="btn ghost" id="yn" style="margin-top:8px">' + (s.note ? 'Change my note for the office' : 'Add a note for the office') + '</button>' +
       (office ? '<button class="btn ghost" id="ym" style="margin-top:8px">Move to another day</button>' : '') +
       '<button class="btn ghost" id="yx" style="margin-top:8px">Close</button></div>';
     document.body.appendChild(el);
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     el.querySelector('#yx').onclick = function () { el.remove(); };
     el.querySelector('#yn').onclick = function () { el.remove(); noteForm(s); };
+    el.querySelector('#yy').onclick = function () { el.remove(); yardNoteForm(s); };
     var yr = el.querySelector('#yr'); if (yr) yr.onclick = function () { el.remove(); yardBack(s.id); };
     var yg = el.querySelector('#yg'); if (yg) yg.onclick = function () { el.remove(); orderNext(s); };
     var ym = el.querySelector('#ym'); if (ym) ym.onclick = function () { el.remove(); routeMoveDay(s); };
@@ -1264,7 +1281,18 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     sheetAsk('Go back to this yard?', 'It opens again at the boxes and the gate photo. When you finish, the customer gets the done text with the photo.', 'Yes, open this yard', function () { act('reopen', { stopId: Number(id) || id }); }, 'Not now');
   }
   function noteForm(s) {
-    sheetForm('Note for this yard', [{ id: 'n', label: 'What should the office know? Leave it empty to take the note off.', value: s.note || '', area: true }], 'Save note', function (v) { saveNote(s.id, v.n); });
+    sheetForm('Note for the office', [{ id: 'n', label: 'About today\'s visit only. What should the office know? Leave it empty to take the note off.', value: s.note || '', area: true }], 'Save note', function (v) { saveNote(s.id, v.n); });
+  }
+  function yardNoteForm(s) {
+    sheetForm('Yard notes', [{ id: 'n', label: 'For the team only. The customer never sees this. It shows every time we come to this yard.', value: String(s.customer.office_notes || '').trim(), area: true }], 'Save yard notes', function (v) { saveYardNote(s.id, v.n); });
+  }
+  // Like a note, saving keeps the boxes he tapped and the photo he took. With no signal it waits on the phone.
+  async function saveYardNote(id, note) {
+    var later = function () { return obTap('yardnote', { stopId: id, note: note }).then(function () { toast('Yard notes saved on this phone. They send when you have signal.'); }); };
+    if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return later();
+    try { S.data.today = await api('POST', '/api/crew/yardnote', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Yard notes saved' : 'Yard notes taken off'); }
+    catch (e) { if (isNet(e)) { OB.down = true; return later(); } toast(e.message); }
+    render();
   }
   // Saving a note keeps the boxes he tapped and the photo he took: it is not a step of the yard.
   async function saveNote(id, note) {
@@ -1474,6 +1502,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
         if (a === 'cantx') { S.cantFor = null; render(); return window.scrollTo(0, 0); }
         if (a === 'cantgo') { var t = document.getElementById('cn'), note = t ? t.value : S.cantNote; markDone(cur, 'cant'); S.cantFor = null; return act('cant', { stopId: cur.id, reason: S.cantPick, note: note }).then(function () { if (!route().stops.some(function (x) { return x.id === cur.id && x.status === 'cant'; })) { S.justDone = null; S.cantFor = cur.id; render(); } }); }
         if (a === 'note') return noteForm(cur);
+        if (a === 'ynote') return yardNoteForm(cur);
         if (a === 'texts') return sheetTexts(route().texts.map(function (t) { var s = route().stops.filter(function (x) { return x.id === t.stop_id; })[0]; return Object.assign({ customer: s && s.customer }, t); }), refreshRoute);
       };
     });
@@ -2104,7 +2133,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
         : '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 10px">Going out of town? Take them off the route for a while.</p><button class="btn ghost" id="pause">Pause visits</button>') +
       '<div class="hr" style="margin:22px 0 4px"></div><span class="lbl">Yard</span><div class="grid2"><label class="fl"><span class="lbl">Gate code</span><input class="f mono" id="f_gc" placeholder="None" value="' + h(c.gate_code || '') + '"></label><label class="fl"><span class="lbl">Dog names</span><input class="f" id="f_dn" value="' + h(c.dog_names || '') + '"></label></div>' +
       '<label class="fl"><span class="lbl">Gate notes</span><textarea class="f" id="f_gn">' + h(c.gate_notes || '') + '</textarea></label><label class="fl"><span class="lbl">Problem spots</span><textarea class="f" id="f_ps">' + h(c.problem_spots || '') + '</textarea></label>' +
-      '<label class="fl"><span class="lbl">Notes for the crew</span><textarea class="f" id="f_on">' + h(c.office_notes || '') + '</textarea></label>' +
+      '<label class="fl"><span class="lbl">Yard notes, team only. The crew sees them at every visit and can change them. The customer never sees them.</span><textarea class="f" id="f_on">' + h(c.office_notes || '') + '</textarea>' + (c.office_notes && notesWho(c) ? '<span style="display:block;color:var(--mute);font-size:15px;margin-top:6px">' + h(notesWho(c)) + '</span>' : '') + '</label>' +
       '<label class="fl" style="display:flex;gap:10px;align-items:center;min-height:48px"><input type="checkbox" id="f_ss" style="width:22px;height:22px"' + (c.skip_spray ? ' checked' : '') + '> <span>Skip the spray at this yard</span></label>' +
       '<div style="margin-top:16px"><button class="btn fsave">Save</button></div>' +
       '<details style="margin-top:22px"' + (S.moreOpen ? ' open' : '') + ' id="more"><summary class="lbl" style="cursor:pointer;min-height:48px;display:flex;align-items:center">More: name, dogs on the plan, place on the route ›</summary>' +
@@ -2131,7 +2160,9 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var up = el.querySelector('#unpause'); if (up) up.onclick = function () { sure('End the pause?', (c.name || 'This customer') + ' goes back on the route from their next service day.', 'End the pause', function () { savePause('', '', 'Pause ended'); }); };
     var mo = el.querySelector('#more'); if (mo) mo.addEventListener('toggle', function () { S.moreOpen = mo.open; });
     var doSave = async function () {
-      var b = { id: c.id, name: val('f_nm'), service_day: val('f_sd'), stop_order: val('f_so'), scooper_id: val('f_sc'), gate_code: val('f_gc'), dog_names: val('f_dn'), gate_notes: val('f_gn'), problem_spots: val('f_ps'), office_notes: val('f_on'), skip_spray: el.querySelector('#f_ss').checked };
+      var b = { id: c.id, name: val('f_nm'), service_day: val('f_sd'), stop_order: val('f_so'), scooper_id: val('f_sc'), gate_code: val('f_gc'), dog_names: val('f_dn'), gate_notes: val('f_gn'), problem_spots: val('f_ps'), skip_spray: el.querySelector('#f_ss').checked };
+      // Yard notes only go when they were changed here: the crew can change them from the yard while this card is open.
+      if (String(val('f_on') || '') !== String(c.office_notes || '')) b.office_notes = val('f_on');
       if (String(val('f_dg') || '') !== String(c.dogs == null ? '' : c.dogs)) b.dogs = val('f_dg');
       if (el.querySelector('#f_sd2')) b.service_day2 = val('f_sd2');
       if (el.querySelector('#f_st')) { b.service_time = slotVal(el, 'f_st').time; if (S.sel.exactOn) b.time_exact = slotVal(el, 'f_st').exact; }
