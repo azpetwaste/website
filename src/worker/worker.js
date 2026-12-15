@@ -1087,8 +1087,8 @@ async function booked(env, ctx, uid, sub, customer, card, s) {
   const rows = await db(env, 'PATCH', 'customers?id=eq.' + uid + '&status=eq.checkout', patch, 'return=representation');
   let c = rows && rows[0];
   if (!c) return false;
-  // Overdue yard fee: say so where the crew and the office read it (the stop card shows office notes as "From the
-  // office"). Once, because only the call that moves the row out of "checkout" gets here.
+  // Overdue yard fee: say so where the crew and the office read it (the yard screen shows office notes as Yard
+  // notes). Once, because only the call that moves the row out of "checkout" gets here.
   if (parseInt(meta.overdue_fee || '', 10) > 0) {
     // The note names the answer they picked ("1 to 3 months", "3+ months" or "Never / not sure"), from the saved row.
     const notes = (own(LAST_CLEANUP, c.last_cleanup) ? overdueNote(c.last_cleanup) : 'Overdue yard: one-time $60 fee charged on the first bill. Plan about 2.5 hours for the first visit.') + (c.office_notes ? ' ' + c.office_notes : '');
@@ -2313,6 +2313,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/crew/done' && m === 'POST') return crewDone(s, env, b);
   if (path === '/api/crew/cant' && m === 'POST') return crewCant(s, env, b);
   if (path === '/api/crew/note' && m === 'POST') return crewNote(s, env, b);
+  if (path === '/api/crew/yardnote' && m === 'POST') return crewYardNote(s, env, b);
   if (path === '/api/crew/reopen' && m === 'POST') return crewReopen(s, env, b);
   if (path === '/api/crew/order' && m === 'POST') return crewOrder(s, env, b);
   if (path === '/api/crew/end' && m === 'POST') return crewEnd(s, env, b);
@@ -3061,10 +3062,11 @@ async function myRoute(s, env) {
   return (await db(env, 'GET', 'routes?day=eq.' + azToday() + '&staff_id=eq.' + s.id + '&select=*'))[0] || null;
 }
 // The first visit to a yard: the scooper sees how long it has been since the last cleanup (Joe, Nov 23, 2026), so a
-// heavy yard is no surprise. The line goes on top of "From the office" on that stop's card, which the crew app
-// already shows, so the app itself did not change. It is added to what is sent to the phone only: nothing is saved,
-// and the office's own notes for the crew are not touched. A first visit is a yard with no finished visit before
-// today. From the second visit on the line is gone. This never stops a route from loading.
+// heavy yard is no surprise. The line is sent as `first_visit` on the stop's customer and the crew app shows it as its
+// own card. It is added to what is sent to the phone only: nothing is saved. Since Dec 15, 2026 it is no longer put in
+// front of `office_notes`, because the crew can now change that note (Yard notes) and would have saved the line into
+// it. A first visit is a yard with no finished visit before today. From the second visit on the line is gone. This
+// never stops a route from loading.
 async function firstVisitNotes(env, stops, day) {
   try {
     const ids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))];
@@ -3080,7 +3082,7 @@ async function firstVisitNotes(env, stops, day) {
     if (rest.length) for (const r of await done(rest)) been.add(r.customer_id);
     const line = Object.fromEntries(asked.filter((c) => !been.has(c.id) && own(LAST_CLEANUP, c.last_cleanup)).map((c) => [c.id, 'FIRST VISIT. ' + lastCleanupLine(c.last_cleanup)]));
     for (const st of stops) {
-      if (st.customer && line[st.customer.id]) st.customer.office_notes = line[st.customer.id] + (st.customer.office_notes ? ' ' + st.customer.office_notes : '');
+      if (st.customer && line[st.customer.id]) st.customer.first_visit = line[st.customer.id];
     }
   } catch (e) { console.error('first visit notes', e && e.message); }
 }
@@ -3144,6 +3146,8 @@ async function crewToday(s, env) {
   const cids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))], pinAt = {};
   try { for (let i = 0; i < cids.length; i += 100) for (const c of await db(env, 'GET', 'customers?id=in.(' + cids.slice(i, i + 100).join(',') + ')&select=id,pin_at')) pinAt[c.id] = c.pin_at; } catch (e) { }
   for (const x of stops) if (x.customer) x.customer.nav_to = navTo(x.customer, pinAt[x.customer.id]);
+  const stampOf = await notesStamps(env, cids);
+  for (const x of stops) if (x.customer && stampOf[x.customer.id]) { x.customer.notes_at = stampOf[x.customer.id].at; x.customer.notes_by = stampOf[x.customer.id].by; }
   const ids = stops.map((x) => x.id);
   const texts = ids.length ? await db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [];
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
@@ -3476,6 +3480,40 @@ async function crewNote(s, env, b) {
   if (!st) return fail(404, 'That stop is not on your route today.');
   await db(env, 'PATCH', 'stops?id=eq.' + st.id, { note: clean(b.note, 500) || null }, 'return=minimal');
   return crewToday(s, env);
+}
+// Yard notes (Joe, Dec 14, 2026: "an area where the tech can have a note for every customer internally, just for every
+// yard"). One note per yard for the team, kept from visit to visit: where to park, the dog that gets out, the loose
+// board. It is `customers.office_notes`, the same note the office writes on the customer card, so the office and the
+// crew read and change one note. The customer never gets it: it is not in /api/me, My Yard, the truck link, a text or
+// an email. The scooper changes it for any of his yards today, open or finished. Empty takes it off.
+async function crewYardNote(s, env, b) {
+  const st = await myStop(s, env, b.stopId);
+  if (!st) return fail(404, 'That stop is not on your route today.');
+  const note = clean(b.note, 1000) || null;
+  const now = (await db(env, 'GET', 'customers?id=eq.' + st.customer.id + '&select=office_notes'))[0] || {};
+  if ((now.office_notes || null) === note) return crewToday(s, env); // Save with nothing changed: no new name on it
+  await db(env, 'PATCH', 'customers?id=eq.' + st.customer.id, { office_notes: note }, 'return=minimal');
+  await notesStamp(env, st.customer.id, s.id, tapTime(b, st.day)); // a note saved on the phone with no signal keeps its time
+  return crewToday(s, env);
+}
+// Who changed the yard notes last, and when (Joe, Dec 14, 2026: "sure do the optional too"). The two columns come with
+// supabase/patch-2026-12-15-yard-notes.sql. They are written and read in a try of their own, so a database without
+// the patch saves and shows the note as before, with no name on it. Never throws.
+async function notesStamp(env, customerId, staffId, at) {
+  try { await db(env, 'PATCH', 'customers?id=eq.' + customerId, { office_notes_at: at || new Date().toISOString(), office_notes_by: staffId || null }, 'return=minimal'); }
+  catch (e) { /* no patch yet */ }
+}
+// { customer id: { at, by } } with by as the staff member's name. Empty with no patch, or if a read fails.
+async function notesStamps(env, ids) {
+  const out = {};
+  try {
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 100) rows.push(...await db(env, 'GET', 'customers?id=in.(' + ids.slice(i, i + 100).join(',') + ')&office_notes_at=not.is.null&select=id,office_notes_at,office_notes_by'));
+    const who = [...new Set(rows.map((r) => r.office_notes_by).filter(Boolean))];
+    const names = who.length ? Object.fromEntries((await db(env, 'GET', 'staff?id=in.(' + who.join(',') + ')&select=id,name')).map((x) => [x.id, x.name])) : {};
+    for (const r of rows) out[r.id] = { at: r.office_notes_at, by: names[r.office_notes_by] || null };
+  } catch (e) { /* no patch yet */ }
+  return out;
 }
 // The scooper said "I can't do this yard" and then could after all (the gate was open, the customer came out). He
 // opens the yard again and it is back at the boxes and the gate photo. Finishing it sends the done text with the
@@ -4640,6 +4678,8 @@ async function officeCustomer(env, id, told) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return fail(400, 'Bad customer.');
   const c = (await db(env, 'GET', 'customers?id=eq.' + id + '&select=*'))[0];
   if (!c) return fail(404, 'Customer not found.');
+  const stamp = (await notesStamps(env, [c.id]))[c.id];
+  if (stamp) { c.notes_at = stamp.at; c.notes_by = stamp.by; }
   const visits = await db(env, 'GET', 'stops?customer_id=eq.' + id + '&select=id,day,status,reason,note,photo_path,no_photo,done_at&order=day.desc&limit=30');
   // The newer columns come with supabase/patch-2026-11-21.sql. Before it is run, the list still loads without them.
   let texts;
@@ -4683,7 +4723,7 @@ async function officeCustomerSave(env, b, s) {
   if (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) return fail(400, 'Bad customer.');
   const p = {};
   const timesOn = await schedOn(env), exOn = timesOn && await exactOn(env);
-  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + ',pause_from,pause_until,stop_order,scooper_id,lat,lng,address' + (timesOn ? ',service_time,service_time2' : '') + (exOn ? ',time_exact,time_exact2' : '')))[0];
+  const was = (await db(env, 'GET', 'customers?id=eq.' + b.id + '&select=' + SCHED_FIELDS + ',pause_from,pause_until,stop_order,scooper_id,lat,lng,address,office_notes' + (timesOn ? ',service_time,service_time2' : '') + (exOn ? ',time_exact,time_exact2' : '')))[0];
   if (!was) return fail(404, 'Customer not found.');
   // The office can fix a name, for one typed last name first or misspelled. Emails greet people by their first name.
   if ('name' in b && clean(b.name, 120) !== (was.name || '')) { if (clean(b.name, 120).length < 2) return fail(400, 'Type the customer\'s name.'); p.name = clean(b.name, 120); }
@@ -4745,6 +4785,8 @@ async function officeCustomerSave(env, b, s) {
     await db(env, 'PATCH', 'customers?id=eq.' + b.id, p, 'return=minimal');
     // A new address or a new map lookup: the crew's confirmed pin was for the old spot, so it is no longer confirmed.
     if (p.address || b.pin) await db(env, 'PATCH', 'customers?id=eq.' + b.id, { pin_at: null }, 'return=minimal').catch(() => {});
+    // Yard notes that really changed get the name of who changed them and the time.
+    if ('office_notes' in p && (p.office_notes || '') !== (was.office_notes || '')) await notesStamp(env, b.id, s && s.id);
   }
   // Joe, Nov 21, 2026, the core rule: setting or changing the day and time is what tells the customer. With a day and
   // no time, nothing goes out. Only for a booked house (a customer with a plan), and only when something really changed.
@@ -5655,9 +5697,11 @@ async function meVisits(request, env) {
   if (!sbLive(env)) return fail(503, 'My Yard is not turned on yet. ' + CALL_US);
   const u = await signedIn(request, env);
   if (!u) return fail(401, 'Please sign in again.');
-  const rows = await db(env, 'GET', 'stops?customer_id=eq.' + u.id + '&day=lte.' + azToday() + '&status=in.(done,cant,skipped)&select=day,status,reason,note,photo_path,done_at&order=day.desc&limit=12');
+  // The note on a visit is the crew's note to the office (and "Moved to Thursday"): it is for the team only and is not
+  // sent to the customer (Dec 15, 2026). My Yard never showed it.
+  const rows = await db(env, 'GET', 'stops?customer_id=eq.' + u.id + '&day=lte.' + azToday() + '&status=in.(done,cant,skipped)&select=day,status,reason,photo_path,done_at&order=day.desc&limit=12');
   const visits = [];
-  for (const r of rows) visits.push({ day: r.day, status: r.status, reason: r.reason ? REASONS[r.reason] : null, note: r.note, doneAt: r.done_at, photo: await photoUrl(env, r.photo_path), photoAt: (photoWhen(r.photo_path) || {}).at || null, timeTyped: !!(photoWhen(r.photo_path) || {}).manual });
+  for (const r of rows) visits.push({ day: r.day, status: r.status, reason: r.reason ? REASONS[r.reason] : null, doneAt: r.done_at, photo: await photoUrl(env, r.photo_path), photoAt: (photoWhen(r.photo_path) || {}).at || null, timeTyped: !!(photoWhen(r.photo_path) || {}).manual });
   // Today's visit, so My Yard can show one big "See our truck" button on visit day. It is the same truck link the
   // "on the way" text carries (/t/CODE), for this customer's own stop only.
   let today = null;

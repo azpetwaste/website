@@ -100,3 +100,9 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
 - `worker.js`: `/api/track/DEMO01` is answered before the database check (`desk`), so the made up truck link works with no database. No other server change.
 - `static/crew/index.html`, `static/t/index.html`, the training page, the video, `build/nav.test.py` (22 new checks: short phones, a phone on its side, the honest text lines, `?demo&auto`), `docs/video/shots.py` (uses `?demo&auto`).
 - **For the website session:** nothing of yours changed. No public page, price, Stripe or sign up change.
+
+## Dec 15, 2026: Field App, Yard notes (branch `claude/project-thread-e3nqxj`, not live until Joe says)
+Details in `docs/FIELD_APP.md` under the same date.
+- `worker.js`: new `POST /api/crew/yardnote` (`crewYardNote`) writes `customers.office_notes` for a yard on the scooper's route today. `firstVisitNotes` sends its line as `customer.first_visit` and no longer puts it in front of `office_notes`.
+- Database: `supabase/patch-2026-12-15-yard-notes.sql` adds `customers.office_notes_at` and `office_notes_by` (who changed the yard notes and when, a second key from `customers` to `staff`). Read and written in a try of their own, so the site works before it is run. Nothing embeds `staff` from `customers`; if you add one, name the key (`staff!scooper_id`).
+- **For the website session:** `/api/me/visits` no longer sends `note` on each visit (it is the crew's note to the office). `design/generator/account.prod.tpl.html` never read it, so My Yard looks the same. The overdue yard line the Stripe webhook writes into `office_notes` is now shown to the crew as Yard notes, and the crew can change or remove it.

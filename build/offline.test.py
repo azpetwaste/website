@@ -3,7 +3,7 @@
     npm run build && CHROME=/path/to/chrome python3 build/offline.test.py
 
 It starts build/serve.mjs itself. No keys and no database: the scooper's server is a small fake in this file that
-keeps one route of three yards and acts like crewOnWay, crewArrive, crewPhoto, crewDone and crewCant. The phone goes
+keeps one route of three yards and acts like crewOnWay, crewArrive, crewPhoto, crewDone, crewCant and crewYardNote. The phone goes
 without signal with Playwright's offline switch, so the page, IndexedDB and /crew/sw.js run as on a real phone.
 """
 import base64
@@ -93,6 +93,8 @@ def answer(route):
             st['reason'] = b.get('reason')
         elif kind == 'note':
             st['note'] = b.get('note') or None
+        elif kind == 'yardnote':
+            st['customer']['office_notes'] = b.get('note') or None
         return j(200, today())
     return route.continue_()
 
@@ -175,6 +177,25 @@ try:
         ok('the gate photo went whole', W['got'][3]['big'] > 20000, W['got'][3]['big'])
         ok('yard 1 is done on the server', W['stops'][0]['status'] == 'done' and W['stops'][0]['photo_path'], W['stops'][0]['status'])
         ok('the strip is gone', strip(page) == '')
+
+        print('\nYard notes with no signal wait on the phone too')
+        net(ctx, True)
+        page.click('[data-a="yards"]')
+        page.wait_for_selector('.ytap[data-yard="1"]')
+        page.click('.ytap[data-yard="1"]')
+        page.wait_for_selector('.sheet #yy')
+        page.click('.sheet #yy')
+        page.wait_for_selector('.sheet textarea')
+        page.fill('.sheet textarea', 'Gray dog gets out.')
+        page.click('.sheet #fy')
+        page.wait_for_timeout(500)
+        ok('the yard note is saved on the phone', '1 tap saved' in strip(page), strip(page))
+        ok('the server got nothing yet', W['got'][-1]['kind'] == 'done', W['got'][-1])
+        net(ctx, False)
+        page.evaluate("() => window.dispatchEvent(new Event('online'))")
+        page.wait_for_function("() => !document.querySelector('.obar')", timeout=15000)
+        ok('signal back sends the yard note', W['got'][-1]['kind'] == 'yardnote' and W['stops'][0]['customer'].get('office_notes') == 'Gray dog gets out.', W['got'][-1])
+        page.click('[data-a="yards"]')
 
         print('\nA tap with no signal while others wait goes behind them; an expired sign in is not a sign out')
         page.evaluate("() => { const s = JSON.parse(localStorage.getItem('apw.staff')); s.expires_at = 1; localStorage.setItem('apw.staff', JSON.stringify(s)); }")
