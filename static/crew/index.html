@@ -289,6 +289,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
 .strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:16px;min-height:48px;padding:12px 16px;border-radius:12px;font-size:17px;font-weight:600;line-height:1.35}
 .strip i{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor}
 .strip.ok{background:#E3F3EA;color:#08593D}.strip.wait{background:var(--sand);color:var(--ink)}.strip.wait i{background:var(--accent)}.strip.bad{background:#FDE2DD;color:#8A1C0B}
+/* No signal: the yellow bar the training calls by name. Yellow so it is never mixed up with a text that waits (sand). */
+.strip.obar{background:#FFE08A;color:var(--ink)}.strip.obar i{background:#B45F00}
 .strip>span{flex:1 1 0;min-width:0}.strip .link{margin-left:auto;padding:0;min-height:44px;color:inherit}
 .ycard{margin-top:20px}
 .yhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:16px;font-weight:650;color:var(--mute)}

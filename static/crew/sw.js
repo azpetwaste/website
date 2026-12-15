@@ -5,7 +5,11 @@
 // To take it off the phones: delete this file. The next check finds no file and the browser removes the worker.
 var KEEP = 'apw-crew-page-v1';
 self.addEventListener('install', function () { self.skipWaiting(); });
-self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+// The copy is kept as soon as the worker starts, so even the first open of the day can be reloaded with no signal
+// (before, it was kept only on the next open, and a phone that lost signal before that had no copy).
+self.addEventListener('activate', function (e) {
+  e.waitUntil(Promise.all([self.clients.claim(), caches.open(KEEP).then(function (c) { return c.add('/crew/'); }).catch(function () { })]));
+});
 self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || r.mode !== 'navigate' || u.origin !== self.location.origin || !/^\/crew\/?$/.test(u.pathname)) return;
