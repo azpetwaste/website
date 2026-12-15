@@ -25,7 +25,7 @@ button{touch-action:manipulation}
 a{color:inherit}
 .mono{font-family:var(--mono)}
 .lbl{font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--mute)}
-.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 .narrow{max-width:520px;margin:0 auto;padding:0 16px}
 header.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 header.bar .in{display:flex;align-items:center;gap:12px;height:54px}
@@ -36,7 +36,7 @@ header.bar .sp{flex:1}
 .bk::after{content:"";position:absolute;inset:-5px}
 .out{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;font-weight:600;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
 /* The tabs. On a phone: a bar at the bottom, under the thumb, four screens and More. On a computer: a rail down the left side. */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 12px rgba(16,18,24,.05);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 12px rgba(16,18,24,.05);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tgrp,.me{display:none}
 .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;height:var(--navh);padding:0 2px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
 .tab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -44,6 +44,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-aut
 .tab.on svg{stroke:var(--accent)}
 .tab .n{position:absolute;top:7px;left:50%;margin-left:6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
 .tab.x2{display:none}
+/* Words on the bar stay 13 px on the smallest phones (Dec 15, 2026: the rule is no words under 13 px). */
+@media (max-width:340px){.tab{padding:0;letter-spacing:-.02em}}
 .hasnav{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom))}
 .more{display:grid;gap:8px;margin-top:14px}
 .more button,.more a{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:0 18px;background:#fff;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:18px;font-weight:700;text-align:left}
@@ -160,7 +162,7 @@ table.t tr.click:hover td{background:#FAF8F5}
 .sendrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 16px;margin-top:14px;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent);text-decoration:none;font-size:16.5px;font-weight:700}
 .homecta{display:grid;gap:10px;margin-top:14px}
 @media (max-width:999px){.hide-s{display:none}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.drawer{border-left:0}}
-@media (max-width:380px){.tab{font-size:12px}.big{font-size:28px}.gate{font-size:38px}.wk{gap:4px}.wk button b{font-size:18px}}
+@media (max-width:380px){.big{font-size:28px}.gate{font-size:38px}.wk{gap:4px}.wk button b{font-size:18px}}
 /* A computer, or a tablet on its side: the tabs are a rail on the left and every screen is on it. */
 @media (min-width:1000px){
   :root{--navh:0px}
@@ -206,7 +208,7 @@ table.t tr.click:hover td{background:#FAF8F5}
 .search{position:relative;max-width:560px;margin-top:14px}
 .search input.f{padding-left:46px}
 .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;pointer-events:none}
-.chips.seg{flex-wrap:nowrap;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
+.chips.seg{flex-wrap:wrap;margin-top:12px}
 .chips.seg::-webkit-scrollbar{display:none}
 .chips.seg .chip{flex:0 0 auto}
 .stats .stat .lbl{font-size:14px}
@@ -215,6 +217,14 @@ table.t tr.click:hover td{background:#FAF8F5}
 .kv2 dt{color:var(--mute)}.kv2 dd{margin:0}
 .rowact{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .rowact .btn{width:auto}
+/* A card's tags (Leads, Team): on the right on a computer, in a row under the name on a phone (Dec 15, 2026). */
+.ctags{text-align:right}.ctags div{margin-top:6px}
+@media (max-width:560px){.ctags{display:flex;flex-wrap:wrap;gap:6px;width:100%;text-align:left}.ctags div{margin-top:0}
+  .lacts{display:grid;grid-template-columns:1fr 1fr}.lacts .btn,.lacts select{width:100%}.lacts [data-reached]{grid-column:1/-1}}
+@media (max-width:520px){.row2.stack{grid-template-columns:1fr}}
+/* The smallest phones (320 to 340 wide): a little less padding in a panel, so the week header stays on one line. */
+@media (max-width:400px){.panel{padding-left:14px;padding-right:14px}.panel.flush{padding:4px 14px}}
+@media (max-width:340px){.daynav{gap:6px}}
 .mgrid{display:grid;gap:0 14px}@media (min-width:900px){.mgrid{grid-template-columns:1fr 1fr}}
 .big2{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:6px}
 .signin .card{padding:22px 20px;border-radius:20px;box-shadow:var(--sh)}
@@ -253,6 +263,12 @@ body.sun .sendrow{background:#fff;border:2px solid #B8320F;color:#B8320F}
 body.sun .shot{border:2px solid var(--ink);max-height:52vh;width:auto;max-width:100%;margin:12px auto 0;object-fit:contain;background:#0B0D12}
 body.sun .rscreen{display:flex;flex-direction:column;min-height:calc(100vh - var(--hdr, 56px));min-height:calc(100dvh - var(--hdr, 56px))}
 body.sun .rscreen>.rbody{flex:1 0 auto}
+/* A phone on its side (Dec 15, 2026). The screen is about 390 px tall, so a bar stuck to the top and a foot stuck to the
+   bottom left a strip of 120 px and hid the address and the gate code. On a short screen both scroll with the page. */
+@media (max-height:520px){header.bar{position:static}.dock,.hasnav .dock,body.sun .dock{position:static}}
+/* The yard screen's foot before the boxes are tapped: it looks like a button that waits, and a tap on it scrolls to the boxes. */
+.btn.wait{background:var(--bg3);color:var(--mute)}body.sun .btn.wait{background:var(--bg);border:2px dashed #A9A498;color:var(--mute)}
+@keyframes ckflash{0%,100%{box-shadow:none}40%{box-shadow:0 0 0 5px rgba(255,74,28,.45)}}.check.flash{animation:ckflash .9s ease-in-out 2}
 body.sun .tag.acc{color:#B8320F}
 .dsub{margin:8px 0 0;text-align:center;font-size:15px;color:var(--mute)}
 .h1{font-size:38px;line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:4px 0 0}
@@ -618,7 +634,9 @@ body.sun .tag.acc{color:#B8320F}
     };
   }
   function mine() { return D.stops.filter(function (x) { return x.route_id === D.route.id && (!x.day || x.day === D.today); }); }
-  function demoText(kind, st, body) { if (st.customer.texts_visit) D.texts.push({ id: ++D.n + 10, kind: kind, to_addr: st.customer.phone, body: body, status: 'queued', stop_id: st.id, customer: { name: st.customer.name } }); }
+  // The demo holds its texts for Send text, the way the live site does in test mode. ?demo&auto sends them on their own,
+  // the way the live site does once test mode is off (the training video uses it).
+  function demoText(kind, st, body) { if (st.customer.texts_visit) D.texts.push({ id: ++D.n + 10, kind: kind, to_addr: st.customer.phone, body: body, status: /[?&]auto\b/.test(location.search) ? 'sent' : 'queued', created_at: new Date().toISOString(), stop_id: st.id, customer: { name: st.customer.name } }); }
   function demoNext() { var nx = mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (nx) { nx.status = 'on_the_way'; nx.on_way_at = new Date().toISOString(); if (nx.visit_time || nx.customer.service_time) demoText('on_the_way', nx, 'Arizona Pet Waste: We are on our way! Here is the truck: arizonapetwaste.com/t/DEMO01'); } }
   function demoDay() {
     var pings = {}; if (D.ping) pings.r1 = { at: D.ping };
@@ -816,7 +834,7 @@ body.sun .tag.acc{color:#B8320F}
       else D.leads.unshift({ id: ++D.n + 100, kind: b.kind, name: b.name, phone: b.phone, email: '', address: '', zip: '', details: b.details, status: 'new', notes: '', created_at: new Date().toISOString() });
       return { leads: D.leads };
     }
-    if (p === '/api/office/texts') return { texts: queued(), log: D.texts.filter(function (t) { return t.status !== 'queued'; }).slice(-40).reverse(), twilio: false, test: null, auto: [] };
+    if (p === '/api/office/texts') return { texts: queued(), log: D.texts.filter(function (t) { return t.status !== 'queued'; }).slice(-40).reverse(), twilio: true, test: 1, auto: [] };
     if (p === '/api/office/text/send') throw new Error('This is the demo. No text is sent.');
     if (p === '/api/office/customer/welcome') { toast('This is the demo. No email is sent.'); return demoCust(b.id); }
     if (p === '/api/office/team') {
@@ -843,7 +861,7 @@ body.sun .tag.acc{color:#B8320F}
         : '<p style="color:var(--mute);margin:0 0 18px;font-size:15px;line-height:1.5">' + h(si.info) + '<br>' + h(si.email) + '</p>' +
           '<label class="lbl" for="cd">6 digit code</label><input id="cd" class="f mono" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="margin-top:8px;font-size:28px;letter-spacing:.3em">' +
           '<div style="height:14px"></div><button class="btn" id="go">Sign in</button><button class="link" id="back">Use a different email</button>') +
-      '<p class="err" role="alert">' + h(si.err) + '</p></div><p style="margin-top:22px"><a href="/crew/?demo" style="color:var(--mute);font-size:15.5px">See a demo with made up yards</a></p></div>';
+      '<p class="err" role="alert">' + h(si.err) + '</p></div><p style="margin-top:22px"><a href="/crew/?demo" style="display:inline-flex;align-items:center;min-height:44px;color:var(--mute);font-size:15.5px">See a demo with made up yards</a></p></div>';
   }
   function bindSignin() {
     var go = document.getElementById('go');
@@ -982,7 +1000,7 @@ body.sun .tag.acc{color:#B8320F}
   // Texts that wait to be sent by hand (only while Twilio is off). One tap opens Messages with the text filled in.
   function textRows(d, stops) {
     var KINDS = { on_the_way: 'you are on the way', done: 'the yard is done', cant: 'we could not do the yard' }, FIN = ['done', 'cant', 'skipped'];
-    var waiting = (d.texts || []).filter(function (t) { if (!KINDS[t.kind]) return false; if (t.kind !== 'on_the_way') return true; var ts = stops.filter(function (x) { return x.id === t.stop_id; })[0]; return !ts || FIN.indexOf(ts.status) < 0; });
+    var waiting = (d.texts || []).filter(function (t) { if (!KINDS[t.kind]) return false; if (t.kind !== 'on_the_way') return true; var ts = stops.filter(function (x) { return x.id === t.stop_id; })[0]; return !ts || (FIN.indexOf(ts.status) < 0 && ts.status !== 'here'); });
     return waiting.slice(0, 1).map(function (t) {
       var st = stops.filter(function (x) { return x.id === t.stop_id; })[0];
       return '<a class="sendrow" href="' + h(sms(t.to_addr, t.body)) + '" data-send="' + t.id + '"><span>Tell ' + h(fname(st && st.customer)) + ' ' + KINDS[t.kind] + '</span><span>Send text ›</span></a>';
@@ -1041,9 +1059,11 @@ body.sun .tag.acc{color:#B8320F}
   function viewDrive(d, stops, cur) {
     var c = cur.customer, idx = stops.indexOf(cur) + 1, tap = cur.status === 'scheduled', nm = fname(c);
     var told = (route().told || {})[cur.id], timed = !!((route().times || {})[cur.id]);
+    // A text that waits (test mode, the hours, or texts not on) shows as Send text at the top, so this line must not say it went.
+    var held = (d.texts || []).some(function (t) { return t.kind === 'on_the_way' && String(t.stop_id) === String(cur.id); });
     var strip = tap
       ? (timed && c.texts_visit ? '<div class="strip wait"><i></i><span>Tap Navigate. It texts ' + h(nm) + ' that you are on the way.</span></div>' : '<div class="strip wait"><i></i><span>Tap Navigate to drive. ' + h(nm) + ' gets no text: ' + (timed ? 'texts are off for them.' : 'the office has not set a time.') + '</span></div>')
-      : '<div class="strip ok"><i></i><span>' + (timed && c.texts_visit ? 'We texted ' + h(nm) + '. They can see your truck.' : h(nm) + ' can see your truck.') + '</span></div>';
+      : '<div class="strip ok"><i></i><span>' + (held ? h(nm) + ' can see your truck. The text did not go out: tap Send text at the top.' : timed && c.texts_visit ? 'We texted ' + h(nm) + '. They can see your truck.' : h(nm) + ' can see your truck.') + '</span></div>';
     return sbar(1) + strip +
       '<div class="ycard"><div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span>' + (told ? '<span>Told ' + h(told) + '</span>' : '') + '</div>' +
       '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + ' · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</p>' +
@@ -1073,7 +1093,7 @@ body.sun .tag.acc{color:#B8320F}
       (cur.note ? '<div class="note mine"><span class="lbl">Your note</span><p>' + h(cur.note) + '</p><button class="link" data-a="note" style="padding:6px 0 0;min-height:44px">Change my note</button></div>' : '') + '</div>' +
       '<p class="lead">Tap each one when it is done</p>' + chk('scoop', 'Scooped every pile') + (spray ? chk('spray', 'Sprayed') : '') + chk('latch', 'Closed and latched the gate') +
       yardsFold(d, stops) +
-      '<div class="dock">' + (ready ? '<button class="btn" data-a="tophoto"' + (S.busy ? ' disabled' : '') + '>' + ICON.cam + 'Take gate photo</button>' : '<button class="btn" disabled>Tap the ' + boxes + ' boxes first</button>') +
+      '<div class="dock">' + (ready ? '<button class="btn" data-a="tophoto"' + (S.busy ? ' disabled' : '') + '>' + ICON.cam + 'Take gate photo</button>' : '<button class="btn wait" data-a="boxes">Tap the ' + boxes + ' boxes first</button>') +
       '<div class="alt"><button class="link" data-a="note">+ Note for the office</button><button class="link" data-a="cant">I can\'t do this yard</button></div></div>';
   }
   // A drawing of what a good gate photo shows: the gate shut, the latch in the orange box.
@@ -1097,9 +1117,11 @@ body.sun .tag.acc{color:#B8320F}
   // Yard done (or marked Not done): B5. What happened, then the next house and one button.
   function viewDone(d, stops, next) {
     var j = S.justDone, bad = j.kind === 'cant', r = d.route, later = obWait(j.id);
+    // A text that waits shows as Send text at the top (test mode, or texts not on), so do not say it went.
+    var held = (d.texts || []).some(function (t) { return t.kind === (bad ? 'cant' : 'done') && String(t.stop_id) === String(j.id); });
     var rec = bad
-      ? [later ? 'Saved on this phone. The office is told when you have signal.' : 'The office is told.', j.texts ? j.first + ' gets a text that we could not do the yard.' : '', 'You can come back to this yard any time today.']
-      : [j.photo ? (obWait(j.id, 'photo') ? '✓ Gate photo saved on this phone at ' + j.at + '. It sends when you have signal.' : '✓ Gate photo saved at ' + j.at) : 'No gate photo. This visit is free for the customer.', j.photo ? '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') + (later ? ' when it sends' : '') : ''];
+      ? [later ? 'Saved on this phone. The office is told when you have signal.' : 'The office is told.', j.texts ? (held ? 'Tap Send text at the top to tell ' + j.first + '.' : j.first + ' gets a text that we could not do the yard.') : '', 'You can come back to this yard any time today.']
+      : [j.photo ? (obWait(j.id, 'photo') ? '✓ Gate photo saved on this phone at ' + j.at + '. It sends when you have signal.' : '✓ Gate photo saved at ' + j.at) : 'No gate photo. This visit is free for the customer.', j.photo ? (held ? 'Tap Send text at the top to send ' + j.first + ' the photo.' : '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') + (later ? ' when it sends' : '')) : ''];
     var out = '<div class="donep' + (bad ? ' bad' : '') + '"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">' + (bad ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</svg></span>' +
       '<p class="h1">' + (bad ? 'Yard ' + j.idx + ': Not done' : 'Yard ' + j.idx + ' done') + '</p><p class="dp">' + h(j.address) + '</p><ul>' + rec.filter(Boolean).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
     if (next) {
@@ -1414,6 +1436,8 @@ body.sun .tag.acc{color:#B8320F}
         if (a === 'arrive') { navClear(); return act('arrive', { stopId: cur.id, lat: gps.pos && gps.pos.latitude, lng: gps.pos && gps.pos.longitude, accuracy: gps.pos && gps.pos.accuracy }); }
         if (a === 'tophoto') { S.photoFor = cur.id; render(); return window.scrollTo(0, 0); }
         if (a === 'toboxes') { S.photoFor = null; return render(); }
+        // On a short phone the boxes are under the foot. A tap on "Tap the boxes first" brings the first one up.
+        if (a === 'boxes') { var bx = app.querySelector('.check:not(.on)'); if (bx) { bx.scrollIntoView({ block: 'center', behavior: 'smooth' }); bx.classList.remove('flash'); void bx.offsetWidth; bx.classList.add('flash'); } return; }
         if (a === 'photo') return photoPick();
         if (a === 'upload') return photoPick(true);
         if (a === 'resend') { var kept = photoWait() || {}; return sendPhoto(cur.id, S.shot, kept.takenAt, kept.typed); }
@@ -1745,10 +1769,10 @@ body.sun .tag.acc{color:#B8320F}
       var where = ((l.address || '') + ' ' + (l.zip || '')).trim();
       return '<div class="tcard"><div style="display:flex;gap:12px;align-items:flex-start"><span class="avatar' + (isNew ? ' acc' : '') + '" aria-hidden="true">' + h(initials(l.name || '?')) + '</span><div style="flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:18px">' + h(l.name || 'No name') + '</b>' +
         '<div class="mono" style="font-size:15px;color:var(--ink);margin-top:4px">' + h(stamp(l.created_at)) + '</div><div class="lbl" style="margin-top:4px">' + h(KIND[l.kind] || l.kind) + '</div></div>' +
-        '<div style="text-align:right">' + tag(l.status) + (clock ? '<div style="margin-top:6px">' + clock + '</div>' : '') + '</div></div></div>' +
+        '<div class="ctags">' + tag(l.status) + (clock ? '<div>' + clock + '</div>' : '') + '</div></div></div>' +
         '<p style="margin:10px 0 0;font-size:15px;line-height:1.45">' + (l.phone ? '<a href="tel:+1' + h(l.phone) + '">' + h(phone(l.phone)) + '</a>' : '<span style="color:var(--mute)">No phone</span>') + (l.email ? ' · ' + h(l.email) : '') + (where ? '<br>' + h(where) : '') + '</p>' +
         (l.details ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45;color:var(--mute)">' + h(l.details) + '</p>' : '') + (l.notes ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45">Note: ' + h(l.notes) + '</p>' : '') +
-        '<div class="chips" style="margin-top:12px">' + (l.phone ? '<a class="btn sm" href="tel:+1' + h(l.phone) + '">Call</a><a class="btn ghost sm" href="' + h(sms(l.phone, '')) + '">Text</a>' : '') +
+        '<div class="chips lacts" style="margin-top:12px">' + (l.phone ? '<a class="btn sm" href="tel:+1' + h(l.phone) + '">Call</a><a class="btn ghost sm" href="' + h(sms(l.phone, '')) + '">Text</a>' : '') +
         (isNew ? '<button class="btn ghost sm" data-reached="' + l.id + '">I reached them</button>' : '') +
         '<select class="ib" style="min-height:44px" aria-label="Status" data-lead="' + l.id + '">' + ['new', 'contacted', 'quoted', 'won', 'lost'].map(function (st) { return '<option value="' + st + '"' + (l.status === st ? ' selected' : '') + '>' + STATUS[st][0] + '</option>'; }).join('') + '</select>' +
         '<button class="ib" style="min-height:44px" data-leadnote="' + l.id + '">Note</button></div></div>';
@@ -1787,7 +1811,7 @@ body.sun .tag.acc{color:#B8320F}
       var runs = m.role === 'scooper' || m.scoops;
       return '<div class="tcard"' + (m.active ? '' : ' style="opacity:.55"') + '><div style="display:flex;gap:12px;align-items:flex-start"><span class="avatar' + (m.role === 'owner' ? ' acc' : '') + '" aria-hidden="true">' + h(initials(m.name)) + '</span><div style="flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:18px">' + h(m.name) + '</b>' +
         '<div style="font-size:15.5px;color:var(--mute);margin-top:4px;word-break:break-all">' + h(m.email) + '</div></div>' +
-        '<div style="text-align:right"><span class="tag ' + (m.role === 'owner' ? 'acc' : 'dim') + '">' + ROLES[m.role] + '</span>' + (m.active ? '' : '<div style="margin-top:6px"><span class="tag dim">Turned off</span></div>') + '</div></div></div>' +
+        '<div class="ctags"><span class="tag ' + (m.role === 'owner' ? 'acc' : 'dim') + '">' + ROLES[m.role] + '</span>' + (m.active ? '' : '<div><span class="tag dim">Turned off</span></div>') + '</div></div></div>' +
         '<p style="margin:10px 0 0;font-size:15px;line-height:1.6">Mobile: ' + (m.phone ? '<a href="tel:+1' + h(m.phone) + '">' + h(phone(m.phone)) + '</a>' : '<span style="color:var(--warn)">not added yet</span>') +
         '<br>Runs a route: ' + (runs ? 'Yes' : 'No') + ('signedIn' in m ? '<br>' + (m.signedIn ? 'Has signed in.' : '<span style="color:var(--warn)">Has not signed in yet.</span>') : '') + '</p>' +
         (owner ? '<div class="chips" style="margin-top:12px"><button class="ib" style="min-height:44px" data-editstaff="' + m.id + '">Edit name and mobile</button>' +
@@ -1797,7 +1821,7 @@ body.sun .tag.acc{color:#B8320F}
     }).join('') + '</div>';
     if (owner) out += '<div class="panel"><h3>Add someone</h3><p style="color:var(--mute);font-size:15.5px;margin:0 0 4px">They sign in at arizonapetwaste.com/crew with this email and a code we email them. No passwords.</p><div class="grid2" style="max-width:720px"><label class="fl"><span class="lbl">Name</span><input class="f" id="tn" autocomplete="off"></label><label class="fl"><span class="lbl">Email</span><input class="f" id="te" type="email" autocomplete="off"></label>' +
       '<label class="fl"><span class="lbl">Mobile number</span><input class="f" id="tp" type="tel" inputmode="tel" autocomplete="off"></label><label class="fl"><span class="lbl">Role</span><select class="f" id="tr"><option value="scooper">Scooper</option><option value="office">Office</option><option value="owner">Owner</option></select></label></div>' +
-      '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;min-height:44px"><input type="checkbox" id="ts" style="width:22px;height:22px"> This person runs a route too (for an owner or office person who scoops)</label>' +
+      '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;min-height:44px"><input type="checkbox" id="ts" style="width:22px;height:22px;flex:0 0 22px"> This person runs a route too (for an owner or office person who scoops)</label>' +
       '<div style="max-width:220px;margin-top:10px"><button class="btn sm" style="width:100%" data-o="addstaff">Add</button></div></div>';
     out += '<div class="panel"><h3>Service day by area</h3><p style="color:var(--mute);font-size:15.5px;margin:0 0 4px">New sign ups in an area get this day on their own. You can still change any yard.</p><div class="scroll"><table class="t" style="max-width:560px"><tbody>' + a.areas.map(function (x) {
       return '<tr><td><b>' + h(x.name) + '</b></td><td><select class="ib" data-area="' + h(x.area) + '"><option value="">Not set</option>' + DAYS.map(function (dn, i) { return '<option value="' + i + '"' + (x.day === i ? ' selected' : '') + '>' + dn + '</option>'; }).join('') + '</select></td></tr>';
@@ -1883,17 +1907,15 @@ body.sun .tag.acc{color:#B8320F}
   function officeWeek(w) {
     var o = S.wk || (S.wk = { cap: 30, days: '1,2,3,4,5', n: DEMO ? 100 : 500 });
     var caps = [20, 25, 30, 35, 40]; if (caps.indexOf(o.cap) < 0) caps.push(o.cap);
-    var out = phead('Plan the week') +
-      '<p style="color:var(--mute);font-size:15.5px;max-width:70ch">This picks the day and the scooper for every yard.</p>' +
-      '<ol style="color:var(--mute);font-size:15.5px;max-width:70ch;padding-left:20px;margin:8px 0 0;line-height:1.6"><li>Pick how many yards one scooper does in a day. No day goes over that.</li><li>Tap the plan button. Yards are grouped by town, so a day stays in one area and the truck drives less.</li><li>Read the table. Each box is one scooper\'s day: yards, miles and towns.</li><li>Save. Each customer gets an email with their day.</li></ol>' +
-      '<span class="lbl" style="display:block;margin-top:18px">Yards one scooper does in a day</span><div class="chips" style="margin-top:8px">' + caps.sort(function (x, y) { return x - y; }).map(function (n) { return '<button class="chip' + (o.cap === n ? ' on' : '') + '" data-cap="' + n + '" style="min-width:56px;font-size:15px">' + n + '</button>'; }).join('') + '</div>' +
-      '<span class="lbl" style="display:block;margin-top:18px">Which days does the truck go out? Tap a day to turn it on or off</span><div class="chips" style="margin-top:8px">' + [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']].map(function (x) { var on = wkDays(o).indexOf(x[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-wday="' + x[0] + '" aria-pressed="' + on + '" style="min-width:56px;min-height:48px;font-size:15.5px">' + x[1] + '</button>'; }).join('') + '</div>' +
+    var out = phead('Plan the week', 'Picks the day and the scooper for every yard. Do steps 1 to 4. You see the plan first. Nothing changes until you tap Save, then each customer gets an email with their day.') +
+      '<span class="lbl" style="display:block;margin-top:18px">1. Yards one scooper does in a day</span><div class="chips" style="margin-top:8px">' + caps.sort(function (x, y) { return x - y; }).map(function (n) { return '<button class="chip' + (o.cap === n ? ' on' : '') + '" data-cap="' + n + '" style="min-width:56px;font-size:15px">' + n + '</button>'; }).join('') + '</div>' +
+      '<span class="lbl" style="display:block;margin-top:18px">2. Days the truck goes out. Tap a day to turn it on or off</span><div class="chips" style="margin-top:8px">' + [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']].map(function (x) { var on = wkDays(o).indexOf(x[0]) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-wday="' + x[0] + '" aria-pressed="' + on + '" style="min-width:56px;min-height:48px;font-size:15.5px">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<p style="color:var(--mute);font-size:15.5px;margin:8px 0 0">' + wkDays(o).length + (wkDays(o).length === 1 ? ' day is on.' : ' days are on.') + ' Houses only go on these days.</p>' +
-      '<span class="lbl" style="display:block;margin-top:18px">How to fill those days</span><div class="chips" style="margin-top:8px"><button class="chip' + (o.every !== false ? ' on' : '') + '" data-wevery="1" style="min-height:48px">Use every day I picked</button><button class="chip' + (o.every === false ? ' on' : '') + '" data-wevery="0" style="min-height:48px">Fewest days, least driving</button></div>' +
+      '<span class="lbl" style="display:block;margin-top:18px">3. How to fill those days</span><div class="chips" style="margin-top:8px"><button class="chip' + (o.every !== false ? ' on' : '') + '" data-wevery="1" style="min-height:48px">Use every day I picked</button><button class="chip' + (o.every === false ? ' on' : '') + '" data-wevery="0" style="min-height:48px">Fewest days, least driving</button></div>' +
       '<p style="color:var(--mute);font-size:15.5px;margin:8px 0 0">' + (o.every !== false ? 'Every day you picked gets houses. A day stays in one part of town when it can.' : 'The app may leave a day empty when one trip saves gas. With a few houses that can be one day.') + '</p>' +
       (DEMO ? '' : '<label class="fl" style="max-width:640px"><span class="lbl">Where the truck starts each day</span><input class="f" id="wk_start" autocomplete="off" placeholder="Street, city, ZIP" value="' + h(o.start || '') + '"></label><div style="max-width:440px"><button class="btn ghost" data-wkstart="1">Save the start</button></div>') +
       (DEMO ? '<label class="fl" style="max-width:310px"><span class="lbl">Sample customers (made up, across our ZIP codes)</span><select class="f" id="wk_n">' + [100, 250, 500, 1000].map(function (n) { return '<option' + (o.n === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' : '') +
-      '<div class="row2" style="max-width:640px;margin-top:14px">' + (DEMO ? '' : '<button class="btn ghost" data-wk="new">Place new yards only</button>') + '<button class="btn" data-wk="all">' + (DEMO ? 'Plan the sample week' : 'Rebuild the whole week') + '</button></div>' +
+      '<span class="lbl" style="display:block;margin-top:18px">4. Make the plan</span><div class="' + (DEMO ? '' : 'row2 stack') + '" style="max-width:640px;margin-top:8px">' + (DEMO ? '' : '<button class="btn ghost" data-wk="new">Place new yards only</button>') + '<button class="btn" data-wk="all">' + (DEMO ? 'Plan the sample week' : 'Rebuild the whole week') + '</button></div>' +
       (DEMO ? '' : '<p style="color:var(--mute);font-size:15px;max-width:70ch">Place new yards only moves nobody. Rebuild the whole week can move customers to a new day. You see the plan first. Nothing is saved until you press Save.</p>');
     if (!w) return out;
     if (w.loading) return out + '<p class="empty">Planning…</p>';

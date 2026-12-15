@@ -43,7 +43,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)  # CHROME: a browser of your own, as in build/nav.test.py
         ctx = await b.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True)
-        pg = await page(ctx, '/crew/?demo')
+        pg = await page(ctx, '/crew/?demo&auto')
 
         async def shot(n, wait=600, toast=False, ring=None):
             await pg.wait_for_timeout(wait)
@@ -126,7 +126,7 @@ async def main():
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
-        pg = await page(ctx, '/crew/?demo&nosignal=99')
+        pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
         await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()
         await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(900)

@@ -214,6 +214,58 @@ try:
             del problems[:]
             ctx.close()
 
+        # Short phones and a phone on its side (Dec 15, 2026). iPhone Duo cover 466x678, iPhone SE 375x667, a phone on its side
+        # 844x390. On a short phone the yard's boxes sit under the foot; on a phone on its side the stuck bar and foot hid the yard.
+        for w, hgt in ((466, 678), (375, 667), (844, 390)):
+            sz = '%dx%d' % (w, hgt)
+            print('\nRoute screens at %s' % sz)
+            ctx = browser.new_context(viewport={'width': w, 'height': hgt}, is_mobile=w < 800, has_touch=True)
+            page = ctx.new_page()
+            watch(page, sz)
+            page.add_init_script("localStorage.setItem('apw_newapp_dec11', '1')")
+            page.goto(BASE + '/crew/?demo')
+            page.wait_for_selector('.wk')
+            ok('%s: the words on the bar at the bottom are 13 px or more' % sz, page.evaluate("() => [...document.querySelectorAll('nav.tabs .tab span')].filter(e => e.offsetParent).every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)"))
+            page.click('nav.tabs [data-tab="route"]'); page.wait_for_timeout(1200)
+            page.click('[data-a="start"]'); page.wait_for_timeout(800)
+            if page.query_selector('.sheet #qy'):
+                page.click('#qy'); page.wait_for_timeout(600)
+            with ctx.expect_page() as pop:
+                page.click('[data-nav]')
+            pop.value.close(); page.wait_for_timeout(900)
+            strip = page.inner_text('.strip')
+            ok('%s: with the text still waiting, the Drive screen does not say we texted' % sz, 'We texted' not in strip and 'Send text' in strip, strip)
+            if hgt < 500:
+                page.evaluate('window.scrollTo(0, 0)')
+                ok('%s: the address shows under the top bar, nothing stuck covers it' % sz, page.evaluate("() => { var a = document.querySelector('.addr').getBoundingClientRect(); return a.top >= 0 && a.bottom <= innerHeight && getComputedStyle(document.querySelector('.dock')).position === 'static' && getComputedStyle(document.querySelector('header.bar')).position === 'static'; }"))
+            page.click('[data-a="arrive"]'); page.wait_for_timeout(700)
+            ok('%s: in the yard there is no "on the way" Send text row' % sz, page.query_selector('.sendrow') is None)
+            page.evaluate('window.scrollTo(0, 0)')
+            page.click('[data-a="boxes"]'); page.wait_for_timeout(900)
+            seen = page.evaluate("() => { var b = document.querySelector('.check:not(.on)').getBoundingClientRect(), d = document.querySelector('.dock'), lim = getComputedStyle(d).position === 'sticky' ? d.getBoundingClientRect().top : innerHeight; return b.top >= 0 && b.bottom <= lim; }")
+            ok('%s: a tap on "Tap the boxes first" brings the first box into view, above the foot' % sz, seen)
+            for k in page.evaluate("() => [...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
+                page.click('[data-ck="%s"]' % k); page.wait_for_timeout(120)
+            page.click('[data-a="tophoto"]'); page.wait_for_timeout(400)
+            page.click('[data-a="photo"]'); page.wait_for_timeout(3800)
+            done = page.inner_text('.donep')
+            ok('%s: with the done text still waiting, the done screen does not say the photo went' % sz, 'gets the photo' not in done and 'Send text' in done, done[:160])
+            ctx.close()
+        ctx = browser.new_context(viewport={'width': 375, 'height': 812})
+        page = ctx.new_page()
+        page.add_init_script("localStorage.setItem('apw_newapp_dec11', '1')")
+        page.goto(BASE + '/crew/?demo&auto')
+        page.wait_for_selector('.wk')
+        page.click('nav.tabs [data-tab="route"]'); page.wait_for_timeout(1200)
+        page.click('[data-a="start"]'); page.wait_for_timeout(800)
+        if page.query_selector('.sheet #qy'):
+            page.click('#qy'); page.wait_for_timeout(600)
+        with ctx.expect_page() as pop:
+            page.click('[data-nav]')
+        pop.value.close(); page.wait_for_timeout(900)
+        ok('?demo&auto (texts on, as the training video shows): no Send text row, and the screen says we texted', page.query_selector('.sendrow') is None and 'We texted' in page.inner_text('.strip'))
+        ctx.close()
+
         print('\nScooper screen (made up sign in, answered by this test)')
         ctx = browser.new_context(viewport={'width': 375, 'height': 812})
         page = ctx.new_page()

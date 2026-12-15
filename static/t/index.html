@@ -56,7 +56,7 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
 .w.live{max-width:none;padding:0;display:block;height:100vh;height:100dvh;min-height:0;overflow:hidden;position:relative}
 .w.live .mapwrap{position:absolute;inset:0;background:#0B0D14}
 #gmap{position:absolute;inset:0}
-.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 18px 40px;background:linear-gradient(#000 0%,rgba(0,0,0,.7) 45%,rgba(0,0,0,0) 100%);pointer-events:none}
+.w.live .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 40px max(18px,env(safe-area-inset-left));background:linear-gradient(#000 0%,rgba(0,0,0,.7) 45%,rgba(0,0,0,0) 100%);pointer-events:none}
 .card{position:absolute;z-index:2;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:rgba(0,0,0,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 22px calc(16px + env(safe-area-inset-bottom))}
 @media (min-width:560px){.card{bottom:22px;border:1px solid var(--line);border-radius:22px}}
 .card .who{margin-top:0}.card .who h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
@@ -82,6 +82,13 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
 @media (max-width:380px){.steps div{font-size:0;padding-top:0}.stepn{display:block}}
 @media (max-width:360px){h1{font-size:31px}.big{font-size:38px}.w{padding-left:18px;padding-right:18px}.tiles{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.chip.live i{animation:none}}
+/* A phone on its side, or the iPhone Duo open and turned (Dec 15, 2026). The card at the foot covered 85 percent of a
+   phone on its side, so the truck and the home were hidden. On a wide, short screen the card sits on the right side. */
+@media (orientation:landscape) and (min-width:600px) and (max-height:700px){
+  .card{left:auto;right:max(14px,env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));bottom:auto;max-height:calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(380px,46vw);max-width:none;margin:0;border:1px solid var(--line);border-radius:22px;overflow:auto;padding-bottom:16px}
+  .w.live .top{right:calc(min(380px,46vw) + 14px)}
+  .mins b{font-size:60px}.card .steps,.card .stepn{display:none}
+}
 </style>
 </head>
 <body>
@@ -276,24 +283,36 @@ figcaption{font-size:15px;color:var(--mute);margin-top:8px}
       var b = new google.maps.LatLngBounds();
       b.extend(tr); b.extend(home);
       path.forEach(function (pt) { b.extend(pt); });
-      var card = document.querySelector('.card');
-      gm.map.fitBounds(b, { top: 90, left: 44, right: 44, bottom: (card ? card.offsetHeight : 300) + 40 });
+      gm.b = b; fitMap();
       gm.fitted = true;
     }
   }
 
+  // Keep the truck and the home clear of the card: under it on a phone, beside it on a phone on its side.
+  var SIDE = '(orientation:landscape) and (min-width:600px) and (max-height:700px)';
+  function fitMap() {
+    if (!gm.map || !gm.b) return;
+    var card = document.querySelector('.card'), side = window.matchMedia && window.matchMedia(SIDE).matches;
+    gm.map.fitBounds(gm.b, side && card ? { top: 70, left: 44, bottom: 40, right: card.offsetWidth + 50 } : { top: 90, left: 44, right: 44, bottom: (card ? card.offsetHeight : 300) + 40 });
+  }
+  // Turning the phone, or opening the iPhone Duo, changes the screen in one step: fit the map again.
+  var fitWait = null;
+  window.addEventListener('resize', function () { clearTimeout(fitWait); fitWait = setTimeout(fitMap, 250); });
   var timer = null;
   async function load() {
     clearTimeout(timer);
     try {
       var r = await fetch('/api/track/' + encodeURIComponent(code), { headers: { accept: 'application/json' } });
+      // A server hiccup is not the end of the link (Dec 15, 2026): it used to wipe the live map, show the server's own
+      // words to the customer and stop checking. Now it is treated like a weak signal: keep what is on screen and try again.
+      if (r.status >= 500 || r.status === 429) throw new Error('server ' + r.status);
       var d = await r.json();
-      if (!r.ok) { mode = ''; v.classList.remove('live'); v.innerHTML = top() + '<h1>This link is not active.</h1><p class="sub">' + h(d.error || '') + ' See every visit in My Yard.</p>' + foot(); return; }
+      if (!r.ok) { mode = ''; v.classList.remove('live'); v.innerHTML = top() + '<h1>This link is not active.</h1><p class="sub">See every visit in My Yard.</p>' + foot(); return; }
       draw(d);
       if (!d.expired && (d.demo || ['scheduled', 'on_the_way', 'here'].indexOf(d.status) >= 0)) timer = setTimeout(load, d.poll ? d.poll * 1000 : d.status === 'on_the_way' ? 15000 : 60000);
     } catch (e) {
-      if (mode !== 'live' && mode !== 'stale') { v.classList.remove('live'); v.innerHTML = top() + '<h1>We could not load your visit.</h1><p class="sub">Check your connection and try again.</p>' + foot(); }
-      timer = setTimeout(load, mode === 'live' || mode === 'stale' ? 8000 : 30000);
+      if (mode !== 'live' && mode !== 'stale') { v.classList.remove('live'); v.innerHTML = top() + '<h1>We could not load your visit.</h1><p class="sub">We try again on our own in a few seconds. You do not need to do anything.</p>' + foot(); }
+      timer = setTimeout(load, mode === 'live' || mode === 'stale' ? 8000 : 15000);
     }
   }
   if (code.length !== 6) { v.innerHTML = top() + '<h1>This link is not active.</h1><p class="sub">See every visit in My Yard.</p>' + foot(); return; }
