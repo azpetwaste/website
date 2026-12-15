@@ -545,7 +545,12 @@ ok('a scooper cannot change the bill', r.status === 403, r.status);
   const sub = r.d.clientSecret.slice(3); prepaidSubs.add(sub);
   await hook(pay.sessionEvt(sub, s.user.id));
   await Promise.all(waits.splice(0));
-  ok('a prepaid card is flagged to the office', mails.some((x) => /^Prepaid card: Pat Prepaid/.test(x.subject)), mails.map((x) => x.subject)); }
+  // Since Joe's rule of Nov 23, 2026 ("APW does not accept prepaid cards") a new sign up with one is turned away: the
+  // owner gets "Prepaid card turned away", the card comes off the Stripe customer, no plan starts, nobody is booked.
+  // (The old "Prepaid card: name" email is only for the one customer in PREPAID_OK.)
+  const pp = (await db.query(`select status from customers where email = 'prepaid@example.com'`)).rows[0];
+  ok('a prepaid card is turned away and the office is told', mails.some((x) => /^Prepaid card turned away: Pat Prepaid/.test(x.subject)) && pay.detached.has('pm_' + sub.slice(4)) && !pay.made[sub] && pp && pp.status === 'checkout',
+    { subjects: mails.map((x) => x.subject), detached: [...pay.detached], plan: !!pay.made[sub], status: pp && pp.status }); }
 
 console.log('\nWeek planner: ' + N + ' customers, 30 yards a scooper a day, Monday to Friday');
 const CAP = 30;

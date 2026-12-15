@@ -15,7 +15,7 @@ export function unitOf(priceId) {
   throw new Error('pretend Stripe: no such price ' + priceId);
 }
 export function fakeStripe(reply) {
-  const st = { cusN: 0, sessions: {}, made: {}, keys: {}, metaOverride: {}, prepaid: new Set(), subItems: {}, status: {}, bills: {}, previews: [] };
+  const st = { cusN: 0, sessions: {}, made: {}, keys: {}, metaOverride: {}, prepaid: new Set(), subItems: {}, status: {}, bills: {}, previews: [], detached: new Set() };
   const meta = (f) => (f ? Object.fromEntries([...f.entries()].filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v])) : {});
   const card = (n) => ({ id: 'pm_' + n, type: 'card', card: { funding: st.prepaid.has('sub_' + n) ? 'prepaid' : 'credit' } });
   // The dates are the ones the server sent when it started the plan. With no billing day sent, Stripe lines the bills
@@ -74,6 +74,14 @@ export function fakeStripe(reply) {
       const sub = p.slice(21), f0 = st.sessions[sub];
       if (!f0) return reply({ error: { message: 'No such checkout session' } }, 404);
       return reply(Object.assign(st.sessionEvt(sub, f0.get('client_reference_id')).data.object, { setup_intent: { id: 'seti_' + sub.slice(4), status: 'succeeded', payment_method: card(sub.slice(4)) } }));
+    }
+    // Taking a card off the customer (a prepaid card turned away, Joe, Nov 23, 2026). Works once, like Stripe: a second
+    // try is a 400. st.detached lists the cards taken off.
+    if (m === 'POST' && /^payment_methods\/pm_[A-Za-z0-9_]+\/detach$/.test(p)) {
+      const pm = p.slice(16, -7);
+      if (st.detached.has(pm)) return reply({ error: { message: 'The payment method you provided is not attached to a customer.' } }, 400);
+      st.detached.add(pm);
+      return reply({ id: pm, object: 'payment_method', customer: null });
     }
     if (p.startsWith('setup_intents/')) return reply({ id: p.slice(14), status: 'succeeded', payment_method: card(p.slice(19)) });
     if (p === 'subscriptions' && m === 'GET') { const sub = 'sub_' + (new URLSearchParams(query).get('customer') || '').slice(4); return reply({ data: st.made[sub] ? [plan(sub)] : [] }); }

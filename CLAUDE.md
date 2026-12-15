@@ -33,6 +33,7 @@ Open items waiting on Joe or Atlas: `docs/OPEN_ITEMS.md`. What the other project
 Joe's standing rule (Nov 9, 2026): scoopers watch the video before they use the app, so it must always match the app. Any change a scooper or the office can see is not finished until the video is rebuilt and pushed. The video lives in two places with the same file: `static/crew/how-it-works.mp4` (the sign in screen) and `static/staff-73d752e4/training.mp4` (the training page, update its written steps too). How to rebuild it is in `docs/video/README.md`: three commands (`say.py`, `shots.py`, `build.py`) that run in a cloud session too, because `maps_shim.js` draws the maps Google cannot be reached for. "The video could not be rebuilt here" is no longer a reason to leave it old.
 
 ## Checks
+GitHub runs these on its own for every pull request and every push to `main` (`.github/workflows/checks.yml`, Joe, Dec 15, 2026): the build, `npm run check`, the prices, the worker, week, Book now and booking event tests, `desk`, `signup10` and `signup50` on a Postgres made for the run, and `nav.test.py` in Chrome. No keys, nothing is sent. Do not merge a pull request while its checks are red. `sweep.py` is not in it (ten minutes): run it by hand for a public page change.
 ```
 npm install
 npm run build

@@ -82,3 +82,11 @@ Details in `docs/FIELD_APP.md` under the same date, rules in `CLAUDE.md` (Every 
 - `static/crew/index.html` only, plus the video and the training page. Light look for every screen, `phead`, `.panel`, `.avatar`, grouped rail (`GROUPS`), `BRAND`. No server change.
 - `build/nav.test.py` reads the open day from the day strip (`.wk button.on`), since the Schedule has no h2 any more.
 - **For the website session:** nothing of yours changed.
+
+## Dec 15, 2026: tests run on their own on GitHub, and the three old failures are fixed (Field App, branch `claude/project-thread-e5pgwd`)
+- New `.github/workflows/checks.yml`: every pull request and every push to `main` runs the build, `npm run check`, `prices.mjs --check`, `worker`, `week`, `book-firstscreen`, `starttrial-dedupe`, then `desk`, `signup10` and `signup50` on a throwaway Postgres 16, and `nav.test.py` in Chrome. No secrets. A database test that skips shows red.
+- **No server, page or database change.** The three failures that sat on `main` were all in the tests:
+  - `desk`, Preplan "two houses at 8:00": the two houses belong to two scoopers, and each scooper's day is timed on its own (Joe's rule in `schedule-and-texts.md`). The check now wants the times to climb inside each scooper's yards.
+  - `desk` also broke outright from Dec 13 on: a pause saved as fixed dates (Dec 20 to Jan 3) covered the day the "move a stop" check plans. The pause is now two months from today.
+  - `signup50`, prepaid card: the check wanted the "Prepaid card: name" email from before Joe's Nov 23 rule. It now wants "Prepaid card turned away", the card taken off and nobody booked. The logged crash was the pretend Stripe not knowing `payment_methods/.../detach`; `build/stripe.fake.mjs` answers it now.
+- **For the website session:** your pull requests get the same checks. Wait for green before you merge.

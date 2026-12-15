@@ -571,8 +571,12 @@ r = await call('/api/office/texts', 'GET', null, owner);
 ok('mark sent: nothing waits, and the log has them', r.d.texts.length === 0 && r.d.log.filter((x) => x.status === 'sent').length >= 1, { waiting: r.d.texts.length, log: r.d.log.length });
 r = await call('/api/office/customer?id=' + cid, 'GET', null, owner);
 ok('customer page shows visit and texts', r.d.visits.length === 1 && r.d.texts.filter((x) => x.kind === 'done' || x.kind === 'on_the_way').length === (OLD ? 1 : 2) && r.d.monthly === 9900, { v: r.d.visits.length, t: r.d.texts.length, m: r.d.monthly });
-r = await call('/api/office/customer', 'POST', { id: cid, gate_code: '4471#', pause_from: '2026-12-20', pause_until: '2027-01-03', office_notes: 'Side gate' }, owner);
-ok('office saves gate code and pause', r.d.customer.gate_code === '4471#' && r.d.customer.pause_from === '2026-12-20');
+// The pause sits two months out, so it never covers a day the checks below plan (it was fixed dates, Dec 20 to
+// Jan 3, and from mid December the "move a stop" day a week out fell inside it, so that day had no stops).
+const pauseFrom = new Date(Date.parse(today + 'T19:00:00Z') + 60 * 864e5).toISOString().slice(0, 10);
+const pauseUntil = new Date(Date.parse(today + 'T19:00:00Z') + 74 * 864e5).toISOString().slice(0, 10);
+r = await call('/api/office/customer', 'POST', { id: cid, gate_code: '4471#', pause_from: pauseFrom, pause_until: pauseUntil, office_notes: 'Side gate' }, owner);
+ok('office saves gate code and pause', r.d.customer.gate_code === '4471#' && r.d.customer.pause_from === pauseFrom);
 r = await call('/api/office/customers?show=current&q=rivera', 'GET', null, owner);
 ok('search by name', r.d.customers.length === 1 && r.d.customers[0].name === 'Sam Rivera', r.d);
 r = await call('/api/office/money', 'GET', null, owner);
@@ -1356,7 +1360,13 @@ else {
   ok('a day in the past or far off is not a day to plan', r.status === 400, r.d);
   r = await call('/api/office/preplan', 'POST', { dates: [tomorrow] }, owner);
   let yards = r.d.days[0].yards, got = mine4.map((id) => yards.find((y) => y.id === id));
-  ok('the plan for one day has every waiting house on it, with a time for each', r.status === 200 && r.d.days.length === 1 && got.every(Boolean) && yards.every((y, i) => /^\d\d:\d\d$/.test(y.time) && (i === 0 || mins(y.time) > mins(yards[i - 1].time))), yards.map((y) => y.time + ' ' + y.name));
+  // Each scooper's day is timed on its own (Joe's rule, schedule-and-texts.md): two trucks can both start at 8:00, so the
+  // times only have to climb inside one scooper's yards. The earlier tests leave a house with a day and no time (Nia
+  // Notime) on a second scooper, which is why one check across the whole day saw two 8:00 houses and failed.
+  const whoOf = Object.fromEntries((await db.query('select id, scooper_id from public.customers where id = any($1)', [yards.map((y) => y.id)])).rows.map((x) => [x.id, x.scooper_id || '']));
+  const climbs = (list) => list.every((y, i) => i === 0 || mins(y.time) > mins(list[i - 1].time));
+  ok('the plan for one day has every waiting house on it, with a time for each, and each scooper\'s times climb', r.status === 200 && r.d.days.length === 1 && got.every(Boolean) && yards.every((y) => /^\d\d:\d\d$/.test(y.time))
+    && [...new Set(yards.map((y) => whoOf[y.id]))].every((w) => climbs(yards.filter((y) => whoOf[y.id] === w))), yards.map((y) => y.time + ' ' + y.name + ' ' + String(whoOf[y.id]).slice(0, 4)));
   ok('with nothing on that day yet the first house is at 8:00 AM', r.d.days[0].had > 0 || yards[0].time === '08:00', [r.d.days[0].had, yards[0].time]);
   ok('the house with no map pin is listed apart and not planned', r.d.noPin.some((y) => y.id === pN) && !yards.some((y) => y.id === pN));
   ok('it says who would be told: an email for each, and a text for the ones who said yes', r.d.tell.gate === '' && r.d.tell.email >= 4 && r.d.tell.text >= 3 && r.d.tell.tomorrow >= 4 && r.d.tell.nightNow === true, r.d.tell);
