@@ -22,10 +22,11 @@ const PLANS = {
 // Prices (Joe, Nov 18, 2026). One file holds them for the site, the sign up form, My Yard, the emails, Stripe and the
 // office: src/prices.json. This file ships with nothing to load, so it carries a copy between the two marks below.
 // `npm run build` writes the copy (build/prices.mjs) and worker.test.mjs fails if it differs from the file.
-// Dollars a month for 1 to 6 dogs. `month` is what a new sign up pays. `kept` is for plans that were running before
+// Dollars a month for 1 to 6 dogs. `month` is what a new sign up pays. `once` is dollars an hour for a one time
+// cleanup (Joe, Dec 14, 2026), not a flat visit price. `kept` is for plans that were running before
 // the prices changed: they keep the price they signed up at (see rowMonthly).
 /* PRICES:START (a copy of src/prices.json, written by build/prices.mjs. Change that file, never this block.) */
-const PRICES = {"month":{"week":[89,99,115,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]},"once":99,"kept":{"plans":["sub_1UcpCgLoVhhubhCaah7WLt8o"],"month":{"week":[108,108,121,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]}}};
+const PRICES = {"month":{"week":[89,99,115,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]},"once":30,"kept":{"plans":["sub_1UcpCgLoVhhubhCaah7WLt8o"],"month":{"week":[108,108,121,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]}}};
 /* PRICES:END */
 // Every ZIP code in the towns we serve: Buckeye, Goodyear, Litchfield Park and Waddell (Citrus Park).
 const ZIPS = {
@@ -1952,7 +1953,8 @@ async function signupRequest(request, env, ctx) {
 // Just once and Monthly, asked for on the website. No card is taken for either: the office gets the request, gives the
 // price and sets the time. Each is saved as a sign up request (the leads table allows four kinds), and the details start
 // with which one it is.
-// Just once (Joe, Nov 18, 2026, evening): "a 1 time clean up which starts at $99 and depending on job it'll be a custom quote".
+// Just once (Joe, Nov 18, 2026, evening): no card. The office gives the price.
+// Joe, Dec 14, 2026: "one-time cleanups are $30 an hour." `PRICES.once` is that hourly rate, not a flat visit price.
 // Monthly (Joe, Nov 19, 2026: "Twice weekly, Weekly, Every other week, Monthly, Just once. I like those options, and we can
 // have those"): one visit a month. It has no set price in src/prices.json yet, so the form says we send one. When Joe sets
 // it, a card step needs a Stripe price here and a once a month route in the field desk.
@@ -1968,7 +1970,7 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
   if (await tooMany(env, 'signup_request')) return fail(429, 'We are getting a lot of requests right now. Call or text 623.309.6104 and we will set it up today.');
   const count = dogs + (dogs === 1 ? ' dog' : ' dogs');
   const what = once
-    ? 'One time cleanup, ' + count + '. Starts at ' + money(PRICES.once * 100) + ', depending on job size. Give them the price before the visit.'
+    ? 'One time cleanup, ' + count + '. ' + money(PRICES.once * 100) + ' an hour. Give them the price before the visit.'
     : 'Monthly cleanup, ' + count + '. One visit a month. Monthly has no set price yet. Give them the price before the first visit.';
   // The five answers the form has since November 23, 2026, or one of the three it had before (a page left open).
   const last = lastCleanupLine(b.last).replace('Plan extra time.', 'Plan extra time for the visit.') || (own(LAST_CLEANED, b.last) ? 'Yard last cleaned: ' + own(LAST_CLEANED, b.last) + '.' : '');
@@ -1986,7 +1988,7 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
     details: what + (last ? ' ' + last : '') + ' Visit texts: ' + (b.textsVisit ? 'yes' : 'no') }) : false;
   if (!sent && !kept) return fail(503, 'Call or text 623.309.6104 and we will set up your cleanup today.');
   if (metaOn(env) && ctx && ctx.waitUntil) ctx.waitUntil(metaEvent(env, 'Lead', eventIdOk(b.eid), Object.assign({ email, city: z.city, zip, ip: request.headers.get('cf-connecting-ip') || '', ua: clean(request.headers.get('user-agent'), 300) }, adIds(b.ad)),
-    once ? { lead_type: 'one_time', value: PRICES.once, currency: 'USD', content_name: 'once', num_items: dogs } : { lead_type: 'monthly', content_name: 'month', num_items: dogs }));
+    once ? { lead_type: 'one_time', content_name: 'once', num_items: dogs } : { lead_type: 'monthly', content_name: 'month', num_items: dogs }));
   return ok({ ok: true });
 }
 

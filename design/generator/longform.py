@@ -72,7 +72,7 @@ def faq_common(town):
         ('Can you get rid of turf smell?',
          'Every visit includes deodorizing free, on rock and turf yards alike. We spray the spots your dogs use most. It costs you nothing.'),
         ('Do you do one time pickups?',
-         'Yes. A one time pickup starts at $%d. ' % _ALL['once'] + 'A big job, like a yard that has not been cleaned in a long time, gets a quote first. Text us a photo and we send you the price.'),
+         'Yes. One time cleanups are $%d an hour. ' % _ALL['once'] + 'We tell you the price before we come. Text us a photo and we send you the price.'),
         ('Can you come the same day?',
          'Yes, when we have a spot. If you have a party or guests coming, text us as early as you can. Same day costs the same as a one time pickup.'),
         ('Do I need to be home?',

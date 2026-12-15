@@ -284,7 +284,7 @@
     </div>
     @@DEODOR@@
     <sc-if value="{{ isPlan }}" hint-placeholder-val="{{ true }}"><p class="bk-note">We bill once a month. [[bf:Your first month is free. No long term contract.||No contract.]]</p></sc-if>
-    <sc-if value="{{ isOnce }}" hint-placeholder-val="{{ false }}"><p class="bk-note">One visit, no plan. It starts at {{ onceFrom }}, depending on job size. A big job gets a custom quote. We text or call you with your price before we come. Nothing is charged today.</p></sc-if>
+    <sc-if value="{{ isOnce }}" hint-placeholder-val="{{ false }}"><p class="bk-note">One visit, no plan. One time cleanups are {{ onceFrom }}. We text or call you with the time and the price before we come. Nothing is charged today.</p></sc-if>
   </sc-if>
 
   <sc-if value="{{ sLast }}" hint-placeholder-val="{{ false }}">
@@ -1028,10 +1028,10 @@ class Component extends DCLogic {
       // The bar under the plan step and the about you step. With a free month it leads with the free month (Joe, Nov 19,
       // 2026: "emphasize free, first month free"), in the order the pay step says it: free first, then the month price.
       // With no free month, or for a request with no card, it reads as before: the price, then the plan and the dogs.
-      priceShort: once ? 'From $' + price : free ? 'First month free' : '$' + price + ' a month',
+      priceShort: once ? '$' + price + ' an hour' : free ? 'First month free' : '$' + price + ' a month',
       planShort: free && !quote ? 'Then $' + price + ' a month' : names[s.plan] + ', ' + dogsLabel,
       sumPlan: names[s.plan] + ', ' + dogsLabel,
-      sumPrice: '$' + price + ' a month' + (fee ? ' + $' + fee + ' one-time' : ''),
+      sumPrice: once ? '$' + price + ' an hour' : '$' + price + ' a month' + (fee ? ' + $' + fee + ' one-time' : ''),
       nextOff: s.busy,
       nextLabel: s.busy ? 'One moment…' : (labels[s.step] || ''),
       next: () => this._next(),
@@ -1071,7 +1071,7 @@ class Component extends DCLogic {
       doneTitle: s.req ? 'We got it!' : 'You are booked!',
       doneLead: !s.req ? 'Our team will reach out to set your day and time. If you booked on a weekend, you will hear from us on Monday.'
         : s.reqKind === 'community' ? 'We will call or email you soon to set up your free site walk. Then you get a written quote.'
-        : s.reqKind === 'once' ? 'We will text or call you soon with your price and a time. A one time cleanup starts at $' + this._price('once') + ', depending on job size.'
+        : s.reqKind === 'once' ? 'We will text or call you soon with a time. One time cleanups are $' + this._price('once') + ' an hour. Nothing was charged.'
         : 'We will call you soon to finish your sign up and set your day and time.' + (free ? ' Your first month is free.' : ''),
       showYard: !s.req, req: !!s.req,
       // A new customer is not signed in here. Their My Yard link is in the welcome email. A customer who typed a code is.
@@ -1093,17 +1093,17 @@ class Component extends DCLogic {
       }),
       dogsMore: s.dogs >= 4,
       dogMoreOpts: [4, 5, 6].map((n) => ({ label: n + ' dogs', on: yes(s.dogs === n), pick: () => this.setState({ dogs: n }) })),
-      // How often: four rows. A plan shows its month price. Just once shows where it starts. Weekly is the one we point people to.
+      // How often: four rows. A plan shows its month price. Just once shows $30 an hour (Joe, Dec 14, 2026). Weekly is the one we point people to.
       plans: ['twice', 'week', 'eow', 'once'].map((id) => {
         const row = { name: names[id], on: yes(s.plan === id), pick: () => this.setState({ plan: id }), tag: id === 'week' ? 'block' : 'none' };
-        if (id === 'once') return Object.assign(row, { month: 'No plan. Price depends on job size.', week: '$' + this._price('once'), unit: 'starts at' });
+        if (id === 'once') return Object.assign(row, { month: 'No plan. Billed by the hour.', week: '$' + this._price('once'), unit: 'an hour' });
         return Object.assign(row, { month: 'Billed once a month', week: '$' + this._price(id, s.dogs), unit: 'a month' });
       }),
-      isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once'),
+      isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once') + ' an hour',
       hasTown: !!cityNow, townLine: cityNow ? 'Good news. We scoop in ' + cityNow.label + '.' : '',
       lastOpts: lasts.map((l) => ({ label: l[1], hasNote: ['1to3m', '3mplus', 'unsure'].includes(l[0]) && !once && !free, note: 'One-time $60 fee for the extra time these yards take.', on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
       lastLead: once ? 'This helps us give you a fair price. Tap one.' : 'This helps us plan your first visit. Tap one.',
-      lastNote: 'A one time cleanup starts at $' + this._price('once') + ', depending on job size. We text or call you with your price before we come.',
+      lastNote: 'One time cleanups are $' + this._price('once') + ' an hour. We text or call you with the time and the price before we come.',
       aboutLead: quote ? 'We use this to send your price and set your day and time.' : 'We use this to reach you and set your day and time.',
       kindOpts: kinds.map((k) => ({ label: k[1], on: yes(s.cKind === k[0]), pick: () => this.setState({ cKind: k[0] }) })),
       cOrg: s.cOrg, onCOrg: field('cOrg'), cCity: s.cCity, onCCity: field('cCity'), cName: s.cName, onCName: field('cName'),

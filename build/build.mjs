@@ -26,7 +26,7 @@ const content = JSON.parse(fs.readFileSync(path.join(SRC, 'boards/content.json')
 // Prices (Joe, Nov 18, 2026): one file, src/prices.json. The server carries a copy, written here on every build.
 // Never type a price into this file or a content file. In words, write a tag and the build fills it in:
 //   [[price:week:2]] is the month price ("$99"), [[week:week:2]] is that price by the week (unused in visible copy after Dec 1, 2026), [[price:once]] is
-//   the one time pickup. The plans are week, twice and eow, and the number is how many dogs (1 to 6).
+//   the one time cleanup in dollars an hour (Joe, Dec 14, 2026: "$30 an hour", not a flat visit price). The plans are week, twice and eow, and the number is how many dogs (1 to 6).
 const PRICES = loadPrices();
 if (syncPrices()) console.log('prices: wrote src/prices.json into src/worker/worker.js');
 const mo = (plan, dogs) => monthOf(PRICES, plan, dogs === undefined ? 2 : dogs), wk = (plan, dogs) => weekOf(PRICES, plan, dogs === undefined ? 2 : dogs);
@@ -430,8 +430,9 @@ const GOOGLE = cfg.googleProfile || '';
 const googleLink = (text) => (GOOGLE ? '<a href="' + esc(GOOGLE) + '" target="_blank" rel="noopener noreferrer">' + (text || 'Find us on Google') + '</a>' : '');
 // The offers use the names on our Google profile (Joe's list, Nov 16, 2026), with no dashes: weekly, twice a week, every other week,
 // one time pickup and the free deodorizing. Deodorizing is included free with every visit. There is no paid turf odor treatment.
-// Joe, Nov 16, 2026, night: same day ($49) and one time cleanup ($95) are one service now, the one time pickup, from $99.
-// A big job gets a quote first. Same day is the same service when we have a spot. A plan is booked at /book/. A one time pickup is booked by text.
+// Joe, Nov 16, 2026, night: same day ($49) and one time cleanup ($95) are one service, the one time pickup.
+// Joe, Dec 14, 2026: that service is $30 an hour, not a flat price. Same day is the same rate. A plan is booked at /book/.
+// A one time pickup is a request (no card). The office tells them the price before the visit.
 const SPRAY = 'Deodorizing is included free with every visit, on rock and turf yards alike.';
 const SALE = '[[bf:First month free through November 30||No contract, cancel anytime]].';
 const serviceOf = (name, type) => ({ '@type': 'Service', name, serviceType: type || 'Pet waste removal' });
@@ -447,9 +448,9 @@ const OFFERS = [
   monthly('Weekly pickup, 2 dogs', 'Weekly dog poop pickup', mo('week', 2), usd(mo('week', 2)) + ' a month, billed once a month. Three dogs are ' + usd(mo('week', 3)) + ' a month. Includes haul away, deodorizing free every visit, an arrival window the night before, and a photo of your latched gate. Months with five visits cost the same as four. ' + SALE),
   monthly('Twice a week pickup, 1 or 2 dogs', 'Twice a week dog poop pickup', mo('twice', 2), usd(mo('twice', 2)) + ' a month, billed once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('twice')) + ' a month. ' + SALE),
   monthly('Every other week pickup, 1 or 2 dogs', 'Every other week dog poop pickup', mo('eow', 2), usd(mo('eow', 2)) + ' a month, billed once a month. Deodorizing free every visit, haul away, gate photo. Each dog after two adds ' + usd(addDog('eow')) + ' a month. ' + SALE),
-  { '@type': 'Offer', name: 'One time pickup', description: 'One visit to pick up every pile, rake rock yards, deodorize for free, haul the waste away, and send a gate photo. From ' + usd(PRICES.once) + '. A big job gets a quote first. Same day when we have a spot. No plan required.',
-    price: PRICES.once.toFixed(2), priceCurrency: 'USD', url: ORIGIN + '/one-time-dog-poop-cleanup/',
-    priceSpecification: { '@type': 'PriceSpecification', minPrice: PRICES.once.toFixed(2), priceCurrency: 'USD' }, itemOffered: serviceOf('One time dog poop pickup') },
+  { '@type': 'Offer', name: 'One time pickup', description: 'One visit to pick up every pile, rake rock yards, deodorize for free, haul the waste away, and send a gate photo. One time cleanups are ' + usd(PRICES.once) + ' an hour. Same day when we have a spot, at the same rate. No plan required.',
+    url: ORIGIN + '/one-time-dog-poop-cleanup/', priceCurrency: 'USD',
+    priceSpecification: { '@type': 'UnitPriceSpecification', price: PRICES.once.toFixed(2), priceCurrency: 'USD', unitText: 'HOUR', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'HUR' } }, itemOffered: serviceOf('One time dog poop pickup') },
   { '@type': 'Offer', name: 'Deodorizing (free every visit)', description: SPRAY + ' We spray the spots your dogs use most. It costs you nothing, on every plan and every cleanup.',
     price: '0.00', priceCurrency: 'USD', itemOffered: serviceOf('Deodorizing (free every visit)', 'Yard deodorizing') }
 ];
@@ -952,7 +953,7 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 - Twice a week pickup, 1 or 2 dogs: ${usd(mo('twice', 2))} a month. Each dog after two adds ${usd(addDog('twice'))}.
 - Every other week pickup, 1 or 2 dogs: ${usd(mo('eow', 2))} a month. Each dog after two adds ${usd(addDog('eow'))}.
 - These prices were set on November 18, 2026. A customer who signed up before that day keeps the price they signed up at.
-- One time pickup: from ${usd(PRICES.once)}. A big job, like a yard that has not been cleaned in a long time, gets a quote first, and the price is given before the visit. Same day when we have a spot, at the same price. For a customer on a plan it is added to the next bill.
+- One time pickup: ${usd(PRICES.once)} an hour. We tell you the price before the visit. Same day when we have a spot, at the same rate. For a customer on a plan it is added to the next bill.
 - Deodorizing (free every visit): included free with every visit, on rock and turf yards alike. It costs nothing on any plan or cleanup.
 - Billing: each customer is billed the full month price once a month, on their own bill day. There are no part month or prorated charges. [[bf:During the Black Friday sale (sign up by November 30, 2026) the first month is free. A card is saved at sign up and nothing is charged that day. The free month runs one month from the sign up day. The first charge is the full month price on the day the free month ends, and that day of the month is the bill day from then on.||The first charge is the full month price on the day of sign up, and that day of the month is the bill day from then on.]] If a payment fails, the customer is emailed that day and visits are on hold until the bill is paid.
 [[bf:- Black Friday sale: sign up by Monday, November 30, 2026 and the first month is free. The sale ends at midnight on November 30. There is no charge for canceling. [[self:Canceling is done online in My Yard, with no phone call.||To cancel, a customer calls or texts 623.309.6104.]]||- Offer: none. Weekly plans start at [[price:week:1]] a month. No contract, cancel anytime. The first month is charged at sign up.]]

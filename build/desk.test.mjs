@@ -1815,7 +1815,8 @@ else {
     // Never outside the text hours: one that would land late goes the next morning.
     const azNow = new Date(Date.now() - 7 * 3600e3), H = azNow.getUTCHours();
     const azDay = (iso) => new Date(Date.parse(iso) - 7 * 3600e3);
-    if (H >= 2) {
+    // The delay is two hours. After 9 pm Arizona that delay lands after midnight, inside a window that opens at midnight, so this setup would not be "after hours".
+    if (H >= 2 && H <= 21) {
       env.SMS_HOURS = '0-' + H; // the hours closed at the top of this hour
       const lateC = await mk('rev-late@example.com', 'Lana Late', '6235550238', false);
       await call('/api/crew/done', 'POST', { stopId: await yard(lateC) }, tt);

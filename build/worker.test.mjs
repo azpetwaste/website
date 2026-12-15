@@ -1275,7 +1275,7 @@ env = Object.assign({}, baseEnv, { FIRST_VISIT_FROM: '2027-03-10' });
   ok('a sign up request (checkout closed) emails the office the same billing words', r.status === 200 && !!m && /Billing they saw: \$0 today\. Then \$115 a month starting Apr 10\.\n/.test(m.text), m && m.text);
   // A one time cleanup booked on the website (Joe, Nov 18, 2026): no card, the office gets the request and gives the price.
   { const o = await call('/api/request', 'POST', Object.assign({}, good, { plan: 'once', dogs: 2, email: 'once@example.com' })); const om = sent(/^One time cleanup request: Test Person/)[0];
-    ok('a one time cleanup request reaches the office with the starting price and no card', o.status === 200 && !!om && /One time cleanup, 2 dogs\. Starts at \$99, depending on job size\./.test(om.text) && /No card was taken/.test(om.text), om && om.text); }
+    ok('a one time cleanup request reaches the office at $30 an hour and takes no card', o.status === 200 && !!om && /One time cleanup, 2 dogs\. \$30 an hour\. Give them the price before the visit\./.test(om.text) && /No card was taken/.test(om.text) && !/\$99/.test(om.text), om && om.text); }
   // Just once also says when the yard was last cleaned (Joe, Nov 19, 2026: the form asks, since the price depends on the job).
   { const o = await call('/api/request', 'POST', Object.assign({}, good, { plan: 'once', dogs: 1, last: 'gt6', email: 'once2@example.com', name: 'Olive Once' })); const om = sent(/^One time cleanup request: Olive Once/)[0];
     const row = T.leads.filter((l) => l.name === 'Olive Once')[0];
