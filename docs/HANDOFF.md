@@ -114,3 +114,10 @@ Joe: remove the $99 one time price everywhere. One time cleanups are $30 an hour
 - Weekly $99 a month for 2 dogs is unchanged. The $60 overdue fee on a plan's first bill is unchanged.
 - **For the field app:** no crew screen, database or customer text change. The training video was not rebuilt.
 - **Not in this repo:** the Google profile and any ad that still says one time from $99. Joe changes those.
+
+## Dec 15, 2026, evening: the home page is rebuilt around an instant free quote (website, branch `claude/project-thread-ieqc09`, not live until Joe says)
+Joe: about five days with no booking, "I think we need to rethink this website", an instant free quote at the top that books right there, a shorter page, the truck link, the photo promise and before and after photos. His words and the rules are in `.claude/rules/public-site.md` under Dec 15, 2026.
+- Why the top of the page: the last paid sign up was Dec 9. Dec 11 and 12 had four people who filled in the whole form and left at the card (two of them had the $60 overdue yard fee on the first bill). GA4 on Dec 8 had 595 people on `/book` and 29 past its first screens.
+- `design/generator/main.tpl.html`, `parts.py` (`QUOTE`, `PF_TRUCK`, `PF_BA`, `OVERDUE_FEE` read from `worker.js`), `look.py` (`HOME2_CSS`), `src/runtime/apw.js` (`drawQuote`, and two tap events, `quote_dogs` and `quote_book`: GA4 by `gtag`, Meta `QuoteDogs` and `QuoteBook`, a dog count and a plan id only). `content/site/our-promise.html` has one new line.
+- New pictures: `static/assets/img/truck-link-sample-*.webp` (the truck link page with a made up visit, `docs/video/truck_still.mjs` retakes it) and `static/assets/img/photos/yard-before*`, `yard-after*` (Joe's photos).
+- **For the field app:** no server, database, crew app or customer text change. The home page now links to `/t/DEMO01` ("See a sample"), so more people will open the made up truck link. If the truck link changes its look, run `truck_still.mjs` again so the picture on the home page matches. The training video was not rebuilt: nothing a scooper or the office sees changed.

@@ -331,6 +331,143 @@ DZ_CSS = _min(r"""
 }
 """)
 
+# The home page as rebuilt on December 15, 2026 (Joe: "It just needs to be super simple: they land on mobile, and all of a
+# sudden, it's there... a form probably at the top", "the front page is just super long. If we can try and condense it").
+# The first screen is the instant free quote: one cream paper card, like the price card, on the header film. It is the one
+# solid thing on the film, because a form has to be easy to read. Under it the page has four pieces: how it works with the
+# proof (truck link, before and after, gate photo), Juan, the areas map and the questions, then the last call.
+# The markup is QUOTE, PF_TRUCK and PF_BA in parts.py and main.tpl.html. src/runtime/apw.js (drawQuote) shows the price.
+HOME2_CSS = _min(r"""
+/* the first screen: a small H1, then the quote */
+.apw .hero-q{padding-top:16px;padding-bottom:34px}
+.apw .hero-q .hero-h1{font-size:clamp(31px,9.3vw,44px);line-height:.95}
+.apw .hero-q .h1-b{margin-top:.5em;font-size:16px;line-height:1.25}
+.apw .hero-q .hero-cta{margin-top:10px}
+.apw .hero-q .hero-p{margin-top:14px;font-size:17px}
+.apw .qz{order:1;margin-top:14px;padding:16px 16px 18px;border-radius:14px;background:#F6F4EF;color:#0E1430;box-shadow:0 24px 44px -20px rgba(0,0,0,.7);scroll-margin-top:84px}
+.apw .qz [hidden]{display:none!important}
+.apw .qz-t{margin:0;font-family:var(--f-head);font-stretch:68%;font-weight:900;font-size:36px;letter-spacing:-.006em;line-height:.95;color:#0E1430}
+.apw .qz-s{margin:6px 0 0;font-size:16px;line-height:1.4;color:#3E4668}
+.apw .qz-q{margin:14px 0 0;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:20px;line-height:1.2;color:#0E1430}
+.apw .qz-dogs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.apw .qz-dogs3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.apw .qz-d{display:flex;align-items:center;justify-content:center;min-height:58px;padding:0 4px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:transparent;color:#0E1430;font-family:var(--f-head);font-stretch:80%;font-weight:850;font-size:28px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.apw .qz-dw{min-height:52px;font-size:19px;font-stretch:86%;font-weight:800}
+@media (hover:hover){.apw .qz-d:hover,.apw .qz-p:hover{border-color:#0E1430}}
+.apw .qz-d[aria-pressed="true"]{border-color:#FF4A1C;background:#FF4A1C}
+.apw .qz-d:focus-visible,.apw .qz-p:focus-visible{outline:3px solid #0E1430;outline-offset:2px}
+.apw .qz-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.apw .qz-p{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:64px;padding:9px 11px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:transparent;color:#0E1430;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.apw .qz-p b{font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:18px;line-height:1.1}
+.apw .qz-p span{font-size:15px;line-height:1.2;color:#3E4668}
+.apw .qz-p i{font-style:normal;font-stretch:88%;font-weight:700;font-size:15px;line-height:1.2;color:#B02A08}
+.apw .qz-p[aria-pressed="true"]{border-color:#FF4A1C;background:rgba(255,74,28,.13);box-shadow:inset 0 0 0 1px #FF4A1C}
+.apw .qz-p[aria-pressed="true"] span{color:#0E1430}
+.apw .qz-out{margin-top:14px;padding-top:12px;border-top:2px solid #0E1430}
+.apw .qz-yp{margin:0;font-size:16px;font-weight:700;line-height:1.2;color:#3E4668}
+.apw .qz-price{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}
+.apw .qz-price b{font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:64px;letter-spacing:-.01em;line-height:.86;color:#0E1430}
+.apw .qz-price span{font-size:18px;line-height:1.1;color:#3E4668}
+.apw .qz-what{margin:6px 0 0;font-size:16px;line-height:1.4;color:#3E4668}
+.apw .qz-yes{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none}
+.apw .qz-yes li{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:700;line-height:1.2;color:#0E1430}
+.apw .qz-yes li::marker{content:none}
+.apw .qz-yes svg{flex:0 0 auto;color:#1E7A52}
+.apw .hero-hv .qz .btn-dot{margin-top:14px;background:#FF4A1C;border-color:#FF4A1C;border-width:2px;color:#0E1430;text-decoration:none}
+.apw .hero-hv .qz .btn-dot:not(:disabled):hover{background:#FF6B42;border-color:#FF6B42;color:#0E1430}
+.apw .qz .btn-dot:focus-visible{outline-color:#0E1430}
+.apw .qz-fine{margin:10px 0 0;font-size:15px;line-height:1.45;color:#3E4668}
+.apw .qz-fine a{display:inline-flex;align-items:center;min-height:44px;color:#0E1430;font-weight:700}
+@media (max-width:359px){
+.apw .qz{padding:14px 12px 16px}
+.apw .qz-t{font-size:32px}
+.apw .qz-p{padding:9px 8px}
+.apw .qz-p b{font-size:17px}
+.apw .qz-dw{font-size:17px}
+}
+/* how it works, with the proof beside each step: the truck link and the gate photo sit to the right of their words, the before and after pair under its words */
+.apw .pf>li{grid-template-columns:34px minmax(0,1fr);column-gap:10px;padding:18px 0 20px}
+.apw .pf>li::before{font-size:46px}
+.apw .pf h3{font-size:22px}
+.apw .pf p{margin-top:6px;font-size:16px}
+.apw .pf .pf-t .tl{margin-top:2px;font-size:16px}
+.apw .pf>li.pf-side{grid-template-columns:34px minmax(0,1fr) 130px}
+.apw .pf>li>.pf-ph{grid-column:3;grid-row:1;align-self:start;margin:2px 0 0}
+.apw .pf>li>.pf-ba{grid-column:2;margin:12px 0 0}
+.apw .pf-phone{padding:4px;border-radius:20px;background:#FF4A1C}
+.apw .pf-phone img{display:block;width:100%;height:auto;border-radius:16px;background:#0A0F24}
+.apw .pf-ba2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:520px}
+.apw .pf-b{position:relative}
+.apw .pf-b img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#141D3D}
+.apw .pf-b span{position:absolute;left:7px;top:7px;padding:5px 9px 4px;border-radius:6px;background:#0A0F24;color:#F6F4EF;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:15px;line-height:1.1}
+.apw .pf-b:last-child span{background:#FF4A1C;color:#0E1430}
+.apw .pf-ba figcaption,.apw .pf-gate figcaption{margin-top:8px;font-size:15px;line-height:1.35;color:var(--mute)}
+.apw .pf-gate{padding:4px 6px 0 0}
+.apw .pf-pr{padding:6px 6px 0;transform:rotate(2deg)}
+.apw .pf-pr img{aspect-ratio:1/1}
+.apw .pf-pr .stamp{right:-8px;bottom:30px;padding:2px;border-width:2px;border-radius:7px;font-size:11.5px}
+.apw .pf-pr .stamp>span{padding:4px 6px 3px;border-radius:4px}
+.apw .pf-pr p.print-c{padding:6px 1px 7px}
+.apw .pf-pr .print-c b{font-size:11.5px;white-space:nowrap}
+.apw .pf-pr .print-c span{display:none}
+.apw .pf-gate figcaption{margin-top:12px}
+.apw .pf-c{display:flex;flex-direction:column;gap:6px;margin-top:22px}
+.apw .pf-c .btn{text-decoration:none}
+.apw .pf-reel{display:none}
+.apw #how .how-g{gap:22px}
+.apw #how .how-r .tl{margin-top:0}
+.apw #how .pf .pf-t .tl{margin-top:2px}
+@media (max-width:359px){
+.apw .pf>li.pf-side{grid-template-columns:30px minmax(0,1fr) 108px}
+.apw .pf>li{grid-template-columns:30px minmax(0,1fr)}
+.apw .pf h3{font-size:20px}
+}
+/* Juan and the map, shorter on a phone */
+@media (max-width:699px){
+.apw .own-s{grid-template-columns:132px minmax(0,1fr);column-gap:16px;row-gap:0;align-items:start}
+.apw .own-s .own-t{display:contents}
+.apw .own-s .own-t .h2{grid-column:1 / -1;grid-row:1;margin-bottom:18px;font-size:clamp(34px,9.6vw,42px)}
+.apw .own-s .own-ph{grid-column:1;grid-row:2 / span 2;padding:6px 6px 0}
+.apw .own-s .own-ph.pho-pr figcaption{padding:7px 1px 8px;font-size:15px;line-height:1.15}
+.apw .own-s .own-t p{grid-column:2;grid-row:2;margin:0;font-size:17px;line-height:1.5;color:var(--ink)}
+.apw .own-s .own-t .tl{grid-column:2;grid-row:3;margin-top:6px}
+}
+.apw .wh-s2 .wh-c .tl{margin-top:4px}
+@media (min-width:700px){
+.apw .qz{max-width:520px;padding:24px 24px 26px}
+.apw .hero-q .hero-h1{font-size:54px}
+.apw .hero-q .h1-b{font-size:20px}
+.apw .pf>li{grid-template-columns:56px minmax(0,1fr);column-gap:14px;padding:22px 0 26px}
+.apw .pf>li::before{font-size:68px}
+.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 200px;column-gap:18px}
+.apw .pf h3{font-size:26px}
+.apw .pf p{font-size:17px}
+.apw .pf-pr{padding:10px 10px 0}
+.apw .pf-pr .stamp{right:-12px;bottom:44px;padding:3px;border-width:2.5px;font-size:15px}
+.apw .pf-pr p.print-c{padding:8px 2px 10px}
+.apw .pf-pr .print-c b{font-size:14px}
+.apw .pf-c{flex-direction:row;align-items:center;gap:8px 26px;flex-wrap:wrap}
+.apw .pf-c .btn{display:inline-flex;width:auto;min-width:280px}
+}
+@media (min-width:1024px){
+.apw .hero-q{padding-top:clamp(40px,6vh,80px);padding-bottom:clamp(56px,9vh,104px)}
+.apw .hero-q .hero-g{grid-template-columns:minmax(0,1fr) minmax(0,460px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:64px;align-content:center}
+.apw .hero-q .hero-h1{font-size:clamp(64px,6.3vw,96px);line-height:.92}
+.apw .hero-q .h1-b{font-size:.3em;line-height:1.15}
+.apw .hero-q .qz{grid-area:q;align-self:center;max-width:none;margin-top:0;padding:28px 28px 30px}
+.apw .hero-q .hero-p{margin-top:26px;font-size:20px}
+.apw .hero-q .hero-cta{margin-top:18px}
+.apw .qz-t{font-size:44px}
+.apw .qz-s{font-size:17px}
+.apw .pf-reel{display:block}
+.apw #how .how-g{gap:0}
+}
+@media (prefers-reduced-motion:no-preference){
+.apw .qz-res{animation:qz-in .22s ease-out}
+}
+@keyframes qz-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+""")
+
 PAGE_CSS = HDR_CSS + _min(r"""
 .apw .pg{position:relative;background:var(--bg);overflow-x:clip}
 .apw .in{width:100%;max-width:600px;margin-left:auto;margin-right:auto}

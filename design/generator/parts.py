@@ -362,6 +362,81 @@ CTA_PRICE = '<b>%s</b> a month for 2 dogs. <span>Billed once a month.</span>' % 
 PRICE_MORE = ('<div class="pr-x"><p class="pr-once"><strong>Need one cleanup?</strong> A <a href="/one-time-dog-poop-cleanup/">one time cleanup</a> is %s an hour.</p>'
               '<div class="pr-xl"><a href="Booking.dc.html?plan=once" class="tl">Request one cleanup</a><a href="Pricing.dc.html" class="tl">See every price</a></div></div>' % usd(PRICES['once']))
 
+# ---------- the instant free quote at the top of the home page (Joe, Dec 15, 2026) ----------
+# Joe: "Maybe have an instant quote form where they fill out their information, and right then and there, they book...
+# It asks how many dogs... State 'instant free quote,' and let them know: 'This is your pricing. Pay now, no hidden fees,
+# no travel fees. Price is what you get.'" It is plain HTML like the price card: the price table rides along in data-qz
+# (the numbers from src/prices.json), and a few lines in src/runtime/apw.js (drawQuote) show the price when a dog count is
+# tapped. Nothing shows a price until then. Book now carries the dogs and the plan into sign up (/book/?dogs=2&plan=week),
+# which opens on this page as the sign up sheet. The four choices are the ones on the sign up form, in Joe's words and order.
+# The one time fee for a yard that has gone over a month with no cleanup is the server's number (OVERDUE_FEE_CENTS in
+# src/worker/worker.js): the quote says it, so "no hidden fees" stays true.
+import re as _re
+_fee = _re.search(r'OVERDUE_FEE_CENTS = (\d+);', open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..', 'src', 'worker', 'worker.js'), encoding='utf8').read())
+if not _fee:
+    raise SystemExit('OVERDUE_FEE_CENTS not found in src/worker/worker.js')
+OVERDUE_FEE = int(_fee.group(1)) // 100
+QZ_PLANS = (('twice', 'Twice weekly'), ('week', 'Weekly'), ('eow', 'Every other week'), ('once', 'Just once'))
+_QZ_CK = ICON_CHECK.replace('width="16" height="16"', 'width="18" height="18"')
+
+
+def _qz_plan(plan, name, dogs=2):
+    price = ('%s an hour' % usd(PRICES['once'])) if plan == 'once' else ('%s a month' % usd(month(plan, dogs)))
+    return ('<button type="button" class="qz-p" data-qz-plan="%s" aria-pressed="%s"><b>%s</b><span data-qz-mo="%s">%s</span>%s</button>' % (
+        plan, 'true' if plan == 'week' else 'false', name, plan, price, '<i>Recommended</i>' if plan == 'week' else ''))
+
+
+QUOTE = (
+    '<div class="qz" id="quote" data-qz=\'' + _json.dumps(dict({k: PRICES['month'][k] for k in PLAN_IDS}, once=PRICES['once']), separators=(',', ':')) + '\' data-qz-n="0" data-qz-pl="week">'
+    '<h2 class="qz-t">Instant free quote</h2>'
+    '<p class="qz-s">Tap how many dogs you have. See your price right away.</p>'
+    '<p class="qz-q" id="qz-q1">How many dogs?</p>'
+    '<div class="qz-dogs" role="group" aria-labelledby="qz-q1">'
+    + ''.join('<button type="button" class="qz-d" data-qz-dogs="%d" aria-pressed="false" aria-label="%s">%d</button>' % (n, '1 dog' if n == 1 else '%d dogs' % n, n) for n in (1, 2, 3)) +
+    '<button type="button" class="qz-d" data-qz-dogs="more" aria-pressed="false" aria-label="4 dogs or more">4+</button>'
+    '</div>'
+    '<div class="qz-more" data-qz-more hidden>'
+    '<p class="qz-q" id="qz-q1b">How many is that?</p>'
+    '<div class="qz-dogs qz-dogs3" role="group" aria-labelledby="qz-q1b">'
+    + ''.join('<button type="button" class="qz-d qz-dw" data-qz-dogs="%d" aria-pressed="false">%d dogs</button>' % (n, n) for n in (4, 5, 6)) +
+    '</div>'
+    '<p class="qz-fine">More than 6 dogs? <a href="sms:+16233096104">Text us.</a></p>'
+    '</div>'
+    '<div class="qz-res" data-qz-res hidden>'
+    '<p class="qz-q" id="qz-q2">How often?</p>'
+    '<div class="qz-plans" role="group" aria-labelledby="qz-q2">' + ''.join(_qz_plan(k, n) for k, n in QZ_PLANS) + '</div>'
+    '<div class="qz-out" aria-live="polite">'
+    '<p class="qz-yp">Your price</p>'
+    '<p class="qz-price"><b data-qz-price>%s</b> <span data-qz-per>a month</span></p>'
+    '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>We tell you the price before we come.</span></p>'
+    '</div>'
+    '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li></ul>'
+    '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Request my cleanup</span></a>'
+    '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked. Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.</p>'
+    '<p class="qz-fine" data-qz-for="once" hidden>No card needed. We text or call you with the price first.</p>'
+    '</div>'
+    '</div>') % (usd(month('week', 2)), usd(OVERDUE_FEE))
+
+# ---------- How it works on the home page: four steps, three of them with proof (Joe, Dec 15, 2026) ----------
+# Joe: "Maybe we show something about the truck going to their house. We have a tracker that shows that", "They get a photo
+# after every visit, or that visit's free", "We need some before-and-after pictures. I have some of those." The truck picture
+# is our real truck link with a made up visit (docs/video/truck_still.mjs makes it). The yard photos are Joe's own, one
+# rock side yard before and after one cleanup (Dec 15, 2026), cut to squares in static/assets/img/photos/yard-*.
+def _sq(name, alt, sizes):
+    return ('<img src="/assets/img/photos/%s.jpg" srcset="%s" sizes="%s" width="720" height="720" loading="lazy" decoding="async" alt="%s">' % (
+        name, ', '.join('/assets/img/photos/%s-%d.webp %dw' % (name, w, w) for w in (360, 540, 720)), sizes, alt))
+
+
+_BA_SIZES = '(min-width: 600px) 250px, 38vw'
+PF_TRUCK = ('<figure class="pf-ph pf-phone"><img src="/assets/img/truck-link-sample-520.webp" '
+            'srcset="/assets/img/truck-link-sample-260.webp 260w, /assets/img/truck-link-sample-520.webp 520w, /assets/img/truck-link-sample-780.webp 780w" '
+            'sizes="(min-width: 700px) 200px, 130px" width="780" height="1220" loading="lazy" decoding="async" '
+            'alt="A sample of our truck link on a phone: a map with our truck on the way to a home, 8 minutes away"></figure>')
+PF_BA = ('<figure class="pf-ba"><div class="pf-ba2">'
+         '<div class="pf-b">' + _sq('yard-before', 'Before: a rock side yard with dog poop all over it', _BA_SIZES) + '<span>Before</span></div>'
+         '<div class="pf-b">' + _sq('yard-after', 'After: the same rock side yard with every pile picked up', _BA_SIZES) + '<span>After</span></div>'
+         '</div><figcaption>A real yard we cleaned.</figcaption></figure>')
+
 # Every price in plain lines, for /pricing/, Terms and llms.txt. The weekly plan has its own price for each number of dogs.
 def price_lines():
     w = PRICES['month']['week']
@@ -631,6 +706,7 @@ PHOTO_BAND = ('<section class="band" aria-label="Photos of our work">\n  <ul cla
 # How the files are made: docs/video/README.md.
 REEL_CSS = look.REEL_CSS
 HV_CSS = look.HV_CSS
+HOME2_CSS = look.HOME2_CSS  # the home page as rebuilt on Dec 15, 2026: the instant quote and the proof steps
 REEL_END = '2026-12-01T06:59:59Z'  # the sale ends. Same moment as DEAL_END in build/build.mjs and END in src/runtime/reel.js
 _RL_PLAY = '<path d="M8 5v14l11-7z" fill="currentColor"></path>'
 _RL_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"></path>'
