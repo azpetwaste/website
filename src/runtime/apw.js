@@ -122,13 +122,17 @@
   // to GA4, so a plain dataLayer event would never arrive). Meta gets custom events (MyHome, MyCommunity, CityPick,
   // MyHomeAuto). Only the city name or where the tap was: never a name, email, phone, address or gate code. The sign up
   // and booking events above are not touched.
-  var UI = { my_home: 'MyHome', my_community: 'MyCommunity', city_pick: 'CityPick', my_home_auto: 'MyHomeAuto' };
+  // The instant quote on the home page (Joe, Dec 15, 2026) adds quote_dogs (the first tap on a dog count) and quote_book
+  // (Book now on the quote). They carry the dog count and the plan id, nothing about the person.
+  var UI = { my_home: 'MyHome', my_community: 'MyCommunity', city_pick: 'CityPick', my_home_auto: 'MyHomeAuto', quote_dogs: 'QuoteDogs', quote_book: 'QuoteBook' };
   APW.trackUi = function (name, d) {
     if (!TRACK_ON || !UI[name]) return;
     d = d || {};
     var p = {};
     if (d.city && /^[a-z]{3,20}$/.test(d.city)) p.city = d.city;
     if (d.source && /^[a-z]{3,20}$/.test(d.source)) p.via = d.source;
+    if (d.dogs >= 1 && d.dogs <= 6) p.dogs = Math.floor(d.dogs);
+    if (/^(week|twice|eow|once)$/.test(d.plan || '')) p.plan = d.plan;
     var id = APW.eventId(name);
     try {
       if (typeof window.gtag === 'function') window.gtag('event', name, p);
@@ -433,6 +437,68 @@
     var n = parseInt(card.getAttribute('data-rc-n'), 10) || 2;
     var next = Math.max(1, Math.min(6, n + (parseInt(b.getAttribute('data-rc-step'), 10) || 0)));
     if (next !== n) drawCard(card, next);
+  });
+
+  /* ---------- the instant free quote: tap a dog count and the price shows (home page, Joe, Dec 15, 2026) ---------- */
+  // The quote (QUOTE in design/generator/parts.py) is plain HTML. Its price table rides along in data-qz: the numbers
+  // from src/prices.json. Nothing shows a price until a dog count is tapped. Then the four choices show their price for
+  // that many dogs, Weekly is picked to start, and Book now carries the dogs and the plan into sign up
+  // (/book/?dogs=2&plan=week), which the click handler above opens as the sign up sheet. The count and the plan live
+  // on the quote itself (data-qz-n, data-qz-pl), like the price card.
+  function drawQuote(q) {
+    var t;
+    try { t = JSON.parse(q.getAttribute('data-qz')); } catch (err) { return; }
+    var n = parseInt(q.getAttribute('data-qz-n'), 10) || 0, plan = q.getAttribute('data-qz-pl') || 'week';
+    if (!(n >= 1 && n <= 6) || !t[plan]) return;
+    var once = plan === 'once', each = function (sel, f) { Array.prototype.forEach.call(q.querySelectorAll(sel), f); };
+    each('[data-qz-dogs]', function (b) {
+      var v = b.getAttribute('data-qz-dogs');
+      b.setAttribute('aria-pressed', (v === 'more' ? n >= 4 : parseInt(v, 10) === n) ? 'true' : 'false');
+    });
+    var more = q.querySelector('[data-qz-more]');
+    if (more) more.hidden = n < 4;
+    ['week', 'twice', 'eow'].forEach(function (k) {
+      var el = q.querySelector('[data-qz-mo="' + k + '"]');
+      if (el && t[k] && t[k][n - 1]) el.textContent = '$' + t[k][n - 1] + ' a month';
+    });
+    var name = '';
+    each('[data-qz-plan]', function (b) {
+      var on = b.getAttribute('data-qz-plan') === plan;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on && b.firstElementChild) name = b.firstElementChild.textContent;
+    });
+    var price = q.querySelector('[data-qz-price]'), per = q.querySelector('[data-qz-per]'), what = q.querySelector('[data-qz-what]');
+    if (price) price.textContent = '$' + (once ? t.once : t[plan][n - 1]);
+    if (per) per.textContent = once ? 'an hour' : 'a month';
+    if (what) what.textContent = name + ', ' + (n === 1 ? '1 dog' : n + ' dogs') + '.';
+    each('[data-qz-for]', function (el) { el.hidden = (el.getAttribute('data-qz-for') === 'once') !== once; });
+    var book = q.querySelector('[data-qz-book]');
+    if (book) book.setAttribute('href', '/book/?dogs=' + n + '&plan=' + plan);
+    each('[data-qz-res]', function (el) { el.hidden = false; });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-qz-dogs],[data-qz-plan],[data-qz-book]');
+    var q = b && b.closest('[data-qz]');
+    if (!q) return;
+    var n = parseInt(q.getAttribute('data-qz-n'), 10) || 0, plan = q.getAttribute('data-qz-pl') || 'week';
+    if (b.hasAttribute('data-qz-book')) { APW.trackUi('quote_book', { dogs: n, plan: plan }); return; }
+    if (b.hasAttribute('data-qz-plan')) { q.setAttribute('data-qz-pl', b.getAttribute('data-qz-plan')); drawQuote(q); return; }
+    var v = b.getAttribute('data-qz-dogs'), first = !n;
+    // 4+ opens "How many is that?" with 4 dogs picked to start, the same as the sign up form.
+    q.setAttribute('data-qz-n', v === 'more' ? String(n >= 4 ? n : 4) : v);
+    drawQuote(q);
+    if (!first) return;
+    APW.trackUi('quote_dogs', { dogs: parseInt(q.getAttribute('data-qz-n'), 10) });
+    // The price and Book now have just opened under the dog buttons. Bring them onto the screen, and move the page no
+    // more than that takes: far enough to show the whole card, but never so far that "How many dogs?" goes under the top bar.
+    var top = q.querySelector('.qz-q'), hdr = document.querySelector('.hdr');
+    var need = q.getBoundingClientRect().bottom + 12 - window.innerHeight;
+    var room = top ? top.getBoundingClientRect().top - (hdr ? hdr.offsetHeight : 0) - 10 : 0;
+    var by = Math.min(need, room);
+    if (by > 4) {
+      var y = window.pageYOffset + by, calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { window.scrollTo({ top: y, behavior: calm ? 'auto' : 'smooth' }); } catch (err) { window.scrollTo(0, y); }
+    }
   });
 
   /* ---------- start ---------- */

@@ -15,6 +15,7 @@
 @@PAGE_CSS@@
 @@REEL_CSS@@
 @@HV_CSS@@
+@@HOME2_CSS@@
 </style>
 </helmet>
 <div class="apw {{ themeClass }}" style="min-height: 100%; background: var(--bg); color: var(--ink);">
@@ -22,119 +23,104 @@
 
 @@HEADER_MAIN@@
 
-<section class="hero hero-hv">
+<section class="hero hero-hv hero-q">
   <div class="hv" data-hv data-wide="/assets/video/header-wide-v1.mp4" data-tall="/assets/video/header-tall-v1.mp4"><picture><source media="(max-width: 699px) and (orientation: portrait)" srcset="/assets/video/header-tall.webp" type="image/webp" width="540" height="864"><img class="hv-po" src="/assets/video/header-wide.webp" width="1280" height="720" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="in hero-g">
   <h1 class="h1 hero-h1"><span class="h1-a">Dog Poop <span class="nb">Pickup Service</span></span> <span class="h1-b">in Buckeye, Goodyear, Litchfield Park and Citrus Park, AZ</span></h1>
-  <p class="hero-p">We pick up the dog poop in your yard every week and haul it away. You get a photo of your shut gate after every visit.</p>
+  @@QUOTE@@
   <div class="hero-cta">
-    <a href="Booking.dc.html" class="btn btn-dot">[[bf:Start your free month||Book now]]</a>
     <p class="hero-call"><a href="tel:+16233096104">Call</a> or <a href="sms:+16233096104">text</a> <b>623.309.6104</b></p>
   </div>
   <p class="hero-sm">@@COVERED@@ @@NO_CONTRACT@@</p>
   <!--REVIEWS-->
+  <p class="hero-p">We pick up the dog poop in your yard every week and haul it away. You get a photo of your shut gate after every visit, or that visit is free.</p>
   </div>
   <button type="button" class="hv-pp" aria-label="Pause the video" hidden><svg class="hv-i1" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg><svg class="hv-i2" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button>
 </section>
 @@TICKER@@
 <div class="seals seals-m"><!--MEMBERS_TOP--></div>
 
-<section id="proof" class="promise">
-  <div class="in promise-g">
-  <h2 class="promise-h">A photo of your latched gate after every visit</h2>
-  <div class="promise-t">
-    <p>We send you a photo of your shut, latched gate after every visit.</p>
-    <a href="/our-promise/" class="tl">Read our promise</a>
-  </div>
-  <figure class="promise-ph">
-    <div class="print promise-pr">
-      <img src="/_blob/5eaa35b6f87df2e6c7c19d16e9370468" srcset="/assets/img/gate-latched-close-480.webp 480w, /assets/img/gate-latched-close-720.webp 720w, /assets/img/gate-latched-close-1000.webp 1000w" sizes="(min-width: 1024px) 400px, (min-width: 480px) 380px, 84vw" width="1000" height="1000" loading="lazy" decoding="async" alt="A sample gate photo: a wood and black steel side gate shut between two block posts, with the latch closed">
-      <span class="stamp" aria-hidden="true"><span>Gate latched <i>10:19 AM</i></span></span>
-      <p class="print-c" aria-hidden="true"><b>Tue 10:19 AM</b><span>Arizona Pet Waste</span></p>
-    </div>
-    <figcaption>This is the kind of photo you get.</figcaption>
-  </figure>
-  </div>
-</section>
-
-<section id="prices" class="sec">
-  <div class="in prw">
-  <div class="shd prw-h">
-    <h2 class="h2">Dog poop pickup prices</h2>
-    <p class="lead">Tell us how many dogs you have. Your price shows right away.</p>
-  </div>
-  <div class="prw-c">
-    @@PRICE_CARD@@
-  </div>
-  @@PRICE_MORE@@
-  </div>
-</section>
-
 <section id="how" class="sec">
   <div class="in how-g">
   <div class="how-l">
     <h2 class="h2">How our dog poop pickup works</h2>
-    <p class="lead">Three easy steps.</p>
-    <div class="how-v">
+    <p class="lead">You see every visit. Here is how.</p>
+    <div class="how-v pf-reel">
     @@REEL@@
-    <p class="how-cap">Real video of us at work in a real yard.[[bf: The free month is our Black Friday sale. It ends November 30. No long term contract.||]]</p>
+    <p class="how-cap">Real video of us at work in a real yard.</p>
     </div>
   </div>
   <div class="how-r">
-  <ol class="steps">
+  <ol class="steps pf">
     <li>
-      <div>
+      <div class="pf-t">
         <h3>We text you the night before</h3>
         <p>You get an arrival window for your visit.</p>
       </div>
     </li>
+    <li class="pf-side">
+      <div class="pf-t">
+        <h3>You watch our truck come to your house</h3>
+        <p>On visit day you see our truck on a map. You know when we will get there.</p>
+        <a href="/t/DEMO01" class="tl">See a sample</a>
+      </div>
+      @@PF_TRUCK@@
+    </li>
     <li>
-      <div>
+      <div class="pf-t">
         <h3>We pick up every pile and haul it away</h3>
         <p>We rake rock yards. We spray deodorizer for free.</p>
       </div>
+      @@PF_BA@@
     </li>
-    <li>
-      <div>
-        <h3>You get a photo of your shut gate</h3>
+    <li id="proof" class="pf-side">
+      <div class="pf-t">
+        <h3>You get a photo of your shut gate, or that visit is free</h3>
         <p>We latch the gate and pull on it to be sure. Then we send you the photo.</p>
+        <a href="/our-promise/" class="tl">Read our promise</a>
       </div>
+      <figure class="pf-ph pf-gate">
+        <div class="print pf-pr">
+          <img src="/_blob/5eaa35b6f87df2e6c7c19d16e9370468" srcset="/assets/img/gate-latched-close-480.webp 480w, /assets/img/gate-latched-close-720.webp 720w, /assets/img/gate-latched-close-1000.webp 1000w" sizes="(min-width: 700px) 220px, 130px" width="1000" height="1000" loading="lazy" decoding="async" alt="A sample gate photo: a wood and black steel side gate shut between two block posts, with the latch closed">
+          <span class="stamp" aria-hidden="true"><span>Gate latched <i>10:19 AM</i></span></span>
+          <p class="print-c" aria-hidden="true"><b>Tue 10:19 AM</b><span>Arizona Pet Waste</span></p>
+        </div>
+        <figcaption>A sample photo.</figcaption>
+      </figure>
     </li>
   </ol>
-  <a href="HowItWorks.dc.html" class="tl">See every step</a>
+  <div class="pf-c">
+    <a href="#quote" class="btn btn-dot">Get my instant quote</a>
+    <a href="HowItWorks.dc.html" class="tl">See every step</a>
+  </div>
   </div>
   </div>
 </section>
 
 <section id="owner" class="sec">
-  <div class="in own">
+  <div class="in own own-s">
   <figure class="pho pho-pr own-ph">@@PH_OWNER@@<figcaption>Juan Gonzalez, owner</figcaption></figure>
   <div class="own-t">
     <h2 class="h2">Meet Juan, the owner</h2>
-    <p>Juan Gonzalez owns Arizona Pet Waste. He lives in Verrado with his wife and their six kids.</p>
-    <p>When you sign up, you help a local family.</p>
+    <p>Juan Gonzalez owns Arizona Pet Waste. He lives in Verrado with his wife and their six kids. When you sign up, you help a local family.</p>
     <a href="About.dc.html" class="tl">Read Juan’s story</a>
   </div>
   </div>
 </section>
 
 <section id="where" class="sec">
-  <div class="in wh">
+  <div class="in wh wh-s2">
   <div class="wh-h">
     <h2 class="h2">Areas we serve in the West Valley, AZ</h2>
-    <p class="lead">We pick up dog poop at every home in Buckeye, Goodyear, Litchfield Park, Citrus Park and Waddell. Tap a town to see it on the map.</p>
+    <p class="lead">We pick up dog poop at every home in Buckeye, Goodyear, Litchfield Park, Citrus Park and Waddell.</p>
   </div>
   <div class="map">
 @@MAP@@
   </div>
   <div class="wh-c">
-@@MAP_CHIPS@@
   @@MAP_KEY@@
-  <a href="AreasWeServe.dc.html" class="tl">See every area and ZIP code we serve</a>
   <p class="wh-t">Read about your town: <a href="CityBuckeye.dc.html">Buckeye</a>, <a href="CityGoodyear.dc.html">Goodyear</a>, <a href="CityLitchfieldPark.dc.html">Litchfield Park</a>, <a href="CityCitrusPark.dc.html">Citrus Park</a> and <a href="CityWaddell.dc.html">Waddell</a>.</p>
-  </div>
-  <div class="wh-s">
-  @@SOON_NOTE@@
+  <a href="AreasWeServe.dc.html" class="tl">See every area and ZIP code we serve</a>
   </div>
   </div>
 </section>
@@ -182,7 +168,7 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    // The price card keeps its own dog count (priceCard in src/runtime/apw.js), and its Book now link carries it into sign up.
+    // The instant quote keeps its own dog count and plan (drawQuote in src/runtime/apw.js), and its Book now link carries both into sign up.
     this.state = { dark: this._themeFromProps(), zip: '', zipChecked: false, area: '', menu: false };
   }
   componentDidMount() {
