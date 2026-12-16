@@ -344,51 +344,70 @@ HOME2_CSS = _min(r"""
 .apw .hero-q .h1-b{margin-top:.5em;font-size:16px;line-height:1.25}
 .apw .hero-q .hero-cta{margin-top:10px}
 .apw .hero-q .hero-p{margin-top:14px;font-size:17px}
-.apw .qz{order:1;margin-top:14px;padding:16px 16px 18px;border-radius:14px;background:#F6F4EF;color:#0E1430;box-shadow:0 24px 44px -20px rgba(0,0,0,.7);scroll-margin-top:84px}
+.apw .qz{order:1;margin-top:14px;padding:16px 16px 16px;border-radius:16px;background:#F6F4EF;color:#0E1430;box-shadow:0 24px 44px -20px rgba(0,0,0,.7);scroll-margin-top:84px}
 .apw .qz [hidden]{display:none!important}
 .apw .qz-t{margin:0;font-family:var(--f-head);font-stretch:68%;font-weight:900;font-size:36px;letter-spacing:-.006em;line-height:.95;color:#0E1430}
 .apw .qz-s{margin:6px 0 0;font-size:16px;line-height:1.4;color:#3E4668}
 .apw .qz-q{margin:14px 0 0;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:20px;line-height:1.2;color:#0E1430}
 .apw .qz-dogs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 .apw .qz-dogs3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.apw .qz-d{display:flex;align-items:center;justify-content:center;min-height:58px;padding:0 4px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:transparent;color:#0E1430;font-family:var(--f-head);font-stretch:80%;font-weight:850;font-size:28px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.apw .qz-d{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 4px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:#FFFFFF;color:#0E1430;font-family:var(--f-head);font-stretch:80%;font-weight:850;font-size:28px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .apw .qz-dw{min-height:52px;font-size:19px;font-stretch:86%;font-weight:800}
 @media (hover:hover){.apw .qz-d:hover,.apw .qz-p:hover{border-color:#0E1430}}
 .apw .qz-d[aria-pressed="true"]{border-color:#FF4A1C;background:#FF4A1C}
 .apw .qz-d:focus-visible,.apw .qz-p:focus-visible{outline:3px solid #0E1430;outline-offset:2px}
-.apw .qz-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.apw .qz-p{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:64px;padding:9px 11px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:transparent;color:#0E1430;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* How often: one choice on each row, the name on the left and its price on the right, like the plan pickers people know from their phone */
+.apw .qz-plans{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+.apw .qz-p{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:48px;padding:4px 12px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:#FFFFFF;color:#0E1430;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.apw .qz-p::before{content:"";box-sizing:border-box;width:20px;height:20px;border:2px solid rgba(14,20,48,.5);border-radius:50%;background:#FFFFFF}
 .apw .qz-p b{font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:18px;line-height:1.1}
-.apw .qz-p span{font-size:15px;line-height:1.2;color:#3E4668}
-.apw .qz-p i{font-style:normal;font-stretch:88%;font-weight:700;font-size:15px;line-height:1.2;color:#B02A08}
-.apw .qz-p[aria-pressed="true"]{border-color:#FF4A1C;background:rgba(255,74,28,.13);box-shadow:inset 0 0 0 1px #FF4A1C}
+.apw .qz-p span{font-size:16px;font-weight:600;line-height:1.2;color:#3E4668;white-space:nowrap}
+.apw .qz-p i{position:absolute;right:10px;top:-13px;padding:4px 8px 3px;border-radius:6px;background:#FF4A1C;color:#0E1430;font-family:var(--f-head);font-style:normal;font-stretch:84%;font-weight:800;font-size:15px;line-height:1.1}
+.apw .qz-rec{margin-top:6px}
+.apw .qz-p[aria-pressed="true"]{border-color:#FF4A1C;background:#FFF0EA;box-shadow:inset 0 0 0 1px #FF4A1C}
+.apw .qz-p[aria-pressed="true"]::before{border:6px solid #FF4A1C;background:#0E1430}
 .apw .qz-p[aria-pressed="true"] span{color:#0E1430}
-.apw .qz-out{margin-top:14px;padding-top:12px;border-top:2px solid #0E1430}
-.apw .qz-yp{margin:0;font-size:16px;font-weight:700;line-height:1.2;color:#3E4668}
-.apw .qz-price{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}
-.apw .qz-price b{font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:64px;letter-spacing:-.01em;line-height:.86;color:#0E1430}
-.apw .qz-price span{font-size:18px;line-height:1.1;color:#3E4668}
-.apw .qz-what{margin:6px 0 0;font-size:16px;line-height:1.4;color:#3E4668}
-.apw .qz-yes{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none}
-.apw .qz-yes li{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:700;line-height:1.2;color:#0E1430}
+/* Your price: the one navy block on the card, with the one orange button in it */
+.apw .qz-tot{margin-top:14px;padding:14px 14px 14px;border-radius:12px;background:#0E1430;color:#F6F4EF}
+.apw .qz-yp{margin:0;font-size:16px;font-weight:700;line-height:1.2;color:#AEB5D8}
+.apw .qz-price{display:flex;align-items:baseline;gap:8px;margin:5px 0 0}
+.apw .qz-price b{font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:64px;letter-spacing:-.01em;line-height:.86;color:#F6F4EF}
+.apw .qz-price span{font-size:18px;line-height:1.1;color:#E3E7F6}
+.apw .qz-what{margin:7px 0 0;font-size:16px;line-height:1.4;color:#E3E7F6}
+.apw .hero-hv .qz .btn-dot{margin-top:12px;background:#FF4A1C;border-color:#FF4A1C;border-width:2px;color:#0E1430;text-decoration:none}
+.apw .hero-hv .qz .btn-dot:not(:disabled):hover{background:#FF6B42;border-color:#FF6B42;color:#0E1430}
+.apw .qz .btn-dot:focus-visible{outline-color:#F6F4EF}
+/* no hidden fees, no travel fees, no contract, cancel anytime: on the card from the start, two by two */
+.apw .qz-yes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin:14px 2px 0;padding:0;list-style:none}
+.apw .qz-yes li{display:flex;align-items:center;gap:6px;font-family:var(--f-head);font-stretch:86%;font-weight:750;font-size:16px;line-height:1.2;color:#0E1430;white-space:nowrap}
 .apw .qz-yes li::marker{content:none}
 .apw .qz-yes svg{flex:0 0 auto;color:#1E7A52}
-.apw .hero-hv .qz .btn-dot{margin-top:14px;background:#FF4A1C;border-color:#FF4A1C;border-width:2px;color:#0E1430;text-decoration:none}
-.apw .hero-hv .qz .btn-dot:not(:disabled):hover{background:#FF6B42;border-color:#FF6B42;color:#0E1430}
-.apw .qz .btn-dot:focus-visible{outline-color:#0E1430}
 .apw .qz-fine{margin:10px 0 0;font-size:15px;line-height:1.45;color:#3E4668}
 .apw .qz-fine a{display:inline-flex;align-items:center;min-height:44px;color:#0E1430;font-weight:700}
+/* a small phone: a little tighter, so Book now is on the screen right after the tap (measured at 360 by 640) */
+@media (max-width:399px){
+.apw .qz-q{margin-top:12px}
+.apw .qz-d{min-height:54px}
+.apw .qz-plans{gap:6px}
+.apw .qz-p{min-height:46px;column-gap:8px;padding:3px 10px}
+.apw .qz-p b{font-stretch:80%}
+.apw .qz-p span{font-size:15px}
+.apw .qz-tot{margin-top:12px;padding:12px 12px 12px}
+.apw .qz-price b{font-size:58px}
+}
 @media (max-width:359px){
-.apw .qz{padding:14px 12px 16px}
+.apw .qz{padding:14px 12px 14px}
 .apw .qz-t{font-size:32px}
-.apw .qz-p{padding:9px 8px}
+.apw .qz-p{padding:3px 9px}
 .apw .qz-p b{font-size:17px}
 .apw .qz-dw{font-size:17px}
+.apw .qz-yes{column-gap:6px}
+.apw .qz-yes li{gap:4px;font-size:15px;font-stretch:80%}
 }
 /* how it works, with the proof beside each step: the truck link and the gate photo sit to the right of their words, the before and after pair under its words */
 .apw .pf>li{grid-template-columns:34px minmax(0,1fr);column-gap:10px;padding:18px 0 20px}
 .apw .pf>li::before{font-size:46px}
-.apw .pf h3{font-size:22px}
+.apw .pf h3{font-size:22px;text-wrap:balance}
 .apw .pf p{margin-top:6px;font-size:16px}
 .apw .pf .pf-t .tl{margin-top:2px;font-size:16px}
 .apw .pf>li.pf-side{grid-template-columns:34px minmax(0,1fr) 130px}
@@ -423,7 +442,7 @@ HOME2_CSS = _min(r"""
 .apw .pf h3{font-size:20px}
 }
 /* Juan and the map, shorter on a phone */
-@media (max-width:699px){
+@media (max-width:759px){
 .apw .own-s{grid-template-columns:132px minmax(0,1fr);column-gap:16px;row-gap:0;align-items:start}
 .apw .own-s .own-t{display:contents}
 .apw .own-s .own-t .h2{grid-column:1 / -1;grid-row:1;margin-bottom:18px;font-size:clamp(34px,9.6vw,42px)}
@@ -433,13 +452,22 @@ HOME2_CSS = _min(r"""
 .apw .own-s .own-t .tl{grid-column:2;grid-row:3;margin-top:6px}
 }
 .apw .wh-s2 .wh-c .tl{margin-top:4px}
-@media (min-width:700px){
-.apw .qz{max-width:520px;padding:24px 24px 26px}
+@media (min-width:600px) and (max-width:759px){
+.apw .qz-yes{grid-template-columns:repeat(4,auto);justify-content:space-between}
+}
+@media (min-width:600px){
+.apw .qz{max-width:560px;padding:22px 22px 22px}
 .apw .hero-q .hero-h1{font-size:54px}
 .apw .hero-q .h1-b{font-size:20px}
+.apw .qz-d{min-height:60px}
+.apw .qz-p{min-height:52px;padding:4px 14px}
+.apw .qz-tot{padding:16px 16px 16px}
+}
+@media (min-width:700px){
 .apw .pf>li{grid-template-columns:56px minmax(0,1fr);column-gap:14px;padding:22px 0 26px}
 .apw .pf>li::before{font-size:68px}
-.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 200px;column-gap:18px}
+.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 204px}
+.apw .pf>li>.pf-ph{margin-left:4px}
 .apw .pf h3{font-size:26px}
 .apw .pf p{font-size:17px}
 .apw .pf-pr{padding:10px 10px 0}
@@ -449,18 +477,73 @@ HOME2_CSS = _min(r"""
 .apw .pf-c{flex-direction:row;align-items:center;gap:8px 26px;flex-wrap:wrap}
 .apw .pf-c .btn{display:inline-flex;width:auto;min-width:280px}
 }
+/* A tablet held upright (760 to 1023 wide) is its own layout, not a phone page in the middle of the glass: the page uses
+   the whole width with 32 px at each side, the quote card sits beside the headline, and Juan and the last call are side by side. */
+@media (min-width:760px) and (max-width:1023px){
+.apw .in{max-width:none}
+.apw .sec,.apw .hero-q,.apw .cta2,.apw .ftr{padding-left:32px;padding-right:32px}
+.apw .seals-l{padding-left:32px;padding-right:32px}
+.apw .seals-m{padding-left:32px;padding-right:32px}
+.apw .seals-m .fmem-top{max-width:none;justify-content:flex-start;gap:22px 56px}
+.apw .hero-q{padding-top:30px;padding-bottom:52px}
+.apw .hero-q .hero-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:32px}
+.apw .hero-q .hero-h1{grid-area:t;font-size:clamp(52px,7.4vw,70px);line-height:.93}
+.apw .hero-q .h1-b{font-size:19px;line-height:1.2}
+.apw .hero-q .hero-p{grid-area:p;margin-top:18px;font-size:18px}
+.apw .hero-q .hero-cta{grid-area:c;margin-top:12px}
+.apw .hero-q .hero-call{justify-content:flex-start}
+.apw .hero-q .hero-sm{grid-area:s;text-align:left}
+.apw .hero-q .grv{grid-area:r;justify-content:start}
+.apw .hero-q .qz{grid-area:q;align-self:start;max-width:none;margin-top:4px;padding:20px 20px 20px}
+.apw .hv-pp{right:32px}
+.apw .h2{font-size:clamp(46px,6.4vw,60px)}
+.apw #how .how-g{gap:26px}
+.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 234px}
+.apw .pf>li>.pf-ph{margin-left:14px}
+.apw .pf-ba2{max-width:560px;gap:12px}
+.apw .own-s{grid-template-columns:minmax(0,260px) minmax(0,1fr);column-gap:40px;align-items:center}
+.apw .own-s .own-ph{max-width:none}
+.apw .own-s .own-t p{max-width:none;font-size:19px}
+.apw .wh-s2{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"h m" "c m";grid-template-rows:auto 1fr;column-gap:36px;row-gap:0;align-items:start}
+.apw .wh-s2 .wh-h{grid-area:h}
+.apw .wh-s2 .wh-c{grid-area:c;margin-top:18px}
+.apw .wh-s2>.map{grid-area:m;align-self:start;margin:0;border-radius:6px}
+.apw .cta2 .cta-g{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr);column-gap:40px;align-items:center}
+.apw .cta2 .cta-ph{margin:0}
+.apw .cta2 .cta-h{font-size:clamp(50px,7.2vw,68px)}
+.apw .sky{margin-left:-32px;margin-right:-32px}
+}
 @media (min-width:1024px){
 .apw .hero-q{padding-top:clamp(40px,6vh,80px);padding-bottom:clamp(56px,9vh,104px)}
-.apw .hero-q .hero-g{grid-template-columns:minmax(0,1fr) minmax(0,460px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:64px;align-content:center}
+.apw .hero-q .hero-g{grid-template-columns:minmax(0,1fr) minmax(0,480px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:64px;align-content:start}
 .apw .hero-q .hero-h1{font-size:clamp(64px,6.3vw,96px);line-height:.92}
 .apw .hero-q .h1-b{font-size:.3em;line-height:1.15}
-.apw .hero-q .qz{grid-area:q;align-self:center;max-width:none;margin-top:0;padding:28px 28px 30px}
+.apw .hero-q .qz{grid-area:q;align-self:start;max-width:none;margin-top:6px;padding:24px 24px 22px}
 .apw .hero-q .hero-p{margin-top:26px;font-size:20px}
 .apw .hero-q .hero-cta{margin-top:18px}
-.apw .qz-t{font-size:44px}
-.apw .qz-s{font-size:17px}
+.apw .qz-t{font-size:46px}
+.apw .qz-s{font-size:16px;white-space:nowrap}
+.apw .qz-q{font-size:21px}
+.apw .qz-d{min-height:60px;font-size:30px}
+.apw .qz-plans{gap:6px}
+.apw .qz-p{min-height:48px}
+.apw .qz-p b{font-size:19px}
+.apw .qz-p span{font-size:17px}
+.apw .qz-tot{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:end;padding:16px 18px 18px}
+.apw .hero-hv .qz .qz-go{min-width:176px;margin-top:0;padding:0 22px}
+.apw .qz-yes{grid-template-columns:repeat(4,auto);justify-content:space-between;column-gap:4px;margin-left:0;margin-right:0}
+.apw .qz-yes li{gap:4px;font-size:15px;font-stretch:77%}
+.apw .qz-yes svg{width:15px;height:15px}
 .apw .pf-reel{display:block}
-.apw #how .how-g{gap:0}
+.apw #how .how-g{gap:0 72px}
+}
+/* the four trust seals and "See our coverage" touched each other between 1024 and 1239 wide */
+@media (min-width:1024px) and (max-width:1239px){
+.apw .seals-l{gap:14px;padding-left:20px;padding-right:20px}
+.apw .seals-l li{gap:8px}
+.apw .seal-i{flex-basis:40px;width:40px;height:40px}
+.apw .seals-l b{font-size:17px}
+.apw .seals-go .tl{font-size:15px}
 }
 @media (prefers-reduced-motion:no-preference){
 .apw .qz-res{animation:qz-in .22s ease-out}

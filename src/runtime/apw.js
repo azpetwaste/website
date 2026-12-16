@@ -474,8 +474,7 @@
     each('[data-qz-for]', function (el) { el.hidden = (el.getAttribute('data-qz-for') === 'once') !== once; });
     var book = q.querySelector('[data-qz-book]');
     if (book) book.setAttribute('href', '/book/?dogs=' + n + '&plan=' + plan);
-    var res = q.querySelector('[data-qz-res]');
-    if (res) res.hidden = false;
+    each('[data-qz-res]', function (el) { el.hidden = false; });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-qz-dogs],[data-qz-plan],[data-qz-book]');
@@ -490,11 +489,14 @@
     drawQuote(q);
     if (!first) return;
     APW.trackUi('quote_dogs', { dogs: parseInt(q.getAttribute('data-qz-n'), 10) });
-    // The price and Book now have just opened under the dog buttons. On a phone, bring them onto the screen.
-    var go = q.querySelector('[data-qz-book]'), top = q.querySelector('.qz-q');
-    if (go && top && go.getBoundingClientRect().bottom > window.innerHeight) {
-      var hdr = document.querySelector('.hdr'), y = top.getBoundingClientRect().top + window.pageYOffset - (hdr ? hdr.offsetHeight : 0) - 10;
-      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The price and Book now have just opened under the dog buttons. Bring them onto the screen, and move the page no
+    // more than that takes: far enough to show the whole card, but never so far that "How many dogs?" goes under the top bar.
+    var top = q.querySelector('.qz-q'), hdr = document.querySelector('.hdr');
+    var need = q.getBoundingClientRect().bottom + 12 - window.innerHeight;
+    var room = top ? top.getBoundingClientRect().top - (hdr ? hdr.offsetHeight : 0) - 10 : 0;
+    var by = Math.min(need, room);
+    if (by > 4) {
+      var y = window.pageYOffset + by, calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       try { window.scrollTo({ top: y, behavior: calm ? 'auto' : 'smooth' }); } catch (err) { window.scrollTo(0, y); }
     }
   });

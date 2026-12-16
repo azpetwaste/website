@@ -382,14 +382,15 @@ _QZ_CK = ICON_CHECK.replace('width="16" height="16"', 'width="18" height="18"')
 
 def _qz_plan(plan, name, dogs=2):
     price = ('%s an hour' % usd(PRICES['once'])) if plan == 'once' else ('%s a month' % usd(month(plan, dogs)))
-    return ('<button type="button" class="qz-p" data-qz-plan="%s" aria-pressed="%s"><b>%s</b><span data-qz-mo="%s">%s</span>%s</button>' % (
-        plan, 'true' if plan == 'week' else 'false', name, plan, price, '<i>Recommended</i>' if plan == 'week' else ''))
+    rec = plan == 'week'
+    return ('<button type="button" class="qz-p%s" data-qz-plan="%s" aria-pressed="%s"><b>%s</b><span data-qz-mo="%s">%s</span>%s</button>' % (
+        ' qz-rec' if rec else '', plan, 'true' if rec else 'false', name, plan, price, '<i>Recommended</i>' if rec else ''))
 
 
 QUOTE = (
     '<div class="qz" id="quote" data-qz=\'' + _json.dumps(dict({k: PRICES['month'][k] for k in PLAN_IDS}, once=PRICES['once']), separators=(',', ':')) + '\' data-qz-n="0" data-qz-pl="week">'
     '<h2 class="qz-t">Instant free quote</h2>'
-    '<p class="qz-s">Tap how many dogs you have. See your price right away.</p>'
+    '<p class="qz-s">Pick how many dogs you have. See your price right away.</p>'
     '<p class="qz-q" id="qz-q1">How many dogs?</p>'
     '<div class="qz-dogs" role="group" aria-labelledby="qz-q1">'
     + ''.join('<button type="button" class="qz-d" data-qz-dogs="%d" aria-pressed="false" aria-label="%s">%d</button>' % (n, '1 dog' if n == 1 else '%d dogs' % n, n) for n in (1, 2, 3)) +
@@ -405,13 +406,17 @@ QUOTE = (
     '<div class="qz-res" data-qz-res hidden>'
     '<p class="qz-q" id="qz-q2">How often?</p>'
     '<div class="qz-plans" role="group" aria-labelledby="qz-q2">' + ''.join(_qz_plan(k, n) for k, n in QZ_PLANS) + '</div>'
+    '<div class="qz-tot">'
     '<div class="qz-out" aria-live="polite">'
     '<p class="qz-yp">Your price</p>'
     '<p class="qz-price"><b data-qz-price>%s</b> <span data-qz-per>a month</span></p>'
     '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>We tell you the price before we come.</span></p>'
     '</div>'
-    '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li></ul>'
     '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Request my cleanup</span></a>'
+    '</div>'
+    '</div>'
+    '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li><li>' + _QZ_CK + 'Cancel anytime</li></ul>'
+    '<div class="qz-res2" data-qz-res hidden>'
     '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked. Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.</p>'
     '<p class="qz-fine" data-qz-for="once" hidden>No card needed. We text or call you with the price first.</p>'
     '</div>'
