@@ -1828,7 +1828,8 @@ else {
       const earlyC = await mk('rev-early@example.com', 'Earl Early', '6235550239', false);
       await call('/api/crew/done', 'POST', { stopId: await yard(earlyC) }, tt);
       const at = azDay((await revs(earlyC))[0].sent_at);
-      ok('one that would land before the text hours open waits until an hour after they open, the same day', at.getUTCDate() === azNow.getUTCDate() && at.getUTCHours() === H + 4 && at.getUTCMinutes() === 0, at.toISOString());
+      // The server never sets it past the last open hour. From 8 pm Arizona the hours here are 23 to 24, so an hour after they open would be midnight: it stays at 23.
+      ok('one that would land before the text hours open waits until an hour after they open, the same day', at.getUTCDate() === azNow.getUTCDate() && at.getUTCHours() === Math.min(H + 4, 23) && at.getUTCMinutes() === 0, at.toISOString());
     }
     env.SMS_HOURS = '0-24';
     delete env.REVIEW_ASK; delete env.REVIEW_TEXT;
