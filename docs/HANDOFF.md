@@ -137,3 +137,13 @@ Joe: "what $60 overdue yard fee? get rid of that fee stuff for now".
 - `design/generator/parts.py` and `book.prod.tpl.html`: the form, the home page quote and `/pricing/` read that number, and at 0 they do not mention a fee.
 - Tests: `worker.test.mjs` checks that no answer adds a dollar, and still runs the fee tests on a copy with the fee turned on. `book-firstscreen.test.mjs` and `book-flow.test.py` expect no fee.
 - **For the field app:** new customers with an overdue yard no longer get the "Overdue yard... $60 fee charged" line in their Yard notes. The crew still sees "Last cleanup: 3+ months. Plan extra time." on the first visit. No database or crew app change, so the training video was not rebuilt.
+
+## Dec 21, 2026: one time cleanups book with a card on file, and the booking link stops looping (website and server, branch `claude/project-thread-iruzm7`)
+Joe: "Let them be able to book with a card on file moving forward for one-time cleanings, so we can at least charge them." The rules are in `.claude/rules/signup-billing.md` under "One time cleanups with a card on file".
+- **The link:** `https://arizonapetwaste.com/book/?plan=once&card=1`. A plain Just once asks for the card too once `settings` has `once_card` = `on`. Without that row it books with no card, as before.
+- **Database:** `supabase/patch-2026-12-21-one-time-jobs.sql` adds the table `once_jobs` (also in `crm.sql`). Run it BEFORE the merge. Without it the link still books, as a request with no card, and the Health tab says so.
+- **Server:** `POST /api/office/once` (`set`, `hold`, `charge`, `cancel`), `/api/office/leads` sends the cleanup with its lead (`job`), a new customer status `once` (no plan, in no route, in no plan count). The evening run and the first call of the day hold cards for tomorrow (`onceHolds`), and a visit with a good hold is put on that day's route. `crewDone` and `finishStop` tell the office to charge.
+- **For the field app:** a one time cleanup shows on the scooper's route like any yard, with "One time cleanup. Planned time: 2 hours." in Yard notes. A stop whose card was declined is never on the route.
+- New emails to customers: booked, day set, card did not go through, card went through, paid. No new texts.
+- **Outside this repo:** the bot that texts `/book` to new leads should stop texting it to someone who already sent a one time request, or send the link above.
+- Tests: `build/once.test.mjs` (real Postgres, pretend Stripe) and `build/book-again.test.mjs`. Both run on GitHub.
