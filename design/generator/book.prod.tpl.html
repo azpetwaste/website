@@ -15,6 +15,8 @@
    community". Nothing here is under 15px, form words are 17 to 18px, every button is 48px tall or more, one job a screen. */
 .apw .bh1{margin:0;font-family:var(--f-head);font-stretch:70%;font-weight:850;font-size:44px;letter-spacing:-.004em;line-height:.96;text-wrap:balance;outline:none}
 .apw.bk{align-items:center}
+/* a question that is a whole sentence: two lines, so every answer fits on a phone screen */
+.apw .bh1-q{font-size:35px}
 .apw .bk-top,.apw .bk-prog,.apw .bk-body,.apw .bk-bar{width:100%;max-width:560px}
 .apw .bk-top{display:flex;align-items:center;gap:8px;height:60px;flex:0 0 60px;padding:0 8px}
 .apw .bk-tt{flex:1;margin:0;text-align:center;font-size:18px;font-weight:700}
@@ -32,7 +34,12 @@
 .apw .bk-cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .apw .bk-cc{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 10px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);color:var(--ink);font:inherit;font-size:18px;font-weight:800;text-align:center;cursor:pointer}
 .apw .bk-cc[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.apw .bk-other-s{min-height:48px;margin-top:8px;font-size:16px;justify-content:center;text-align:center}
+.apw .bk-other-s{min-height:52px;padding:4px 8px;font-size:16px;line-height:1.2;justify-content:center;text-align:center}
+/* what the quote on the home page already picked, with one way to change it */
+.apw .bk-picked{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:8px 8px 8px 16px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
+.apw .bk-picked span{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:16px;line-height:1.3;color:var(--ink2)}
+.apw .bk-picked b{font-size:18px;font-weight:800;color:var(--ink)}
+.apw .bk-picked button{flex:none;min-height:48px;padding:0 10px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent);cursor:pointer}
 .apw .bk-com{margin:0 0 14px;font-size:15px;line-height:1.4;color:var(--mute)}
 .apw .bk-com button{display:inline;min-height:44px;padding:0 2px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent);cursor:pointer}
 .apw .bk-help{margin:22px 0 0;font-size:17px;line-height:1.5;color:var(--ink2)}
@@ -137,6 +144,11 @@
 .apw .paybox{margin-top:16px;min-height:120px;border-radius:12px;overflow:hidden}
 .apw .payline{margin:16px 0 0;font-family:var(--f-head);font-stretch:70%;font-weight:800;font-size:clamp(19px,5.6vw,23px);line-height:1.25;color:var(--ink);text-wrap:balance}
 .apw .paynote{margin:8px 0 0;font-size:16px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+/* The card step (Joe, Dec 21, 2026: "make sure it's easy for people to book"): the price, how to cancel, what card, then
+   the card form. Everything else sits under the form. Before, the notes came first, and on a phone the card form started
+   below the screen: people saw words with no card box and no button. Keep the form on the first screen. */
+.apw .pay-agree{margin-top:8px}
+.apw .pay-agree+.demo,.apw .pay-agree~.paybox{margin-top:12px}
 /* what you get, as two lines of a bill: the plan, and the free deodorizing */
 .apw .sum{margin:16px 0 0;border-top:1px solid var(--line)}
 .apw .sum-r{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:17px;line-height:1.3}
@@ -244,6 +256,20 @@
     <p class="bk-help">Not sure? We can sign you up by phone. <a href="tel:+16233096104">Call 623.309.6104</a></p>
   </sc-if>
 
+  <sc-if value="{{ s1q }}" hint-placeholder-val="{{ false }}">
+    <h1 class="bh1" tabindex="-1">Where is your yard?</h1>
+    <p class="bk-lead">Tap your city.</p>
+    <div class="bk-picked"><span><b>{{ sumPlan }}</b>{{ pickedPrice }}</span><button type="button" onClick="{{ change }}">Change</button></div>
+    <div class="bk-cities" role="group" aria-label="Your city">
+      <sc-for list="{{ cityOpts }}" as="c" hint-placeholder-count="5">
+        <button type="button" class="bk-cc" onClick="{{ c.pick }}">{{ c.label }}</button>
+      </sc-for>
+      <button type="button" class="bk-other bk-other-s" onClick="{{ pickOther }}">My city is not here</button>
+    </div>
+    @@DEODOR@@
+    <p class="bk-help">Not sure? We can sign you up by phone. <a href="tel:+16233096104">Call 623.309.6104</a></p>
+  </sc-if>
+
   <sc-if value="{{ s1 }}" hint-placeholder-val="{{ false }}">
     <sc-if value="{{ showCom }}" hint-placeholder-val="{{ false }}"><p class="bk-com">Not a home? <button type="button" onClick="{{ pickCommunityLink }}">My community</button> gets a free quote.</p></sc-if>
     <h1 class="bh1" tabindex="-1">Where is your yard?</h1>
@@ -251,8 +277,8 @@
       <sc-for list="{{ cityOpts }}" as="c" hint-placeholder-count="5">
         <button type="button" class="bk-cc" role="radio" aria-checked="{{ c.on }}" onClick="{{ c.chose }}">{{ c.label }}</button>
       </sc-for>
+      <button type="button" class="bk-other bk-other-s" onClick="{{ pickOther }}">My city is not here</button>
     </div>
-    <button type="button" class="bk-other bk-other-s" onClick="{{ pickOther }}">My city is not here</button>
     <sc-if value="{{ eCity }}" hint-placeholder-val="{{ false }}"><p class="ferr" role="alert">{{ eCity }}</p></sc-if>
     <h2 class="bk-h2">How many dogs?</h2>
     <div class="bk-dogs" role="radiogroup" aria-label="How many dogs">
@@ -288,7 +314,7 @@
   </sc-if>
 
   <sc-if value="{{ sLast }}" hint-placeholder-val="{{ false }}">
-    <h1 class="bh1" tabindex="-1">How long has it been since the last cleanup?</h1>
+    <h1 class="bh1 bh1-q" tabindex="-1">How long has it been since the last cleanup?</h1>
     <p class="bk-lead">{{ lastLead }}</p>
     <div class="bk-last" role="radiogroup" aria-label="How long it has been since the last cleanup">
       <sc-for list="{{ lastOpts }}" as="l" hint-placeholder-count="5">
@@ -387,15 +413,8 @@
     <h1 class="bh1" tabindex="-1">{{ payTitle }}</h1>
     <sc-if value="{{ payFree }}" hint-placeholder-val="{{ true }}">[[bf:<p class="bf-chip" data-deal-end="2026-12-01T06:59:59Z"><span>Black Friday sale</span>First month free. Ends Mon, Nov 30.</p>||]]</sc-if>
     <p class="payline">{{ payLine }}</p>
-    <div class="sum">
-      <div class="sum-r"><span>{{ sumPlan }}</span><b>{{ sumPrice }}</b></div>
-      @@DEODOR@@
-    </div>
     <p class="paynote">[[self:Cancel anytime in My Yard, with no phone call.||Cancel anytime. Call or text 623.309.6104.]]</p>
-    <p class="paynote" style="margin-top: 4px;">Our team will reach out to set your day and time. Book on a weekend? You will hear from us on Monday.</p>
-    <p class="paynote" style="margin-top: 4px;">{{ setNote }}</p>
-    <p class="paynote" style="margin-top: 4px;">Credit or debit cards only. No prepaid or gift cards.</p>
-    <p class="fine">{{ payAgree }} <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</p>
+    <p class="fine pay-agree">Credit or debit cards only. No prepaid or gift cards. {{ payAgree }} <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</p>
     <sc-if value="{{ payDemo }}" hint-placeholder-val="{{ false }}">
       <p class="demo">Demo mode: no card is charged</p>
       <div style="margin-top: 14px; padding: 14px; border-radius: 12px; border: 2px solid var(--line);">
@@ -429,6 +448,12 @@
     </sc-if>
     <sc-if value="{{ payLive }}" hint-placeholder-val="{{ false }}"><div class="paybox" data-pay-mount></div></sc-if>
     <p class="bk-safe">@@ICON_LOCK@@Secure checkout with Stripe. We never see or store your card number. Apple Pay and Google Pay show up if your phone has them.</p>
+    <div class="sum">
+      <div class="sum-r"><span>{{ sumPlan }}</span><b>{{ sumPrice }}</b></div>
+      @@DEODOR@@
+    </div>
+    <p class="paynote">Our team will reach out to set your day and time. Book on a weekend? You will hear from us on Monday.</p>
+    <p class="paynote" style="margin-top: 4px;">{{ setNote }}</p>
   </sc-if>
 
   <sc-if value="{{ s5 }}" hint-placeholder-val="{{ false }}">
@@ -476,7 +501,7 @@ class Component extends DCLogic {
       wait: '', waitDone: false, waitBusy: false, waitErr: '',
       code: '', codeErr: '', resent: false, busy: false, err: '',
       payState: 'idle', payErr: '', payBack: false, payFree: null, payLineSrv: '', wName: '', wPhone: '', wAddr: '', wCity: '', wZip: '', wTexts: false, req: false, reqKind: '',
-      cKind: '', cOrg: '', cCity: '', cName: '', cPhone: '', cEmail: '', cNote: '', cTried: false, cityTried: false, skipped: false
+      cKind: '', cOrg: '', cCity: '', cName: '', cPhone: '', cEmail: '', cNote: '', cTried: false, cityTried: false, skipped: false, quick: false
     }, this._initial());
   }
   componentDidMount() {
@@ -496,7 +521,8 @@ class Component extends DCLogic {
       if (s.step === 4 && !this._tCard && !this._demo()) { this._tCard = 1; this._t('card', Object.assign({ id: this._cardEid || '' }, this._tPlan())); }
     }
     // begin_checkout still means "a city is picked and the dogs and plan screen is open" (the city is on that screen now, Dec 8, 2026).
-    if (s.step === 1 && !this._tStart && this._zips()[s.zip]) { this._tStart = 1; this._t('start', this._tPlan()); }
+    // Someone who came with dogs and a plan picked goes from the city straight to "last cleaned", so that counts too.
+    if ((s.step === 1 || (s.step === 7 && s.quick)) && !this._tStart && this._zips()[s.zip]) { this._tStart = 1; this._t('start', this._tPlan()); }
     // The first step has two faces (who is this for, then the city): moving between them is a new screen too.
     if (prev.step !== s.step || prev.who !== s.who) this._focusStep();
     if (s.step < 4 || s.step === 6 || s.step === 7) this._save();
@@ -557,13 +583,18 @@ class Component extends DCLogic {
     const c = this._city(town);
     return { city: town, zip: c.zips[0], zipSet: c.zips.length === 1 };
   }
-  _bookServed(sv) { this.setState(Object.assign({ who: 'home', zipAll: false, other: false, waitDone: false, waitBusy: false, waitErr: '', step: 1, err: '', busy: false }, sv)); }
+  _bookServed(sv) { this._push(); this.setState(Object.assign({ who: 'home', zipAll: false, other: false, waitDone: false, waitBusy: false, waitErr: '', step: this.state.quick ? 7 : 1, err: '', busy: false }, sv)); }
   // The city buttons on the dogs and plan screen (step 1): pick one and stay on the screen.
   _chooseCity(c) {
     this._ui('city_pick', { city: c.id });
     this.setState({ who: 'home', city: c.id, zip: c.zips[0], zipSet: c.zips.length === 1, zipAll: false, other: false, waitDone: false, waitErr: '', cityTried: false, err: '', busy: false });
   }
-  _pickCity(c) { this._ui('city_pick', { city: c.id }); this.setState({ who: 'home', city: c.id, zip: c.zips[0], zipSet: c.zips.length === 1, zipAll: false, other: false, waitDone: false, waitErr: '', cityTried: false, step: 1, err: '', busy: false }); }
+  // With the dogs and the plan already picked (`quick`), the city was the last thing this screen needed: tapping it moves on.
+  _pickCity(c) {
+    this._ui('city_pick', { city: c.id });
+    this._push();
+    this.setState({ who: 'home', city: c.id, zip: c.zips[0], zipSet: c.zips.length === 1, zipAll: false, other: false, waitDone: false, waitErr: '', cityTried: false, step: this.state.quick ? 7 : 1, err: '', busy: false });
+  }
   // Did this visit come from an ad or another site? fbclid (Meta), gclid (Google Ads), utm_source, or a referrer that is not
   // our own site. Returns what showed it (for the count), or ''. Our own pages and the preview host are not "outside".
   _fromOutside() {
@@ -595,6 +626,8 @@ class Component extends DCLogic {
       if (['week', 'twice', 'eow', 'once'].indexOf(q.get('plan')) >= 0) { out.plan = q.get('plan'); out.who = 'home'; }
       const n = parseInt(q.get('dogs'), 10);
       if (n >= 1 && n <= 6) { out.dogs = n; out.who = 'home'; }
+      // Dogs and plan both in the link (the quote on the home page): the first screen only asks the city.
+      out.quick = n >= 1 && n <= 6 && ['week', 'twice', 'eow', 'once'].indexOf(q.get('plan')) >= 0;
       if (q.get('for') === 'home') out.who = 'home';
       // Dec 8, 2026 (Joe): a visit from an ad or another site is a home too. 595 people opened /book in Dec 1 to 8 and 29 got
       // past the first screens, so they no longer have to answer "Who is this for?". My community stays a small link.
@@ -637,6 +670,9 @@ class Component extends DCLogic {
     if (body) body.scrollTop = 0;
     const h = this.__root.querySelector('.bh1');
     if (h && h.focus) { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }
+    // "My city is not here" was tapped: show the waitlist form, not the same city buttons again (it sits under them).
+    const box = this.state.step === 0 && this.state.other && body && body.querySelector('.bk-box');
+    if (box) body.scrollTop = box.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 12;
   }
   // Is there a free month? The server says so (/api/config), and checkout answers it again for the card form it made.
   // Before the server has answered (the demo, or a slow start) the build's own sale switch stands in.
@@ -675,7 +711,15 @@ class Component extends DCLogic {
   // Street address suggestions (Joe, Nov 16, 2026). Typing a house number and a few letters asks the server for matches
   // inside our towns. Tapping one fills the street and the ZIP. If nothing comes back, the customer just keeps typing.
   _addrTyped(v) {
-    this.setState({ addr: v, addrNote: '' });
+    const next = { addr: v, addrNote: '' };
+    // "123 W Main St, Goodyear 85338": the ZIP code is right there, so its button is picked for them.
+    const z = (/\D(\d{5})(-\d{4})?\s*$/.exec(v) || [])[1];
+    if (z && this._zips()[z]) {
+      const c = this._city(this.state.city);
+      Object.assign(next, { zip: z, zipSet: true });
+      if (!c || c.zips.indexOf(z) < 0) next.city = this._zipCity(z);
+    }
+    this.setState(next);
     clearTimeout(this._addrT);
     const a = this._apw();
     if (!a || this._demo() && !this._closed() || v.trim().length < 3 || !/\d/.test(v)) { if (this.state.sugs.length) this.setState({ sugs: [] }); return; }
@@ -744,6 +788,23 @@ class Component extends DCLogic {
     } catch (err) { this.setState({ busy: false, err: this._apw().msg(err) }); }
   }
   _go(step) { this.setState({ step: step, err: '', busy: false }); }
+  // One history entry for each screen forward, so the Back button of the phone goes one screen back and never throws
+  // someone out of the form (apw.js, bookStep and the popstate listener).
+  _push() { const a = this._apw(); if (a && a.bookStep) a.bookStep(); }
+  canGoBack() { const s = this.state; return s.step === 0 ? s.who === 'home' : s.step === 1 ? !s.quick : s.step !== 5; }
+  // Back goes one screen up: the city to "Who is this for?", about you to the plans (or to "last cleaned" for a
+  // request), the code and the card to about you, the community form to "Who is this for?".
+  goBack() {
+    const s = this.state;
+    const to = { step: s.step, who: s.who, busy: false, err: '', codeErr: '' };
+    if (s.step === 0 && s.who === 'home') to.step = 1; // the waitlist screen goes back to the dogs and plan screen
+    else if (s.step === 0 || s.step === 6) { to.step = 0; to.who = ''; }
+    else if (s.step === 1) { to.step = 0; to.who = ''; to.skipped = false; }
+    else if (s.step === 7) to.step = 1;
+    else if (s.step === 2) to.step = 7;
+    else to.step = 2;
+    this.setState(to);
+  }
   // Continue with something missing: the notes show under each box. The button sits under the form, so the first note
   // may be far up the screen. Bring it into view, with its box above it, so nobody thinks the button did nothing.
   _toErr() {
@@ -764,6 +825,7 @@ class Component extends DCLogic {
     // must: about you only opens from a tap on one of its answers.
     if (s.step === 1) {
       if (!this._zips()[s.zip]) { this.setState({ cityTried: true }); this._toErr(); return; }
+      this._push();
       return this._go(7);
     }
     if (s.step === 2) {
@@ -784,6 +846,7 @@ class Component extends DCLogic {
     const a = this._apw();
     const sess = !this._demo() && a.auth.session();
     if (sess && sess.email && sess.email.toLowerCase() !== this.state.email.trim().toLowerCase()) a.auth.signOut();
+    this._push();
     this._go(4);
   }
   async _sendCode() {
@@ -934,6 +997,7 @@ class Component extends DCLogic {
         const home = o.who === 'home' || !!o.plan || !!o.dogs || !!(o.zip && this._zips()[o.zip]);
         if (o.plan) next.plan = o.plan;
         if (o.dogs) next.dogs = o.dogs;
+        if (o.plan || o.dogs) next.quick = !!(o.plan && o.dogs);
         if (o.zip && this._zips()[o.zip]) { next.zip = o.zip; next.city = ''; next.zipSet = true; next.other = false; }
         if (home) next.who = 'home';
         // After a finished community request, a plain Book now starts again at the first question.
@@ -990,25 +1054,15 @@ class Component extends DCLogic {
     const dock = this.props.mode === 'dock';
     const labels = { 1: 'Continue', 2: quote ? 'Send my request' : 'Continue', 3: 'Check code', 4: 'Finish demo booking', 6: 'Get my free quote' };
     return Object.assign({}, this._themeVals(), {
-      sWho: whoFace, s0: s.step === 0 && !whoFace, s1: s.step === 1, s2: s.step === 2, s3: s.step === 3, s4: s.step === 4, s5: s.step === 5, sCom: com, sLast: s.step === 7,
+      sWho: whoFace, s0: s.step === 0 && !whoFace, s1: s.step === 1 && !s.quick, s1q: s.step === 1 && !!s.quick, s2: s.step === 2, s3: s.step === 3, s4: s.step === 4, s5: s.step === 5, sCom: com, sLast: s.step === 7,
       topTitle: s.step === 5 ? 'Arizona Pet Waste' : com ? 'Get a free quote' : (free && !quote && !whoFace ? 'Start your free month' : 'Book now'),
-      canBack: inFlow,
-      noBack: !inFlow,
-      // Back goes one screen up: the city to "Who is this for?", about you to the plans (or to "last cleaned" for a
-      // request), the code and the card to about you, the community form to "Who is this for?".
-      back: () => {
-        const to = { step: s.step, who: s.who, busy: false, err: '', codeErr: '' };
-        if (s.step === 0 && s.who === 'home') to.step = 1; // the waitlist screen goes back to the dogs and plan screen
-        else if (s.step === 0 || s.step === 6) { to.step = 0; to.who = ''; }
-        else if (s.step === 1) { to.step = 0; to.who = ''; to.skipped = false; }
-        else if (s.step === 7) to.step = 1;
-        else if (s.step === 2) to.step = 7;
-        else to.step = 2;
-        this.setState(to);
-      },
-      pickHome: () => { this._ui('my_home', { source: 'tap' }); this.setState({ who: 'home', step: 1, other: false, err: '' }); },
-      pickCommunity: () => { this._ui('my_community', { source: 'tap' }); this.setState({ who: 'community', step: 6, err: '' }); },
-      pickCommunityLink: () => { this._ui('my_community', { source: 'link' }); this.setState({ who: 'community', step: 6, skipped: false, err: '' }); },
+      // From the quote on the home page the city is the first screen, so there is nothing to go back to: the X closes it.
+      canBack: inFlow && this.canGoBack(),
+      noBack: !(inFlow && this.canGoBack()),
+      back: () => { const a = this._apw(); if (a && a.bookBack) a.bookBack(this); else this.goBack(); },
+      pickHome: () => { this._ui('my_home', { source: 'tap' }); this._push(); this.setState({ who: 'home', step: 1, other: false, err: '' }); },
+      pickCommunity: () => { this._ui('my_community', { source: 'tap' }); this._push(); this.setState({ who: 'community', step: 6, err: '' }); },
+      pickCommunityLink: () => { this._ui('my_community', { source: 'link' }); this._push(); this.setState({ who: 'community', step: 6, skipped: false, err: '' }); },
       showCom: !!s.skipped && s.step === 1,
       eCity: s.cityTried && !zipOk ? 'Tap your city.' : '',
       closeLabel: dock ? 'Close' : 'Close and go to the home page',
@@ -1023,14 +1077,17 @@ class Component extends DCLogic {
       stepLabel: 'Step ' + (at + 1) + ' of 4',
       // The first step and the "last cleaned" step have no Continue button: tapping an answer moves on. (A button that
       // does nothing until something is picked looked broken.) The waitlist has its own button.
-      showBar: s.step === 1 || s.step === 2 || s.step === 3 || s.step === 6 || (s.step === 4 && demo),
+      showBar: (s.step === 1 && !s.quick) || s.step === 2 || s.step === 3 || s.step === 6 || (s.step === 4 && demo),
       showSum: s.step === 1 || s.step === 2,
       // The bar under the plan step and the about you step. With a free month it leads with the free month (Joe, Nov 19,
       // 2026: "emphasize free, first month free"), in the order the pay step says it: free first, then the month price.
       // With no free month, or for a request with no card, it reads as before: the price, then the plan and the dogs.
-      priceShort: once ? '$' + price + ' an hour' : free ? 'First month free' : '$' + price + ' a month',
-      planShort: free && !quote ? 'Then $' + price + ' a month' : names[s.plan] + ', ' + dogsLabel,
+      // With the overdue yard fee it says what is due today, so the card step is never the first place that total shows.
+      priceShort: once ? '$' + price + ' an hour' : free ? 'First month free' : fee ? '$' + (price + fee) + ' today' : '$' + price + ' a month',
+      planShort: (free || fee) && !quote ? 'Then $' + price + ' a month' : names[s.plan] + ', ' + dogsLabel,
       sumPlan: names[s.plan] + ', ' + dogsLabel,
+      pickedPrice: '$' + price + (once ? ' an hour' : ' a month'),
+      change: () => this.setState({ quick: false }),
       sumPrice: once ? '$' + price + ' an hour' : '$' + price + ' a month' + (fee ? ' + $' + fee + ' one-time' : ''),
       nextOff: s.busy,
       nextLabel: s.busy ? 'One moment…' : (labels[s.step] || ''),
@@ -1041,7 +1098,7 @@ class Component extends DCLogic {
       zipOk: zipOk,
       zipNo: !!s.other,
       cityOpts: this._cities().map((c) => ({ label: c.label, on: yes(s.city === c.id || (!s.city && s.step === 1 && zipOk && this._zipCity(s.zip) === c.id)), pick: () => this._pickCity(c), chose: () => this._chooseCity(c) })),
-      pickOther: () => this.setState({ other: true, step: 0, who: 'home', city: '', zip: '', waitDone: false, waitErr: '' }),
+      pickOther: () => { this._push(); this.setState({ other: true, step: 0, who: 'home', city: '', zip: '', waitDone: false, waitErr: '' }); },
       zipOpts: zipList.map((z) => ({ label: z, on: yes(s.zipSet !== false && s.zip === z), pick: () => this.setState({ zip: z, zipSet: true }) })),
       zipMore: !zipAll,
       zipAll: () => this.setState({ zipAll: true }),
@@ -1101,7 +1158,7 @@ class Component extends DCLogic {
       }),
       isOnce: once, isPlan: !quote, onceFrom: '$' + this._price('once') + ' an hour',
       hasTown: !!cityNow, townLine: cityNow ? 'Good news. We scoop in ' + cityNow.label + '.' : '',
-      lastOpts: lasts.map((l) => ({ label: l[1], hasNote: ['1to3m', '3mplus', 'unsure'].includes(l[0]) && !once && !free, note: 'One-time $60 fee for the extra time these yards take.', on: yes(s.last === l[0]), pick: () => this.setState({ last: l[0], step: 2, err: '', busy: false }) })),
+      lastOpts: lasts.map((l) => ({ label: l[1], hasNote: ['1to3m', '3mplus', 'unsure'].includes(l[0]) && !once && !free, note: 'One-time $60 fee for the extra time.', on: yes(s.last === l[0]), pick: () => { this._push(); this.setState({ last: l[0], step: 2, err: '', busy: false }); } })),
       lastLead: once ? 'This helps us give you a fair price. Tap one.' : 'This helps us plan your first visit. Tap one.',
       lastNote: 'One time cleanups are $' + this._price('once') + ' an hour. We text or call you with the time and the price before we come.',
       aboutLead: quote ? 'We use this to send your price and set your day and time.' : 'We use this to reach you and set your day and time.',
