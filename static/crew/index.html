@@ -440,7 +440,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, msg.length > 60 ? 5200 : 2600); }
   var STATUS = {
     scheduled: ['To do', 'dim'], on_the_way: ['On the way', 'acc'], here: ['At the yard', 'warn'], done: ['Done', 'ok'], skipped: ['Skipped', 'dim'], cant: ['Not done', 'bad'],
-    trialing: ['Free month', 'ok'], active: ['Paying', 'ok'], past_due: ['Past due', 'bad'], paused: ['Paused', 'warn'], canceled: ['Canceled', 'dim'], checkout: ['Started', 'warn'], new: ['New', 'dim'],
+    trialing: ['Free month', 'ok'], active: ['Paying', 'ok'], past_due: ['Past due', 'bad'], paused: ['Paused', 'warn'], canceled: ['Canceled', 'dim'], checkout: ['Started', 'warn'], once: ['One time', 'ok'], new: ['New', 'dim'],
     contacted: ['Contacted', 'warn'], quoted: ['Quoted', 'warn'], won: ['Won', 'ok'], lost: ['Lost', 'dim'], planned: ['Not started', 'dim'], live: ['On the road', 'acc']
   };
   function tag(st) { var x = STATUS[st] || [st, 'dim']; return '<span class="tag ' + x[1] + '">' + h(x[0]) + '</span>'; }
@@ -648,6 +648,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     D = {
       today: today, wd: wd, customers: cs, stops: stops, routes: routes, route: routes[0], ping: null, n: 1, team: team,
       leads: [{ id: 1, kind: 'waitlist', name: 'Jo Hart', phone: '6235550120', email: 'jo@example.com', address: '707 Sample St', zip: '85379', details: 'Text when we start there', status: 'new', notes: '', created_at: new Date(Date.now() - 4 * 60e3).toISOString() },
+        { id: 3, kind: 'signup_request', name: 'Rosa Bell', phone: '6235550122', email: 'rosa@example.com', address: '14 Sample Ct', zip: '85338', details: 'One time cleanup, 2 dogs. $30 an hour. Card saved. Last cleanup: 1 to 3 months. Plan extra time for the visit. Visit texts: yes', status: 'new', notes: '', created_at: new Date(Date.now() - 12 * 60e3).toISOString(), job: { id: 71, status: 'booked', dogs: 2 } },
+        { id: 4, kind: 'signup_request', name: 'Theo Park', phone: '6235550123', email: 'theo@example.com', address: '220 Sample Rd', zip: '85396', details: 'One time cleanup, 3 dogs. $30 an hour. Card saved. Last cleanup: 3+ months. Plan extra time for the visit. Visit texts: yes', status: 'quoted', notes: '', created_at: new Date(Date.now() - 3 * 864e5).toISOString(), contacted_at: new Date(Date.now() - 3 * 864e5 + 9 * 60e3).toISOString(), job: { id: 72, status: 'held', dogs: 3, day: today, visit_time: '08:00', hours: 2, hold_cents: 6000, hold_until: new Date(Date.now() + 4 * 864e5).toISOString(), stop_id: 1, stop: { status: 'done', arrived_at: new Date(Date.now() - 150 * 60e3).toISOString(), done_at: new Date(Date.now() - 65 * 60e3).toISOString() } } },
         { id: 2, kind: 'commercial', name: 'Maple HOA', phone: '6235550121', email: '', address: '', zip: '85388', details: 'Two dog parks, weekly', status: 'quoted', notes: 'Sent quote', created_at: new Date(Date.now() - 2 * 864e5).toISOString(), contacted_at: new Date(Date.now() - 2 * 864e5 + 6 * 60e3).toISOString() }],
       texts: [],
       areas: [{ area: 'buckeye', name: 'Buckeye', day: 1 }, { area: 'goodyear', name: 'Goodyear', day: 2 }, { area: 'litchfield', name: 'Litchfield Park', day: 3 }, { area: 'waddell', name: 'Citrus Park', day: null }]
@@ -658,6 +660,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   // the way the live site does once test mode is off (the training video uses it).
   function demoText(kind, st, body) { if (st.customer.texts_visit) D.texts.push({ id: ++D.n + 10, kind: kind, to_addr: st.customer.phone, body: body, status: /[?&]auto\b/.test(location.search) ? 'sent' : 'queued', created_at: new Date().toISOString(), stop_id: st.id, customer: { name: st.customer.name } }); }
   function demoNext() { var nx = mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (nx) { nx.status = 'on_the_way'; nx.on_way_at = new Date().toISOString(); if (nx.visit_time || nx.customer.service_time) demoText('on_the_way', nx, 'Arizona Pet Waste: We are on our way! Here is the truck: arizonapetwaste.com/t/DEMO01'); } }
+  function demoLeads() { return { leads: D.leads, today: D.today, onceRate: 30 }; }
   function demoDay() {
     var pings = {}; if (D.ping) pings.r1 = { at: D.ping };
     var dd = S.day || D.today, ds = D.stops.filter(function (x) { return (x.day || D.today) === dd; });
@@ -850,11 +853,22 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     }
     if (p === '/api/office/photo' && method === 'POST') { var us = D.stops.filter(function (x) { return String(x.id) === String(b.stopId); })[0]; if (us) { us.photo_path = 'demo'; us.no_photo = false; if (us.status !== 'done') { us.status = 'done'; us.reason = null; us.done_at = b.takenAt || new Date().toISOString(); } } return demoDay(); }
     if (p === '/api/office/photo') return { url: '/assets/img/gate-photo.jpg' };
-    if (p === '/api/office/leads') return { leads: D.leads };
+    if (p === '/api/office/leads') return demoLeads();
+    if (p === '/api/office/once') {
+      // A made up card that always works. "Set the day" for tomorrow holds it, as the real one does.
+      var ol = D.leads.filter(function (l) { return l.job && String(l.job.id) === String(b.id); })[0], oj = ol.job;
+      if (b.action === 'set') {
+        Object.assign(oj, { day: b.day, visit_time: b.time, hours: +b.hours, status: 'set', hold_cents: null, hold_until: null, stop_id: null, stop: null }); ol.status = 'quoted'; ol.contacted_at = ol.contacted_at || new Date().toISOString();
+        if (Date.parse(b.day) - Date.parse(D.today) <= 864e5) Object.assign(oj, { status: 'held', hold_cents: Math.round(b.hours * 3000), hold_until: new Date(Date.now() + 4.75 * 864e5).toISOString(), stop_id: 1, stop: { status: 'scheduled' } });
+      }
+      if (b.action === 'charge') { Object.assign(oj, { status: 'paid', worked: +b.hours, total_cents: Math.round(b.hours * 3000), paid_cents: Math.round(b.hours * 3000) }); ol.status = 'won'; }
+      if (b.action === 'cancel') { oj.status = 'canceled'; ol.status = 'lost'; }
+      return demoLeads();
+    }
     if (p === '/api/office/lead') {
       if (b.id) D.leads.forEach(function (l) { if (String(l.id) === String(b.id)) { if (b.status) { l.status = b.status; if (b.status !== 'new' && !l.contacted_at) l.contacted_at = new Date().toISOString(); } if (b.notes != null) l.notes = b.notes; } });
       else D.leads.unshift({ id: ++D.n + 100, kind: b.kind, name: b.name, phone: b.phone, email: '', address: '', zip: '', details: b.details, status: 'new', notes: '', created_at: new Date().toISOString() });
-      return { leads: D.leads };
+      return demoLeads();
     }
     if (p === '/api/office/texts') return { texts: queued(), log: D.texts.filter(function (t) { return t.status !== 'queued'; }).slice(-40).reverse(), twilio: true, test: 1, auto: [] };
     if (p === '/api/office/text/send') throw new Error('This is the demo. No text is sent.');
@@ -1017,7 +1031,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function newApp() {
     var seen = false; try { seen = !!localStorage.getItem(NEWKEY); } catch (e) { }
     if (seen) return '';
-    return '<div class="newapp"><b>New app. Watch this first.</b><p>Under three minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
+    return '<div class="newapp"><b>New app. Watch this first.</b><p>About three minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
   }
   // A yard marked Not done keeps a way back at the top of the route all day (Joe, Nov 23, 2026).
   function notDoneBoxes(stops) {
@@ -1520,7 +1534,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function sheetForm(title, fields, yes, onSave) {
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><p class="big" style="font-size:26px">' + h(title) + '</p>' +
-      fields.map(function (f) { return '<label class="fl"><span class="lbl">' + h(f.label) + '</span>' + (f.area ? '<textarea class="f" data-f="' + f.id + '">' + h(f.value || '') + '</textarea>' : '<input class="f" data-f="' + f.id + '" value="' + h(f.value || '') + '"' + (f.type ? ' type="' + f.type + '"' : '') + (f.readonly ? ' readonly' : '') + '>') + '</label>'; }).join('') +
+      fields.map(function (f) { return '<label class="fl"><span class="lbl">' + h(f.label) + '</span>' + (f.opts ? '<select class="f" data-f="' + f.id + '">' + f.opts.map(function (o) { return '<option value="' + h(o[0]) + '"' + (String(o[0]) === String(f.value) ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') + '</select>' : f.area ? '<textarea class="f" data-f="' + f.id + '">' + h(f.value || '') + '</textarea>' : '<input class="f" data-f="' + f.id + '" value="' + h(f.value || '') + '"' + (f.type ? ' type="' + f.type + '"' : '') + (f.min ? ' min="' + f.min + '" max="' + f.max + '"' : '') + (f.readonly ? ' readonly' : '') + '>') + '</label>'; }).join('') +
       '<div style="height:12px"></div>' + (yes ? '<button class="btn" id="fy">' + h(yes) + '</button>' : '') + '<button class="btn ghost" id="fn" style="margin-top:8px">' + (yes ? 'Back' : 'Close') + '</button></div>';
     document.body.appendChild(el);
     var first = el.querySelector('[data-f]'); if (first) { first.focus(); if (first.readOnly) first.select(); }
@@ -1810,6 +1824,51 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       return '<li class="tap cust" data-cust="' + c.id + '"><span class="avatar" aria-hidden="true">' + h(initials(c.name || c.email)) + '</span><div><div class="a">' + h(c.name || c.email) + '</div><div class="s">' + h(c.address || '') + (c.lat == null && c.address ? ' · not on the map' : '') + '</div></div><div class="r">' + tag(c.status) + '<div style="margin-top:6px">' + day + '</div></div></li>';
     }).join('') + '</ul></div>' + (list.length > cap ? '<p class="empty">Showing ' + cap + ' of ' + list.length + '. Search to find anyone.</p>' : '');
   }
+  /* A one time cleanup with a card on file (Joe, Dec 21, 2026: "I think you book it and save a card"). It sits on its lead.
+     The office sets the day, the site holds the price the day before, and the office charges after the visit. */
+  function usd(c) { c = c || 0; return '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100); }
+  function hrs(n) { n = +n; return n + (n === 1 ? ' hour' : ' hours'); }
+  function onceOpts(rate, from, to) { var o = []; for (var n = from; n <= to; n += n < 6 ? 0.25 : 0.5) o.push([n, hrs(n) + ', ' + usd(n * rate * 100)]); return o; }
+  function onceTook(j) { var st = j.stop; return st && st.arrived_at && st.done_at ? (Date.parse(st.done_at) - Date.parse(st.arrived_at)) / 3600e3 : 0; }
+  function onceBox(l, d) {
+    var j = l.job; if (!j) return '';
+    var when = j.day ? dayLabel(j.day) + ', ' + toldSay(j.visit_time) : '', price = usd(j.hours * d.onceRate * 100), st = (j.stop && j.stop.status) || '';
+    var past = j.day && j.day < d.today, started = ['on_the_way', 'here', 'done'].indexOf(st) >= 0, near = j.day && !past && (Date.parse(j.day) - Date.parse(d.today)) <= 864e5;
+    var b = function (act, words, main) { return '<button class="btn sm' + (main ? '' : ' ghost') + '" data-once="' + act + '" data-id="' + l.id + '">' + words + '</button>'; };
+    var t = ['', 'dim'], say = '', btns = '';
+    if (j.status === 'booked') { t = ['Card saved', 'ok']; say = 'Nothing is charged yet. Call or text them, then set the day.'; btns = b('set', 'Set the day', true) + b('cancel', 'Cancel it'); }
+    else if (j.status === 'set') { t = past ? ['Day passed', 'warn'] : ['Day set', 'ok']; say = when + '. ' + hrs(j.hours) + ', ' + price + '. ' + (past ? 'The card was never held and nobody was sent. Set a new day.' : near ? 'The card is not held yet, so it is not on the route. The site tries again on its own.' : 'The day before, the site holds ' + price + ' on the card and puts the visit on the route.'); btns = b('set', past ? 'Set a new day' : 'Change the day', past) + (near ? b('hold', 'Try the card now') : '') + (past ? b('charge', 'Charge it') : '') + b('cancel', 'Cancel it'); }
+    else if (j.status === 'held') {
+      var due = st === 'done' || past;
+      t = due ? ['Charge it now', 'warn'] : ['Good to go', 'ok'];
+      say = when + '. ' + usd(j.hold_cents) + ' is held on the card.' + (st === 'done' ? ' The yard is done.' : !j.stop_id ? ' It is not on a route. Add it by hand or change the day.' : ' The visit is on the route.') + (j.hold_until ? ' Charge it before ' + stamp(j.hold_until) + '. After that the hold is gone.' : '');
+      btns = (j.day <= d.today ? b('charge', 'Charge it', true) : '') + (started ? '' : b('set', 'Change the day') + b('cancel', 'Cancel it'));
+    } else if (j.status === 'failed') { t = ['Do not go', 'bad']; say = when + '. The card was declined: ' + (j.hold_error || 'the bank said no') + '. The visit is not on the route. They got an email to put in a new card.' + (past ? '' : ' The site tries the new card on its own.'); btns = (past ? '' : b('hold', 'Try the card again', true)) + b('set', past ? 'Set a new day' : 'Change the day', past) + b('cancel', 'Cancel it'); }
+    else if (j.status === 'paid') { t = ['Paid ' + usd(j.total_cents), 'ok']; say = (j.day ? dayLabel(j.day) + '. ' : '') + hrs(j.worked) + '.'; }
+    else if (j.status === 'owed') { t = ['Owes ' + usd(j.total_cents - j.paid_cents), 'bad']; say = (j.day ? dayLabel(j.day) + '. ' : '') + hrs(j.worked) + ', ' + usd(j.total_cents) + '. ' + (j.paid_cents ? usd(j.paid_cents) + ' went through. ' : '') + 'They got an email to put in a new card. The site charges the rest when they do.'; }
+    else if (j.status === 'canceled') { t = ['Canceled', 'dim']; say = 'No visit. Nothing was charged.'; }
+    return '<div style="margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b style="font-size:16px">One time cleanup</b><span class="tag ' + t[1] + '">' + h(t[0]) + '</span></div><p style="margin:6px 0 0;font-size:15.5px;line-height:1.45">' + h(say) + '</p>' + (btns ? '<div class="chips lacts" style="margin-top:10px">' + btns + '</div>' : '') + '</div>';
+  }
+  function onceAct(act, id) {
+    var d = S.data.leads, l = d.leads.filter(function (x) { return String(x.id) === String(id); })[0], j = l && l.job; if (!j) return;
+    var go = async function (body, done) { try { S.data.leads = await api('POST', '/api/office/once', Object.assign({ id: j.id, action: act }, body)); render(); var n = S.data.leads.leads.filter(function (x) { return String(x.id) === String(id); })[0]; toast(done(n && n.job ? n.job.status : '')); } catch (e) { toast(e.message); } };
+    var first = String(l.name || '').split(' ')[0];
+    if (act === 'set') {
+      var max = new Date(Date.parse(d.today + 'T19:00:00Z') + 90 * 864e5).toISOString().slice(0, 10), tom = new Date(Date.parse(d.today + 'T19:00:00Z') + 864e5).toISOString().slice(0, 10);
+      return sheetForm('Set the day', [{ id: 'day', label: 'Day', type: 'date', value: j.day && j.day >= d.today ? j.day : tom, min: d.today, max: max }, { id: 'time', label: 'Time', value: j.visit_time && tMin(j.visit_time) >= 720 ? '13:00' : '08:00', opts: [['08:00', 'Morning, 8 AM to 12 PM'], ['13:00', 'Afternoon, 1 PM to 4 PM']] }, { id: 'hours', label: 'How long will it take?', value: j.hours || 2, opts: onceOpts(d.onceRate, 0.5, 8) }], 'Save and email ' + (first || 'them'), function (v) {
+        go({ day: v.day, time: v.time, hours: v.hours }, function (st) { return st === 'failed' ? 'The card was declined. Do not go.' : st === 'held' ? 'Set. The card is held and it is on the route.' : 'Set. They got an email with the day and the price.'; });
+      });
+    }
+    if (act === 'charge') {
+      var guess = Math.max(0.5, Math.ceil((onceTook(j) || +j.hours || 1) * 4) / 4);
+      return sheetForm('How long did it take?', [{ id: 'hours', label: onceTook(j) ? 'The crew app shows ' + Math.round(onceTook(j) * 60) + ' minutes' : 'Hours at the house', value: Math.min(12, guess >= 6 ? Math.ceil(guess * 2) / 2 : guess), opts: onceOpts(d.onceRate, 0.25, 12) }], 'Next', function (v) {
+        var c = Math.round(v.hours * d.onceRate * 100), held = j.status === 'held' ? j.hold_cents : 0;
+        sheetAsk('Charge ' + usd(c) + '?', hrs(v.hours) + ' at $' + d.onceRate + ' an hour, on ' + (first || 'their') + (first ? '\'s' : '') + ' card.' + (held > c ? ' ' + usd(held) + ' is held. The other ' + usd(held - c) + ' goes back to them.' : held && held < c ? ' ' + usd(held) + ' is held. The other ' + usd(c - held) + ' is charged on top.' : ''), 'Charge ' + usd(c), function () { go({ hours: v.hours }, function (st) { return st === 'owed' ? 'Part of it did not go through. They got the card link.' : 'Charged. They got a receipt by email.'; }); }, 'Go back', true);
+      });
+    }
+    if (act === 'hold') return go({}, function (st) { return st === 'held' ? 'The card works. The visit is on the route.' : 'The card did not go through. Do not go.'; });
+    if (act === 'cancel') return sheetAsk('Cancel this cleanup?', 'The visit comes off the route and any hold on the card is let go. Nothing is charged. The site does not email them, so tell them yourself.', 'Cancel the cleanup', function () { go({}, function () { return 'Canceled. Nothing was charged.'; }); }, 'Keep it', true);
+  }
   function officeLeads(d) {
     var list = d ? d.leads : null;
     var fresh = list ? list.filter(function (l) { return l.status === 'new'; }).length : 0;
@@ -1829,6 +1888,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
         '<div class="ctags">' + tag(l.status) + (clock ? '<div>' + clock + '</div>' : '') + '</div></div></div>' +
         '<p style="margin:10px 0 0;font-size:15px;line-height:1.45">' + (l.phone ? '<a href="tel:+1' + h(l.phone) + '">' + h(phone(l.phone)) + '</a>' : '<span style="color:var(--mute)">No phone</span>') + (l.email ? ' · ' + h(l.email) : '') + (where ? '<br>' + h(where) : '') + '</p>' +
         (l.details ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45;color:var(--mute)">' + h(l.details) + '</p>' : '') + (l.notes ? '<p style="margin:6px 0 0;font-size:15.5px;line-height:1.45">Note: ' + h(l.notes) + '</p>' : '') +
+        onceBox(l, d) +
         '<div class="chips lacts" style="margin-top:12px">' + (l.phone ? '<a class="btn sm" href="tel:+1' + h(l.phone) + '">Call</a><a class="btn ghost sm" href="' + h(sms(l.phone, '')) + '">Text</a>' : '') +
         (isNew ? '<button class="btn ghost sm" data-reached="' + l.id + '">I reached them</button>' : '') +
         '<select class="ib" style="min-height:44px" aria-label="Status" data-lead="' + l.id + '">' + ['new', 'contacted', 'quoted', 'won', 'lost'].map(function (st) { return '<option value="' + st + '"' + (l.status === st ? ' selected' : '') + '>' + STATUS[st][0] + '</option>'; }).join('') + '</select>' +
@@ -2287,6 +2347,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     app.querySelectorAll('[data-show]').forEach(function (b) { b.onclick = function () { S.show = b.dataset.show; S.data.customers = null; render(); loadTab(); }; });
     var q = document.getElementById('q'); if (q) { var tm; q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { S.q = q.value; loadTab(); }, 300); }; }
     app.querySelectorAll('[data-lead]').forEach(function (s) { s.onchange = async function () { try { S.data.leads = await api('POST', '/api/office/lead', { id: s.dataset.lead, status: s.value }); toast('Saved'); render(); } catch (e) { toast(e.message); } }; });
+    app.querySelectorAll('[data-once]').forEach(function (b) { b.onclick = function () { onceAct(b.dataset.once, b.dataset.id); }; });
     app.querySelectorAll('[data-reached]').forEach(function (b) { b.onclick = async function () { b.disabled = true; try { S.data.leads = await api('POST', '/api/office/lead', { id: b.dataset.reached, status: 'contacted' }); toast('Marked contacted'); render(); } catch (e) { b.disabled = false; toast(e.message); } }; });
     app.querySelectorAll('[data-leadnote]').forEach(function (b) { b.onclick = async function () { var l = S.data.leads.leads.filter(function (x) { return String(x.id) === b.dataset.leadnote; })[0]; sheetForm('Note', [{ id: 'n', label: 'Note', value: (l && l.notes) || '', area: true }], 'Save', async function (v) { try { S.data.leads = await api('POST', '/api/office/lead', { id: b.dataset.leadnote, notes: v.n }); render(); } catch (e) { toast(e.message); } }); }; });
     bindSend(app, false, loadTab);
