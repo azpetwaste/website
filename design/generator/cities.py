@@ -61,7 +61,7 @@ CITIES = [
             ('Is it illegal to not pick up dog poop in Buckeye?', 'Yes. Buckeye city code says animal poop cannot be left in a way that is not clean, on public land or private land. That includes your own yard. Most HOAs have their own pickup rules too.'),
             ('Can I report my neighbor for dog poop in Buckeye?', 'Yes. You can report it to the City of Buckeye. If you have an HOA, you can tell them too. Talking to your neighbor first often works best. Sometimes they just need a hand, and we can help.'),
         ], BUCKEYE_TRASH),
-        nearby=nearby([V, G, L, C, W, ALL], 'Not sure about your street? Type your ZIP when you book, and we will tell you right away.'),
+        nearby=nearby([V, G, L, C, W, ALL], 'Not sure about your street? Call or text 623.309.6104 and we will tell you.'),
     ),
     dict(
         file=G[0], id='g', area='goodyear', name='Goodyear', eyebrow='Goodyear, AZ · ZIP 85338 and 85395', h='13400',

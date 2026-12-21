@@ -101,3 +101,5 @@ jobs:
         run: python3 build/nav.test.py
       - name: The crew app with no signal (taps wait on the phone and go in order)
         run: python3 build/offline.test.py
+      - name: Book now on five screen sizes (the card form is on the screen, the Back button)
+        run: python3 build/book-flow.test.py

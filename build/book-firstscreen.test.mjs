@@ -97,9 +97,23 @@ for (const [label, search, ref, via] of [['fbclid', '?fbclid=test123456789', '',
   ok('referrer from our own site: the question still shows', p.h1() === 'Who is this for?', p.h1());
   p.w.close();
   const q = await open('?plan=week&dogs=3', 'https://www.google.com/');
-  ok('plan and dogs links still skip the question and keep their choices', q.h1() === 'Where is your yard?' && q.d.querySelector('.bk-dog[aria-checked="true"]').textContent === '3', q.h1());
+  // Dec 21, 2026: a link with the dogs AND the plan (the quote on the home page) only asks the city, and tapping it moves on.
+  ok('plan and dogs link: skips the question and says what was picked', q.h1() === 'Where is your yard?' && /Weekly, 3 dogs\$115 a month/.test(q.d.querySelector('.bk-picked').textContent), q.text().slice(0, 160));
+  ok('plan and dogs link: does not ask dogs or how often again, and has no Continue button', !/How many dogs\?|How often do you need/.test(q.text()) && !q.d.querySelector('.bk-bar'));
   ok('a plan link from an outside site is a plain deep link, not counted as the ad skip', !q.names().includes('my_home_auto'), q.names());
+  await q.click(/^Change$/);
+  ok('Change opens the full screen with the same dogs and plan picked', q.d.querySelector('.bk-dog[aria-checked="true"]').textContent === '3' && /^Weekly/.test(q.d.querySelector('.bk-plan[aria-checked="true"] .nm').textContent), q.text().slice(0, 160));
   q.w.close();
+  const qc = await open('?plan=week&dogs=3');
+  await qc.click(/^Goodyear$/);
+  ok('plan and dogs link: tapping the city goes on to the last cleanup question', qc.h1() === 'How long has it been since the last cleanup?', qc.h1());
+  ok('plan and dogs link: city_pick and begin_checkout fire once each', qc.names().filter((n) => n === 'city_pick').length === 1 && qc.w.dataLayer.filter((e) => e && e.event === 'begin_checkout').length === 1 && qc.fbq.filter((a) => a[1] === 'InitiateCheckout').length === 1, qc.names());
+  await qc.click(/3\+ months/);
+  ok('the bar says what is due today, the $60 too, before the card step', /\$175 today/.test(qc.d.querySelector('.bk-bar').textContent) && /Then \$115 a month/.test(qc.d.querySelector('.bk-bar').textContent), qc.d.querySelector('.bk-bar').textContent);
+  qc.w.close();
+  const d = await open('?dogs=3');
+  ok('a link with the dogs only (the price card) still asks how often', /How often do you need/.test(d.text()) && d.d.querySelector('.bk-dog[aria-checked="true"]').textContent === '3');
+  d.w.close();
   const z = await open('?zip=85338');
   ok('ZIP link: skips the question, shows Goodyear picked, Continue works with no extra tap', z.h1() === 'Where is your yard?' && z.d.querySelector('.bk-cc[aria-checked="true"]').textContent === 'Goodyear');
   await z.click(/Continue/);
