@@ -370,12 +370,14 @@ PRICE_MORE = ('<div class="pr-x"><p class="pr-once"><strong>Need one cleanup?</s
 # tapped. Nothing shows a price until then. Book now carries the dogs and the plan into sign up (/book/?dogs=2&plan=week),
 # which opens on this page as the sign up sheet. The four choices are the ones on the sign up form, in Joe's words and order.
 # The one time fee for a yard that has gone over a month with no cleanup is the server's number (OVERDUE_FEE_CENTS in
-# src/worker/worker.js): the quote says it, so "no hidden fees" stays true.
+# src/worker/worker.js). It is 0, off, since Dec 21, 2026 (Joe: "get rid of that fee stuff for now"). While it is on, the
+# quote, /pricing/ and the sign up form all say it, so "no hidden fees" stays true.
 import re as _re
 _fee = _re.search(r'OVERDUE_FEE_CENTS = (\d+);', open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..', 'src', 'worker', 'worker.js'), encoding='utf8').read())
 if not _fee:
     raise SystemExit('OVERDUE_FEE_CENTS not found in src/worker/worker.js')
 OVERDUE_FEE = int(_fee.group(1)) // 100
+OVERDUE_FEE_N = str(OVERDUE_FEE)  # for @@OVERDUE_FEE_N@@ in the sign up form
 QZ_PLANS = (('twice', 'Twice weekly'), ('week', 'Weekly'), ('eow', 'Every other week'), ('once', 'Just once'))
 _QZ_CK = ICON_CHECK.replace('width="16" height="16"', 'width="18" height="18"')
 
@@ -417,10 +419,10 @@ QUOTE = (
     '</div>'
     '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li><li>' + _QZ_CK + 'Cancel anytime</li></ul>'
     '<div class="qz-res2" data-qz-res hidden>'
-    '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked. Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.</p>'
+    '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked.%s</p>'
     '<p class="qz-fine" data-qz-for="once" hidden>No card needed. We text or call you with the price first.</p>'
     '</div>'
-    '</div>') % (usd(month('week', 2)), usd(OVERDUE_FEE))
+    '</div>') % (usd(month('week', 2)), (' Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.' % usd(OVERDUE_FEE)) if OVERDUE_FEE else '')
 
 # ---------- How it works on the home page: four steps, three of them with proof (Joe, Dec 15, 2026) ----------
 # Joe: "Maybe we show something about the truck going to their house. We have a tracker that shows that", "They get a photo
@@ -452,8 +454,9 @@ def price_lines():
         same = t[0] == t[1] and all(t[i] - t[i - 1] == step for i in range(2, 6))
         out.append('<strong>%s:</strong> ' % name + ('1 or 2 dogs %s a month. Each dog after two adds %s a month.' % (usd(t[1]), usd(step)) if same
                                                     else ' '.join('%d %s %s a month.' % (i + 1, 'dog' if i == 0 else 'dogs', usd(n)) for i, n in enumerate(t))))
-    # The page says "every price", so the one extra charge is on it too, with the server's number (OVERDUE_FEE).
-    out.append('<strong>Overdue yard:</strong> Over a month with no cleanup, or not sure? Your first bill has a one time %s fee for the extra time.' % usd(OVERDUE_FEE))
+    # The page says "every price", so while the overdue yard fee is on it is here too, with the server's number.
+    if OVERDUE_FEE:
+        out.append('<strong>Overdue yard:</strong> Over a month with no cleanup, or not sure? Your first bill has a one time %s fee for the extra time.' % usd(OVERDUE_FEE))
     return out
 
 
