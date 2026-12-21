@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0F24">
+<title>Put in your card | Arizona Pet Waste</title>
+<meta name="description" content="Put in a new card for your Arizona Pet Waste plan. It takes about one minute.">
+<meta property="og:title" content="Put in your card | Arizona Pet Waste">
+<meta property="og:description" content="It takes about one minute. No sign in.">
+<link rel="icon" href="/assets/img/icon.svg">
+<link rel="preload" href="/assets/fonts/archivo-var-v1.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* The card page (Joe, Dec 21, 2026): one link we send a customer. They put in a new card, Stripe saves it, and a bill that
+   did not go through is charged right away. One job per screen, the look of the truck link (/t/). Customers are often
+   older: nothing they read is under 16 px, every button is 52 px tall or more, and the phone number is always there.
+   The card is typed into Stripe's own form. The server side is payOpen, payDone and payLinkSend in worker.js. */
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/assets/fonts/archivo-var-v1.woff2) format("woff2")}
+:root{--bg:#0A0F24;--ink:#F6F4EF;--sand:#F5EBDA;--soft:#C9CFE6;--panel:#121A38;--line:rgba(245,235,218,.22);--accent:#FF4A1C;--ok:#3DDC97;--dark:#0E1430}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.top img{height:26px;width:auto;display:block}
+.top a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap}
+.demo{margin:14px 0 0;padding:10px 14px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--accent);font-size:16px;line-height:1.4}
+h1{font-size:44px;line-height:1;font-stretch:70%;font-weight:860;margin:30px 0 0;outline:none}
+.sub{color:var(--soft);font-size:18px;line-height:1.5;margin:12px 0 0}
+.sub b{color:#fff}
+/* What this costs, before the card is typed. */
+.due{display:flex;align-items:center;gap:16px;margin-top:18px;padding:16px 18px;border-radius:16px;background:var(--panel)}
+.due b{font-size:46px;line-height:1;font-stretch:72%;font-weight:860;color:var(--sand);font-variant-numeric:tabular-nums}
+.due span{font-size:17px;line-height:1.4;color:var(--soft)}
+.pay{margin-top:18px;border-radius:16px;background:#fff;color:var(--dark);overflow:hidden;min-height:320px}
+.wait{display:flex;align-items:center;justify-content:center;gap:12px;min-height:320px;font-size:18px;font-weight:600}
+.wait i{width:22px;height:22px;border-radius:50%;border:3px solid rgba(14,20,48,.2);border-top-color:var(--accent);animation:s 0.9s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.safe{display:flex;gap:10px;align-items:flex-start;color:var(--soft);font-size:16px;line-height:1.45;margin:16px 0 0}
+.safe svg{flex:none;margin-top:1px}
+.mark{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;margin-top:34px;background:var(--ok);color:var(--bg)}
+.mark.no{background:var(--accent);color:#fff}
+.mark+h1{margin-top:22px}
+label{display:block;font-size:17px;font-weight:700;margin-top:24px}
+input{display:block;width:100%;height:60px;margin-top:8px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:#fff;font:600 18px "Archivo",system-ui,sans-serif}
+input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.err{color:#FFB4A1;font-size:17px;line-height:1.45;margin:10px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:14px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);text-decoration:none;font:750 19px "Archivo",system-ui,sans-serif;cursor:pointer}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:var(--dark)}
+.btn[disabled]{opacity:.6}
+.grow{flex:1;min-height:26px}
+.help{border-top:1.5px solid var(--line);padding-top:16px}
+.help p{margin:0;font-size:17px;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+[hidden]{display:none!important}
+@media (max-width:360px){h1{font-size:38px}.w{padding-left:16px;padding-right:16px}.due b{font-size:38px}}
+@media (prefers-reduced-motion:reduce){.wait i{animation-duration:3s}}
+</style>
+</head>
+<body>
+<main class="w">
+  <div class="top"><img src="/assets/img/logo-horizontal-dark.svg" alt="Arizona Pet Waste"><a href="tel:+16233096104">623.309.6104</a></div>
+  <p class="demo" id="demo" hidden>This is a sample. No card is saved and nothing is charged.</p>
+  <div id="v" aria-live="polite"><h1 tabindex="-1">Put in your card</h1><p class="sub">Loading your page.</p></div>
+  <div class="pay" id="pay" hidden></div>
+  <p class="safe" id="safe" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Stripe keeps your card safe. We never see the number.</span></p>
+  <div class="grow"></div>
+  <div class="help"><p>Need help? We can walk you through it.</p><div class="two"><a class="btn" href="tel:+16233096104">Call us</a><a class="btn" href="sms:+16233096104">Text us</a></div></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var v = $('v'), pay = $('pay');
+  var OK = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var NO = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v7M12 17.5v.01"/></svg>';
+  var CALL = 'Please call or text us and we will help.';
+  var q = new URLSearchParams(location.search);
+  var demo = q.has('demo') ? (q.get('demo') || 'due') : '';
+  var key = q.get('k') || '', page = null, form = null, turn = 0;
+  // The link opens this customer's page, so it does not stay in the address bar. A reload on this phone still works.
+  try {
+    if (key) { sessionStorage.setItem('apw.pay', key); history.replaceState(null, '', location.pathname); }
+    else if (!demo && !q.has('old')) key = sessionStorage.getItem('apw.pay') || '';
+  } catch (e) { }
+
+  // Crashes on this page go to the office so we can fix them. Never the link itself.
+  var sent = 0;
+  function report(msg, detail) { if (sent++ > 2 || demo) return; try { fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: 'pay', path: '/pay/', message: String(msg).slice(0, 300), detail: String(detail || '').slice(0, 1200) }), keepalive: true }); } catch (e) { } }
+  window.addEventListener('error', function (e) { if (e.message) report(e.message, (e.filename || '') + ':' + (e.lineno || '')); });
+  window.addEventListener('unhandledrejection', function (e) { report('Promise: ' + ((e.reason && e.reason.message) || e.reason)); });
+
+  function h(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function show(html, card) {
+    v.innerHTML = html;
+    pay.hidden = !card; $('safe').hidden = !card;
+    var t = v.querySelector('h1'); if (t && !card) { try { t.focus({ preventScroll: true }); } catch (e) { } window.scrollTo(0, 0); }
+  }
+  function on(id, fn) { var b = $(id); if (b) b.onclick = fn; }
+  async function post(path, body) {
+    if (demo) return sample(path);
+    var r, d;
+    try { r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); d = await r.json(); }
+    catch (e) { var x = new Error('We could not reach our page. Check your signal and try again.'); x.net = true; throw x; }
+    if (!r.ok) { var y = new Error(d.error || ('Something went wrong. ' + CALL)); y.code = d.code; throw y; }
+    return d;
+  }
+
+  /* ---------- the screens ---------- */
+  function screenLink(old) {
+    show('<h1 tabindex="-1">' + (old ? 'This link has ended.' : 'Put in a new card') + '</h1><p class="sub">Type your email. We send you a link that opens your card page. No password.</p>' +
+      '<form id="f" novalidate><label for="em">Your email</label><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@email.com"><p class="err" id="er" role="alert" hidden></p><button class="btn acc" id="go">Send my link</button></form>');
+    $('f').onsubmit = async function (e) {
+      e.preventDefault();
+      var er = $('er'), go = $('go'), em = $('em').value.trim();
+      er.hidden = true; go.disabled = true; go.textContent = 'Sending';
+      try { await post('/api/pay/link', { email: em }); screenSent(em); }
+      catch (x) { er.textContent = x.message; er.hidden = false; go.disabled = false; go.textContent = 'Send my link'; $('em').focus(); }
+    };
+  }
+  function screenSent(em) {
+    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">Check your email.</h1><p class="sub">If <b>' + h(em) + '</b> has a plan with us, your link is on its way. Look in spam too. No email in 5 minutes? Call or text us.</p><button class="btn" id="again">Try another email</button>');
+    on('again', function () { screenLink(false); });
+  }
+  function screenEnd(title, words) { show('<h1 tabindex="-1">' + h(title) + '</h1><p class="sub">' + h(words) + '</p>'); }
+  function screenError(words) {
+    show('<div class="mark no" aria-hidden="true">' + NO + '</div><h1 tabindex="-1">That did not load.</h1><p class="sub">' + h(words) + ' Nothing was charged.</p><button class="btn acc" id="again">Try again</button>');
+    on('again', open);
+  }
+  function hi() { return page.name ? 'Hi ' + h(page.name) + '. ' : ''; }
+  // p.kind: plan (it bills every month), once (a one time cleanup) or ended (the plan is over and a bill is left).
+  function screenCard() {
+    var p = page, s = '', then = p.kind === 'once' ? 'This pays for your cleanup.' : p.kind === 'ended' ? 'Then you are all paid up. Nothing else is charged.' : 'Your plan uses the new card from now on.';
+    if (p.state === 'due') s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + 'Your payment did not go through. This is easy to fix.</p><div class="due"><b>' + h(p.due) + '</b><span>We charge this when you save your new card. ' + then + '</span></div>';
+    else if (p.state === 'signup') s = '<h1 tabindex="-1">Finish your sign up</h1><p class="sub">' + hi() + 'You are one step away. ' + (p.kind === 'once' ? 'You picked: ' : 'Your plan: ') + '<b>' + h(p.plan) + '</b>.</p><div class="due"><span>' + h(p.line) + '</span></div>';
+    else s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + (p.kind === 'once' ? 'We use this card for your cleanup.' : 'Your plan uses this card from now on.') + '</p><div class="due"><b>$0</b><span>Nothing is charged today.' + (p.hold ? ' Your visits are on hold. Call or text us and we get them going again.' : '') + '</span></div>';
+    show(s, true);
+  }
+  function screenDone(r) {
+    var p = page, t = 'You are all set.', s;
+    if (p.state === 'signup') { t = 'You are booked!'; s = page && page.kind === 'once' ? 'Your card is saved. We reach out to set your day. Check your email for the details.' : 'Your card went through. We reach out to set your first visit. Check your email for the details.'; }
+    else if (r.paid && p.kind !== 'plan') s = 'Your <b>' + h(r.paid) + '</b> payment went through. You are all paid up. Thank you.';
+    else if (r.paid) s = 'Your <b>' + h(r.paid) + '</b> payment went through, and your new card is saved.' + (r.hold ? ' We get your visits going again soon.' : ' Your visits are on.');
+    else s = 'Your new card is saved. Nothing was charged today. ' + (p.kind === 'once' ? 'We use it for your cleanup.' : 'We use it for your next bill.');
+    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">' + t + '</h1><p class="sub">' + s + '</p>' + (p.kind === 'ended' ? '<a class="btn acc" href="/book/">Book again</a>' : '<p class="sub">You can close this page.</p>'));
+    try { sessionStorage.removeItem('apw.pay'); } catch (e) { }
+  }
+  function screenNo(r) {
+    show('<div class="mark no" aria-hidden="true">' + NO + '</div><h1 tabindex="-1">That card did not work.</h1><p class="sub">' + h(r.why) + ' Your <b>' + h(r.left) + '</b> is still due.' + (r.paid ? ' We did charge ' + h(r.paid) + '.' : ' You were not charged.') + '</p><p class="sub">Try another card, or call your bank and try this one again.</p><button class="btn acc" id="again">Try another card</button>');
+    on('again', open);
+  }
+  function screenBank(r) {
+    show('<h1 tabindex="-1">Your bank wants to check it is you.</h1><p class="sub">Your new card is saved. Tap the button to say yes to the <b>' + h(r.left) + '</b> payment with your bank.</p><a class="btn acc" href="' + h(r.check) + '">Finish my payment</a>');
+  }
+  function screenLater() {
+    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">Your card is saved.</h1><p class="sub">' + (page.state === 'signup' ? 'We are booking you now. Your email from us comes in a few minutes.' : page.state === 'due' ? 'We are still working on your payment. We email you when it goes through.' : page.kind === 'once' ? 'We use it for your cleanup.' : 'We use it for your next bill.') + ' You do not need to do this again.</p>');
+  }
+
+  /* ---------- the card form ---------- */
+  function drop() { turn++; if (form) { try { form.destroy(); } catch (e) { } form = null; } pay.innerHTML = ''; }
+  var stripeP = null;
+  function stripeJs(k) {
+    if (!stripeP) stripeP = new Promise(function (yes, no) {
+      var s = document.createElement('script'); s.src = 'https://js.stripe.com/endive/stripe.js'; s.async = true;
+      s.onload = function () { if (window.Stripe) yes(window.Stripe(k)); else no(new Error('The card form did not load.')); };
+      s.onerror = function () { stripeP = null; s.remove(); no(new Error('The card form did not load.')); };
+      document.head.appendChild(s);
+    });
+    return stripeP;
+  }
+  async function open() {
+    drop();
+    var mine = turn;
+    show('<h1 tabindex="-1">Put in your card</h1><p class="sub">Loading your page.</p>');
+    try {
+      page = await post('/api/pay', { k: key });
+      if (mine !== turn) return;
+      if (page.state === 'call') return screenEnd('Let us help you.', 'We could not find a plan for this link. Call or text us and we will set it up with you.');
+      if (page.state === 'booked') return screenDone({}, page.state = 'signup');
+      screenCard();
+      pay.innerHTML = '<div class="wait"><i></i>Loading the card form</div>';
+      if (demo) return sampleForm(mine);
+      var cfg = await (await fetch('/api/config')).json();
+      var stripe = await stripeJs(cfg.stripeKey);
+      var make = (stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout).bind(stripe), done = false;
+      var f = await make({ fetchClientSecret: function () { return Promise.resolve(page.clientSecret); }, onComplete: function () { if (!done) { done = true; finish(); } } });
+      if (mine !== turn) { try { f.destroy(); } catch (e) { } return; }
+      form = f; pay.innerHTML = ''; f.mount(pay);
+    } catch (e) {
+      if (mine !== turn) return;
+      drop();
+      if (e.code === 'link_ended') { try { sessionStorage.removeItem('apw.pay'); } catch (x) { } return screenLink(true); }
+      if (!e.net && !e.code) report('Card page: ' + e.message);
+      screenError(e.message);
+    }
+  }
+  // Stripe says the form is done. Ask the server what happened before saying anything. If it does not answer, Stripe
+  // tells the server too, so the card is saved and the bill is tried all the same.
+  async function finish() {
+    var id = page.session, up = page.state === 'signup';
+    drop();
+    show('<h1 tabindex="-1">One moment.</h1><p class="sub">' + (page.state === 'due' ? 'We are saving your card and making your payment.' : 'We are saving your card.') + ' Please keep this page open.</p>');
+    var r = null;
+    try { r = await Promise.race([post(up ? '/api/checkout/done' : '/api/pay/done', up ? { session: id } : { k: key, session: id }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 25000); })]); } catch (e) { r = null; }
+    if (!r) return screenLater();
+    if (up) {
+      if (r.prepaid) { show('<div class="mark no" aria-hidden="true">' + NO + '</div><h1 tabindex="-1">We can not take that card.</h1><p class="sub">' + h(r.message) + (r.charged ? ' We will send your payment back to your card.' : ' You were not charged.') + '</p><button class="btn acc" id="again">Try another card</button>'); on('again', open); return; }
+      return r.booked ? screenDone(r) : screenLater();
+    }
+    if (!r.saved) return screenLater();
+    if (r.check) return screenBank(r);
+    if (r.left && r.why) return screenNo(r);
+    if (r.left) return screenLater();
+    screenDone(r);
+  }
+
+  /* ---------- /pay/?demo : the same screens with made up answers ---------- */
+  // ?demo (a $99 bill), ?demo=declined, ?demo=card (nothing due), ?demo=signup, ?demo=once and ?demo=ended (still owed).
+  function sample(path) {
+    var a = {
+      '/api/pay': demo === 'signup' ? { state: 'signup', name: 'Dana', plan: 'Every week, 2 dogs', line: '$99 today. Then $99 a month.' } : demo === 'card' ? { state: 'card', kind: 'plan', name: 'Dana' } : { state: 'due', kind: demo === 'once' || demo === 'ended' ? demo : 'plan', name: 'Dana', due: demo === 'once' ? '$30' : '$99' },
+      '/api/pay/done': demo === 'declined' ? { saved: true, left: '$99', why: 'There was not enough money on that card.' } : demo === 'card' ? { saved: true } : { saved: true, paid: demo === 'once' ? '$30' : '$99' },
+      '/api/checkout/done': { booked: true }, '/api/pay/link': { ok: true }
+    }[path];
+    return new Promise(function (ok) { setTimeout(function () { ok(a); }, 500); });
+  }
+  function sampleForm(mine) {
+    if (mine !== turn) return;
+    pay.innerHTML = '<div style="padding:22px"><p style="margin:0;font-size:17px;line-height:1.5"><b>Sample.</b> On the real page, the card form from Stripe is here: card number, date, code and ZIP. Apple Pay and Google Pay show on phones that have them.</p><button class="btn acc" id="sm">' + (demo === 'signup' ? 'Pay' : 'Save card') + '</button></div>';
+    on('sm', function () { if (demo === 'declined') setTimeout(function () { demo = 'due'; }, 2000); finish(); });
+  }
+
+  if (demo) $('demo').hidden = false;
+  if (key || demo) open(); else screenLink(q.has('old'));
+})();
+</script>
+</body>
+</html>
