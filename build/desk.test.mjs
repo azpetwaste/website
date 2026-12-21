@@ -207,7 +207,8 @@ globalThis.fetch = async (u, init = {}) => {
 
 /* ---------- run the Worker ---------- */
 const worker = (await import(path.join(ROOT, 'src/worker/worker.js'))).default;
-const env = { SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'sb_publishable_test', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test', SITE_URL: 'https://arizonapetwaste.com', ASSETS: { fetch: async () => new Response('static') } };
+// REQ_MAX: most checks here do one big thing in one call. The checks at the end take it out and run under Cloudflare's real limit of 50.
+const env = { REQ_MAX: '100000', SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'sb_publishable_test', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test', SITE_URL: 'https://arizonapetwaste.com', ASSETS: { fetch: async () => new Response('static') } };
 const waits = [];
 const ctx = { waitUntil: (p) => waits.push(p) };
 let pass = 0, failN = 0;
@@ -2067,6 +2068,43 @@ if (!OLD) {
   await db.query('delete from public.area_days');
   const lp = await signUp('cityfirst-l@example.com', 'Cityfirst Litchfield', '85340', 'litchfield', 'week');
   ok('with no area_days row, a Litchfield Park sign up still gets Wednesday from the built-in city days', lp.service_day === 3, { day: lp.service_day });
+}
+
+/* ---------- Cloudflare's limit: 50 requests out for each request in (free plan) ----------
+   Dec 14 and Dec 20, 2026: six visits the next day. The evening run hit the limit on the fifth text, so one customer's
+   text stayed "sending" for good and the sixth waited an hour. Here the pretend network refuses request 51, like Cloudflare. */
+if (!OLD) {
+  console.log('\nThe evening run stays under the limit on requests');
+  await db.query(`delete from public.stops where day = $1`, [new Date(Date.now() - 7 * 3600e3 + 864e5).toISOString().slice(0, 10)]);
+  await db.query(`update public.customers set status = 'canceled'`);
+  await db.query(`update public.messages set status = 'skipped' where status in ('queued', 'sending')`);
+  const tmr = new Date(Date.now() - 7 * 3600e3 + 864e5).toISOString().slice(0, 10), wdT = new Date(tmr + 'T19:00:00Z').getUTCDay();
+  Object.assign(env, { SMS_HOURS: '0-24', TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tw', TWILIO_MESSAGING_SERVICE_SID: 'MG1', RESEND_API_KEY: 're_1', CRON_SECRET: env.CRON_SECRET || 'cron-secret-cron-secret' });
+  delete env.SMS_TEST_ALLOWLIST; delete env.REQ_MAX;
+  const N = 14, ids = [];
+  for (let i = 0; i < N; i++) {
+    const id = await authUser('cap' + i + '@example.com'); ids.push(id);
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, service_day, service_time, scooper_id, lat, lng) values ($1,$2,$3,$4,$5,'85326','buckeye','week',1,'active',true,$6,'08:00',$7,$8,$9)`,
+      [id, 'cap' + i + '@example.com', 'Cap ' + i, '62355530' + String(10 + i), i + ' Cap St', wdT, maria.id, 33.4 + i / 200, -112.5 - i / 300]);
+  }
+  const plain = globalThis.fetch; let n = 0, over = 0, most = 0;
+  globalThis.fetch = async (u, init) => { if (++n > 50) { over++; throw new Error('Too many subrequests.'); } return plain(u, init); };
+  const t0 = TW.sent.length; let calls = 0, last;
+  for (; calls < 30; ) { n = 0; last = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET }); calls++; most = Math.max(most, n); if (!last.d || !last.d.left) break; }
+  globalThis.fetch = plain;
+  const rows = (await db.query(`select status, channel, count(*)::int as n from public.messages where kind = 'night_before' and customer_id = any($1) group by 1,2 order by 1,2`, [ids])).rows;
+  const got = TW.sent.slice(t0).map((x) => x.to);
+  ok('no call goes over the limit', over === 0 && most <= 50, { most, over, calls });
+  ok('every customer of tomorrow gets one night before text and one email, in as many calls as it takes', got.length === N && new Set(got).size === N && rows.length === 2 && rows.every((x) => x.status === 'sent' && x.n === N), rows);
+  // A call that dies after the claim leaves a text at "sending". The next evening run takes it up once it is two minutes old.
+  const stuck = (await db.query(`select id, to_addr from public.messages where kind = 'night_before' and channel = 'sms' and customer_id = $1`, [ids[0]])).rows[0];
+  await db.query(`update public.messages set status = 'sending', provider_id = null, sent_at = now() where id = $1`, [stuck.id]);
+  let t1 = TW.sent.length;
+  await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+  ok('a text that is going out right now is left alone', TW.sent.length === t1, TW.sent.length - t1);
+  await db.query(`update public.messages set sent_at = now() - interval '10 minutes' where id = $1`, [stuck.id]);
+  await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+  ok('a text stuck at "sending" goes out with the next evening run, once', TW.sent.length === t1 + 1 && TW.sent[t1].to === '+1' + stuck.to_addr && (await db.query('select status from public.messages where id = $1', [stuck.id])).rows[0].status === 'sent', TW.sent.length - t1);
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
