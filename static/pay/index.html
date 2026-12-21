@@ -132,13 +132,13 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
   function screenCard() {
     var p = page, s = '', then = p.kind === 'once' ? 'This pays for your cleanup.' : p.kind === 'ended' ? 'Then you are all paid up. Nothing else is charged.' : 'Your plan uses the new card from now on.';
     if (p.state === 'due') s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + 'Your payment did not go through. This is easy to fix.</p><div class="due"><b>' + h(p.due) + '</b><span>We charge this when you save your new card. ' + then + '</span></div>';
-    else if (p.state === 'signup') s = '<h1 tabindex="-1">Finish your sign up</h1><p class="sub">' + hi() + 'You are one step away. Your plan: <b>' + h(p.plan) + '</b>.</p><div class="due"><span>' + h(p.line) + '</span></div>';
+    else if (p.state === 'signup') s = '<h1 tabindex="-1">Finish your sign up</h1><p class="sub">' + hi() + 'You are one step away. ' + (p.kind === 'once' ? 'You picked: ' : 'Your plan: ') + '<b>' + h(p.plan) + '</b>.</p><div class="due"><span>' + h(p.line) + '</span></div>';
     else s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + (p.kind === 'once' ? 'We use this card for your cleanup.' : 'Your plan uses this card from now on.') + '</p><div class="due"><b>$0</b><span>Nothing is charged today.' + (p.hold ? ' Your visits are on hold. Call or text us and we get them going again.' : '') + '</span></div>';
     show(s, true);
   }
   function screenDone(r) {
     var p = page, t = 'You are all set.', s;
-    if (p.state === 'signup') { t = 'You are booked!'; s = 'Your card went through. We reach out to set your first visit. Check your email for the details.'; }
+    if (p.state === 'signup') { t = 'You are booked!'; s = page && page.kind === 'once' ? 'Your card is saved. We reach out to set your day. Check your email for the details.' : 'Your card went through. We reach out to set your first visit. Check your email for the details.'; }
     else if (r.paid && p.kind !== 'plan') s = 'Your <b>' + h(r.paid) + '</b> payment went through. You are all paid up. Thank you.';
     else if (r.paid) s = 'Your <b>' + h(r.paid) + '</b> payment went through, and your new card is saved.' + (r.hold ? ' We get your visits going again soon.' : ' Your visits are on.');
     else s = 'Your new card is saved. Nothing was charged today. ' + (p.kind === 'once' ? 'We use it for your cleanup.' : 'We use it for your next bill.');

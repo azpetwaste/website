@@ -414,13 +414,13 @@ QUOTE = (
     '<p class="qz-price"><b data-qz-price>%s</b> <span data-qz-per>a month</span></p>'
     '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>We tell you the price before we come.</span></p>'
     '</div>'
-    '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Request my cleanup</span></a>'
+    '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Book my cleanup</span></a>'
     '</div>'
     '</div>'
     '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li><li>' + _QZ_CK + 'Cancel anytime</li></ul>'
     '<div class="qz-res2" data-qz-res hidden>'
     '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked.%s</p>'
-    '<p class="qz-fine" data-qz-for="once" hidden>No card needed. We text or call you with the price first.</p>'
+    '<p class="qz-fine" data-qz-for="once" hidden>We set your day and tell you the price before we come.</p>'
     '</div>'
     '</div>') % (usd(month('week', 2)), (' Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.' % usd(OVERDUE_FEE)) if OVERDUE_FEE else '')
 

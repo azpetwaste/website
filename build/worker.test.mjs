@@ -327,7 +327,7 @@ function stripeApi(m, url, init) {
     if (i && i.status === 'paid') return keep({ error: { type: 'invalid_request_error', message: 'Invoice is already paid' } }, 400);
     if (S.declines[pm]) return keep({ error: Object.assign({ type: 'card_error', message: 'Your card was declined.' }, S.declines[pm]) }, 402);
     if (i) { i.amount_paid = i.amount_remaining; i.amount_remaining = 0; i.status = 'paid'; S.taken.push({ bill: iid, card: pm, cents: i.amount_paid }); if (S.onPaid) S.onPaid(i); }
-    return keep({ id: iid, status: 'paid', amount_paid: i ? i.amount_paid : 0 }, 200);
+    return keep({ id: iid, status: 'paid', amount_paid: i ? i.amount_paid : 0, metadata: (i && i.metadata) || {} }, 200);
   }
   if (p.startsWith('invoices/') && m === 'POST') {
     // A note on a bill (metadata), or its words on the card statement. Stripe keeps a keyed request to one writer:
@@ -1296,7 +1296,7 @@ head('The card page: a new card goes in, Stripe has it, and the unpaid bill is c
   S.invoices.in_once = Object.assign({}, inv, { id: 'in_once', status: 'open', amount_remaining: 4500, amount_paid: 0, created: nowS() - 60 * DAY, metadata: { once_job: '7' } });
   p = await open(); f = S.sessions[p.d.session].form; fill(p.d); bad = await doneOf(p.d); await hook(sessionEvt(p.d.session));
   ok('a one time customer: the page asks for the bill for the work, at any age, and says nothing about a plan', p.d.state === 'due' && p.d.kind === 'once' && p.d.due === '$45' && f.get('custom_text[submit][message]') === 'We charge $45 to this card now. We use this card for your cleanup.' && bad.d.paid === '$45' && S.taken.length === 1, [p.d, bad.d]);
-  ok('they get one thank you and the office one "Paid" with the amount', sent(/^Your payment went through$/).length === 1 && sent(/^Paid: Test Person \(\$45\)$/).length === 1 && mails.length === 2 && row(U1).status === 'once', mails.map((x) => x.subject));
+  ok('the thank you comes from the paid bill (oncePaid, see once.test.mjs), so this page sends no second one', !mails.length && row(U1).status === 'once', mails.map((x) => x.subject));
   p = await open();
   ok('nothing due: a one time customer can still save a card', p.d.state === 'card' && p.d.kind === 'once');
   delete S.invoices.in_once;
