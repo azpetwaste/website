@@ -295,3 +295,15 @@ Joe: "Let them be able to book with a card on file moving forward for one-time c
 - **Cancel it** lets the hold go and takes the visit off the route. The site does not email them about it, so the office tells them.
 - `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
 - **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".
+
+## Dec 21, 2026: the full audit (pull request, not live until Joe says)
+Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, easy, to the point, and super understandable. If there's anything wrong, let's think about fixing it. Simplicity is everything when it comes to this business." Every screen was opened at 12 phone, tablet and computer sizes before and after. The rules it left are in `.claude/rules/field-app.md`.
+- **Was broken, fixed.** The yard opened half way down after I'm here (it opens at its top now, `act`). The done text for a visit with no gate photo said "See your latched gate" (it says "See your visit"). The truck link told a no spray customer that we spray. "1 dogs". "1 days ago" in the card emails. The night before button sent texts with no question first. A change on the customer card was lost without a word when Back was tapped.
+- **Scooper.** Call is on the yard and on Can't do. Gate code first, then Do not spray, the gate note and the yard notes. "Next yard", not "Next house".
+- **Yard menu on the Schedule.** The same buttons in short groups: 783 px tall, it was 1,225.
+- **Customer card.** One Save at the foot, shown when something changed. Name, dogs and place on the route are folded away. Every other week shows the two real dates. The card link is a big orange button when the card failed or the sign up stopped at the card, and a small button for everyone else.
+- **Schedule.** The everyday "Get tomorrow's texts ready" box is gone, since the texts go on their own. When the evening run is more than 26 hours old a red box says so, with one button that asks first. More and Leads carry the number of new leads nobody has reached.
+- **Texts.** All, Replies and Did not send, over the log (`/api/office/texts?show=replies` or `failed`).
+- **Health.** What went wrong first, then what is on, with On and Off tags.
+- **Server.** `/api/office/day?build=1` adds `newLeads` and `nightLate`. `/api/track` adds `noSpray` for a no spray customer in the yard. No database change.
+- **Training.** The training page and the video use the new words.

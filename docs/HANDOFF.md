@@ -160,3 +160,15 @@ Joe's words and the rules are in `.claude/rules/signup-billing.md` under A faile
 - `static/crew/index.html`, Leads tab only: Set the day, Try the card, Charge it and Cancel it on a lead that has a one time cleanup (`onceBox`, `onceAct`). They call `POST /api/office/once`, which went live with pull request 38. Details in `docs/FIELD_APP.md` under the same date.
 - `sheetForm` takes `opts` (a pick list) and `min` and `max` on a date.
 - **For the field app:** no server or database change, and no scooper screen changed. Training video and training page rebuilt with two new office clips.
+
+## Dec 21, 2026: the evening run stays under Cloudflare's limit (Field App, live since Dec 21: Joe picked "Yes, push it live")
+- **What was wrong.** Cloudflare's free plan lets one call to our server make 50 requests of its own. With six or more visits the next day the evening run went past that. On Dec 7 the last text went an hour late. On Dec 14 and Dec 20 the fifth text stayed "sending" with no Twilio id, so nobody can tell from our side if that customer got it, and the sixth went an hour late. Everyone got the night before email.
+- **The fix.** `worker.js` counts its own requests (`REQS`, `out`, `room`). `nightRun` and `nightMails` stop while there is still room to save what happened, and answer how many are `left`. The `apw-cron` Worker already calls again until `left` is 0. A text stuck at "sending" for two minutes is picked up by the next run.
+- **Still over 50 on a big change:** Preplan with more than a few houses, Plan the week, moving many yards at once. The cure is Cloudflare's paid plan (10,000 requests a call). When it is on, set `REQ_MAX` to `10000` in Cloudflare Pages too.
+- **For the website session:** `db`, `mail`, `signedIn` and `stripe` go out through `out(env, ...)` now, so the card holds you added to the evening run (PR 38) are counted too. Nothing else of yours changed. No database change.
+
+## Dec 21, 2026: the full audit of the Field App (branch `claude/project-thread-b6y75f`, not live until Joe says)
+- Mostly `static/crew/index.html`. The list is at the bottom of `docs/FIELD_APP.md`, the rules in `.claude/rules/field-app.md`.
+- **One customer text changed:** the done text when there is no gate photo says "See your visit" and not "See your latched gate". `/texts/` does not show that one.
+- `worker.js`: `officeDay` (`newLeads`, `nightLate`), `officeTexts` (`show`), `track` (`noSpray`), `textBody` (`noPhoto`). No database change.
+- **The card link** you added is a big button on the customer card when the card failed or the sign up stopped at the card. For everyone else it is a small button next to Open in Stripe. Same id, `cl_copy`.

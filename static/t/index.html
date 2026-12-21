@@ -148,24 +148,24 @@ figcaption{font-size:15px;font-weight:600;color:#0E1430;padding:10px 4px 12px;li
       v.innerHTML = top() + '<h1>You are on ' + (d.dayName ? h(d.dayName) + '\'s' : 'our') + ' route.</h1>' +
         (d.around ? '<div class="big">' + h(/^around/.test(d.around) ? 'A' + d.around.slice(1) : d.around) + '</div>' : '') +
         '<div class="who">' + av(d.scooper) + '<div><b>' + who + ' is your scooper</b><span>Insured and bonded.</span></div></div>' +
-        before() + steps(0) + '<p class="sub">We text you when we head your way. This page shows our truck then.</p>' + foot();
+        before() + steps(0) + '<p class="sub">When we head your way, this page shows our truck.</p>' + foot();
     } else if (d.status === 'on_the_way') {
       // No truck on the map: the phone has had no signal for a while, or the map cannot show. Say when, honestly.
       v.innerHTML = top(chip('wait', 'On the way')) + '<div class="who" style="margin-top:34px">' + av(d.scooper) + '<div><b>' + who + ' is on the way.</b></div></div>' +
         (d.eta && !d.late ? '<span class="lbl">Arrives about</span><div class="big white">' + h(t(d.eta)) + '</div>'
           : d.late ? '<div class="big white" style="font-size:40px;margin-top:24px">Running a little behind.</div>' : '') +
-        (d.signal === 'lost' ? '<div class="note">' + (d.late ? who + ' is still on the way to you. ' : '') + 'The map shows our truck again as soon as his phone has signal.' + (d.seen ? ' Truck seen ' + h(ago(Date.now() - Date.parse(d.seen))) + '.' : '') + '</div>' : '') +
+        (d.signal === 'lost' ? '<div class="note">' + (d.late ? who + ' is still on the way to you. ' : '') + 'The map shows our truck again as soon as the signal is back.' + (d.seen ? ' Truck seen ' + h(ago(Date.now() - Date.parse(d.seen))) + '.' : '') + '</div>' : '') +
         before() + steps(1) + foot();
     } else if (d.status === 'here') {
       v.innerHTML = top(chip('live', 'Here now')) + '<div class="who" style="margin-top:34px">' + av(d.scooper) + '<div><b>' + who + ' is in your yard.</b></div></div>' +
         (d.arrivedAt ? '<span class="lbl">Here since</span><div class="big white">' + h(t(d.arrivedAt)) + '</div>' : '') + steps(2) +
-        '<div class="list"><div><b>1</b>We pick up every pile and spray.</div><div><b>2</b>We latch your gate.</div><div><b>3</b>We send you a photo of the latched gate.</div></div>' + foot();
+        '<div class="list"><div><b>1</b>We pick up every pile' + (d.noSpray ? '' : ' and spray') + '.</div><div><b>2</b>We latch your gate.</div><div><b>3</b>We send you a photo of the latched gate.</div></div>' + foot();
     } else if (d.status === 'done') {
       v.innerHTML = top() + '<h1>Your yard is done.</h1><p class="sub">Finished at ' + h(t(d.doneAt)) + '. ' + (d.photo ? 'Here is your latched gate.' : 'No gate photo this time, so this visit is free.') + '</p>' +
         (d.photo ? '<figure><img class="photo" src="' + h(d.photo) + '" alt="Your latched gate"><span class="stamp" aria-hidden="true">Gate latched</span>' + (d.photoAt ? '<figcaption>Latched · ' + h(day(d.photoAt)) + ' · ' + h(t(d.photoAt)) + (d.timeTyped ? '. Our scooper typed this time in by hand.' : '') + '</figcaption>' : '<figcaption>Latched</figcaption>') + '</figure>' : '') +
         steps(3) + '<p class="sub">Missed a pile? Text us and we come back within 24 hours.</p>' + foot('See every visit in My Yard');
     } else if (d.status === 'cant') {
-      v.innerHTML = top() + '<h1>We could not get in today.</h1><p class="sub">The reason: ' + h(d.reason) + '. Text us and we will set a time.</p>' + foot();
+      v.innerHTML = top() + '<h1>We could not do your yard today.</h1><p class="sub">The reason: ' + h(d.reason) + '. Text us and we will set a time.</p>' + foot();
     } else {
       v.innerHTML = top() + '<h1>No visit today.</h1><p class="sub">This visit was skipped. Questions? Text us.</p>' + foot();
     }
@@ -190,7 +190,7 @@ figcaption{font-size:15px;font-weight:600;color:#0E1430;padding:10px 4px 12px;li
     }
     var at = document.getElementById('at'), mi = document.getElementById('mi'), nt = document.getElementById('nt');
     if (live) { at.textContent = d.eta ? t(d.eta) : ''; if (mi) mi.textContent = d.miles != null ? d.miles : ''; }
-    else if (d.late) { at.textContent = 'Soon'; nt.textContent = 'We lost the truck\'s signal for a minute. He is running a little behind and is still on the way.'; }
+    else if (d.late) { at.textContent = 'Soon'; nt.textContent = 'We lost the truck\'s signal for a minute. We are running a little behind and are still on the way.'; }
     else { at.textContent = d.eta ? t(d.eta) : ''; nt.textContent = 'We lost the truck\'s signal for a minute.' + (d.eta ? ' ' + t(d.eta) + ' is our last time estimate.' : ''); }
     tick();
     liveMap(d, live);
