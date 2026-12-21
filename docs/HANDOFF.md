@@ -124,12 +124,19 @@ Joe: about five days with no booking, "I think we need to rethink this website",
 - **Dec 15, night, same branch:** Joe asked for a pass on every screen size and for Mobbin, Figma and Canva to be used ("make it look good for desktop/mobile/tablets etc.", "make the design looks great"). The quote card now has plan rows like the sign up form, a navy "Your price" block and four check lines, tablets (760 to 1023 wide) have their own home page layout, and two spots where things touched are fixed. Only `parts.py`, `look.py` (`HOME2_CSS`) and `apw.js` (`drawQuote`, how far the page moves after a tap) changed. Still no server, database, crew app or customer text change. The rules are in `.claude/rules/public-site.md` under "The look on every screen size".
 - **For the field app, a test fix on the same branch (Dec 15, night):** `build/desk.test.mjs` failed on GitHub at 8:29 pm Arizona, 445 passed, 1 failed. It was the clock, not the code. From 8:00 to 8:59 pm the review request test sets the text hours to 23 to 24 and then looked for hour 24, which no clock has. `reviewWhen` in `worker.js` keeps the time inside the hours on purpose, so it is 23. The test now looks for `Math.min(H + 4, 23)`. No server change. Run at 8:38 pm Arizona on a local Postgres: 446 passed, 0 failed.
 
-## Dec 21, 2026: Book now is easier (website, branch `claude/project-thread-a88460`, not live until Joe says)
+## Dec 21, 2026: Book now is easier (website, PR 35, live Dec 21)
 Joe: "do a full audit of the website and the booking flow. The booking flow needs to be better." The rules are in `.claude/rules/signup-billing.md` under "Easy to book".
 - `design/generator/book.prod.tpl.html` (and `src/boards/book.json`), `src/runtime/apw.js`: the card form sits at the top of the card step, the phone's Back button goes one screen back inside the form, the home page quote opens on the city alone, the bar on about you says the $60 when it applies, the waitlist form is in view when it opens.
 - Copy: four places said "Type your ZIP" when the form asks for a city (how it works, about, the Buckeye page, "What to ask" on the town pages). `/pricing/` lists the overdue yard fee.
 - New test `build/book-flow.test.py`, a real browser with a pretend server and a pretend Stripe. It runs on GitHub with the crew app tests.
 - **For the field app:** no server, database, price, crew app or customer text change. The training video was not rebuilt: nothing a scooper or the office sees changed.
+
+## Dec 21, 2026: the $60 overdue yard fee is off (website, branch `claude/project-thread-a88460`)
+Joe: "what $60 overdue yard fee? get rid of that fee stuff for now".
+- `src/worker/worker.js`: `OVERDUE_FEE_CENTS` is 0. A new plan is charged the month price and nothing more, whatever the last cleanup answer. The code stays behind that one number. A plan that paid the fee before keeps its receipt words and its note.
+- `design/generator/parts.py` and `book.prod.tpl.html`: the form, the home page quote and `/pricing/` read that number, and at 0 they do not mention a fee.
+- Tests: `worker.test.mjs` checks that no answer adds a dollar, and still runs the fee tests on a copy with the fee turned on. `book-firstscreen.test.mjs` and `book-flow.test.py` expect no fee.
+- **For the field app:** new customers with an overdue yard no longer get the "Overdue yard... $60 fee charged" line in their Yard notes. The crew still sees "Last cleanup: 3+ months. Plan extra time." on the first visit. No database or crew app change, so the training video was not rebuilt.
 
 ## Dec 21, 2026: one link to fix a declined card, and what happens when nobody pays (website, branch `claude/project-thread-qubn1e`; Joe, 2:26 PM Arizona: "make sure to push all that live asap")
 Joe's words and the rules are in `.claude/rules/signup-billing.md` under A failed payment.

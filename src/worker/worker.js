@@ -75,13 +75,17 @@ const CALL_BILLING = 'To change your card, see a bill or cancel, call or text 62
 const LAST_CLEANUP = { week: 'Within the last week', '1to4w': '1 to 4 weeks', '1to3m': '1 to 3 months', '3mplus': '3+ months', unsure: 'Never / not sure' };
 const HEAVY_YARD = ['1to3m', '3mplus', 'unsure'];
 const lastCleanupLine = (k) => (own(LAST_CLEANUP, k) ? 'Last cleanup: ' + LAST_CLEANUP[k] + '.' + (HEAVY_YARD.includes(k) ? ' Plan extra time.' : '') : '');
+// THE FEE IS OFF (Joe, Dec 21, 2026: "get rid of that fee stuff for now"). OVERDUE_FEE_CENTS is the one switch: at 0 no
+// bill, form or page has the fee, because the form, the home page quote and /pricing/ are all built from this number. Do
+// not turn it on without Joe. It was 6000 from Dec 8 to Dec 21, 2026. The code stays so that a plan that did pay it still
+// reads right, and what follows is how it works when it is on.
 // Overdue yard fee (Joe, Dec 8, 2026): a yard that has not been cleaned in a long time takes Juan about 2.5 hours, so a NEW
 // plan sign up that picks "1 to 3 months", "3+ months" or "Never / not sure" pays a one-time $60 on its first bill, on top of the first month. It is a second
 // line in Stripe's card form (a one time price next to the plan price), so it is charged with the first month and
 // shows on the receipt. Only the server decides it, from the saved answer: nothing a page sends can add or remove it.
 // No other answer has a fee, and it is never added to a free month sign up or a one time cleanup (no card is charged then).
 // The crew sees it in the customer's office notes (booked). Price words are the ones on the form and in Stripe.
-const OVERDUE_FEE_CENTS = 6000;
+const OVERDUE_FEE_CENTS = 0;
 const OVERDUE_FEE_KEY = 'apw_overdue_yard_60';
 const OVERDUE_FEE_NAME = 'One-time fee for the extra time (yard not cleaned recently)';
 const OVERDUE_LAST = ['1to3m', '3mplus', 'unsure'];
@@ -865,7 +869,7 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
     }
     // One line: the price for this plan and this many dogs.
     const items = [{ price, quantity: 1 }];
-    // Overdue yard (1 to 3 months): a second, one time line. Stripe adds it to the first bill with the first month.
+    // Overdue yard (off since Dec 21, 2026, see OVERDUE_FEE_CENTS): a second, one time line on the first bill.
     if (fee) items.push({ price: await overdueFeePriceId(env), quantity: 1 });
     const md = Object.assign({}, meta, { no_free: '1' }, fee ? { overdue_fee: String(fee) } : {});
     form = {

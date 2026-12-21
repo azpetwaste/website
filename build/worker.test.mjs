@@ -5,8 +5,11 @@
 // Stripe request this server makes against Stripe's own list of fields and allowed values.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import worker from '../src/worker/worker.js';
+import liveWorker from '../src/worker/worker.js';
 import { loadPrices, workerBlock, workerHas } from './prices.mjs';
+// Every test calls the server that ships (`liveWorker`). The overdue yard fee is off in it (Joe, Dec 21, 2026), so the
+// tests of the fee itself switch to a copy of the same file with the fee on, and switch back.
+let worker = liveWorker;
 // The one file that holds the prices (src/prices.json). The server carries a copy, and a test below holds the two together.
 const PRICE_FILE = loadPrices();
 
@@ -1969,9 +1972,29 @@ head('No free month: the first month is paid in the card form, and that day is t
   env = Object.assign({}, baseEnv); wipe();
 }
 
-/* ---------- overdue yard fee (Joe, Dec 8, 2026) ---------- */
-head('Overdue yard: "1 to 3 months", "3+ months" and "Never / not sure" add a one-time $60 to the first bill, and nothing else changes');
+/* ---------- overdue yard fee (Joe, Dec 8, 2026. Off since Dec 21, 2026) ---------- */
+head('Overdue yard fee: it is off. No answer adds a dollar to the first bill');
+const feeWipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; S.expired.length = 0; reset(); };
 {
+  env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
+  for (const last of ['week', '1to4w', '1to3m', '3mplus', 'unsure', undefined]) {
+    feeWipe();
+    const r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, overdue_fee: 6000 }, last ? { last } : {}), 'good'), s = S.sessions[r.d.session], f = s.form;
+    ok((last || 'no answer') + ': the card form has the plan line alone and reads $115 today', r.status === 200 && f.get('line_items[0][price]') === 'price_apw_week_3_11500' && !f.has('line_items[1][price]') && !f.has('subscription_data[metadata][overdue_fee]')
+      && /^\$115 today\. Then \$115 a month\. Next bill /.test(r.d.line) && !/one-time|fee/.test(f.get('custom_text[submit][message]')), [r.d.line, String(f)]);
+    payNow(s.id); reset(); await hook(paidEvt(s.id));
+    const o = sent(/^New booking: Test Person/)[0], hi = sent(/^You are booked/)[0];
+    ok((last || 'no answer') + ': booked, with no fee in the office email, the welcome or the yard notes', row(U1).status === 'active' && !row(U1).office_notes && !!o && !/fee/i.test(o.text) && !!hi && /Your card was charged\. \$115 today\. Then \$115 a month\./.test(hi.text) && !/one-time/.test(hi.text), [row(U1).office_notes, o && o.text, hi && hi.text]);
+  }
+  ok('Stripe was never asked to make or find the $60 price', !S.calls.some((c) => /overdue/.test(JSON.stringify(c))));
+  env = Object.assign({}, baseEnv); feeWipe();
+}
+head('Overdue yard fee, in case Joe turns it back on: "1 to 3 months", "3+ months" and "Never / not sure" add a one-time $60 to the first bill, and nothing else changes');
+{
+  const src = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8'), off = 'const OVERDUE_FEE_CENTS = 0;';
+  ok('the fee has one switch in the server file, and it is off', src.split(off).length === 2);
+  const feeOn = (await import('data:text/javascript;base64,' + Buffer.from(src.replace(off, 'const OVERDUE_FEE_CENTS = 6000;')).toString('base64'))).default;
+  worker = feeOn;
   const wipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; S.expired.length = 0; reset(); };
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
   wipe();
@@ -1980,12 +2003,15 @@ head('Overdue yard: "1 to 3 months", "3+ months" and "Never / not sure" add a on
   ok('the card form has the plan line and a second one time line for $60', r.status === 200 && f.get('line_items[0][price]') === 'price_apw_week_3_11500' && f.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && f.get('line_items[1][quantity]') === '1' && !f.has('line_items[2][price]'), String(f));
   ok('the plan keeps its own price: the monthly line and first_charge stay at the plan price', f.get('subscription_data[metadata][first_charge]') === '11500' && f.get('subscription_data[metadata][overdue_fee]') === '6000', String(f));
   ok('the line the page and Stripe show says $175 today and why', /^\$175 today: \$115 first month \+ \$60 one-time fee for the extra time\. Then \$115 a month\. Next bill /.test(r.d.line) && r.d.line.length < 120 && f.get('custom_text[submit][message]').startsWith(r.d.line), r.d.line);
+  // Paid with the fee, booked by the server that ships with the fee off: what was charged still reads right.
+  worker = liveWorker;
   const sub = payNow(s.id); reset();
   ok('the webhook books them and writes the crew note on the customer', (await hook(paidEvt(s.id))) === 200 && row(U1).status === 'active' && /^Overdue yard \(1 to 3 months\): one-time \$60 fee charged on the first bill\. Plan about 2\.5 hours/.test(row(U1).office_notes || ''), row(U1).office_notes);
   { const o = sent(/^New booking: Test Person/)[0], hi = sent(/^You are booked/)[0];
     ok('the office email and the welcome both say the fee', !!o && o.text.includes('OVERDUE YARD FEE: $60 one-time') && !!hi && /Your card was charged\. \$175 today: \$115 first month \+ \$60 one-time fee/.test(hi.text), [o && o.text, hi && hi.text]);
     ok('the monthly total is still the plan price ($115), never $175', o.text.includes('$115 a month') && !o.text.includes('$175 a month')); }
   ok('the same event again does not write the note twice', (await hook(paidEvt(s.id))) === 200 && (row(U1).office_notes.match(/Overdue yard/g) || []).length === 1);
+  worker = feeOn;
 
   for (const last of ['week', '1to4w', undefined]) {
     wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3 }, last ? { last } : {}), 'good'); f = S.sessions[r.d.session].form;
@@ -2006,6 +2032,7 @@ head('Overdue yard: "1 to 3 months", "3+ months" and "Never / not sure" add a on
   env = Object.assign({}, baseEnv); wipe();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
   ok('free month: no fee line and no fee in the note', r.d.free === true && !S.sessions[r.d.session].form.has('line_items[1][price]') && !/one-time/.test(r.d.line), r.d.line);
+  worker = liveWorker;
   env = Object.assign({}, baseEnv); wipe();
 }
 
@@ -2577,8 +2604,8 @@ head('Book now asks how long it has been since the last cleanup, and the owner i
     && !S.calls.some((c) => c.p === 'invoiceitems') && ![...s.form.keys()].some((k) => /line_items\[1\]|add_invoice_items/.test(k)), [s.metadata, r.d.line]);
   env = Object.assign({}, baseEnv, SALE_OVER); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2, last: '3mplus' }), 'good'); s = S.sessions[r.d.session];
-  // Joe, Dec 8, 2026: with no free month a heavy yard ("3+ months") now adds the one-time $60 (second line), $159 today.
-  ok('with no free month: the month price plus the one-time $60 for a heavy yard (Joe, Dec 8)', s.form.get('mode') === 'subscription' && !!s.form.get('line_items[0][price]') && s.form.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && /^\$159 today: \$99 first month \+ \$60 one-time fee for the extra time\./.test(r.d.line)
+  // The one-time $60 for a heavy yard (Joe, Dec 8, 2026) is off since Dec 21, 2026.
+  ok('with no free month: a heavy yard pays the month price and nothing more (Joe, Dec 21)', s.form.get('mode') === 'subscription' && !!s.form.get('line_items[0][price]') && !s.form.has('line_items[1][price]') && /^\$99 today\. Then \$99 a month\./.test(r.d.line)
     && ![...s.form.keys()].some((k) => /add_invoice_items/.test(k)), [String(s.form), r.d.line]);
   env = Object.assign({}, baseEnv); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good'); s = S.sessions[r.d.session];
