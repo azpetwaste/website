@@ -865,7 +865,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     }
     if (p === '/api/office/areas') return { areas: D.areas };
     if (p === '/api/office/area') { D.areas.forEach(function (a) { if (a.area === b.area) a.day = b.day === '' ? null : +b.day; }); return { areas: D.areas }; }
-    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }] }; }
+    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }], late: D.late || { on: false, testedAt: null } }; }
+    if (p === '/api/office/late') { D.late = Object.assign({ on: false, testedAt: null }, D.late, b.test ? { testedAt: new Date().toISOString() } : { on: !!b.on }); return D.late; }
     if (p === '/api/office/health/clear') { D.cleared = new Date().toISOString(); p = '/api/office/health'; }
     if (p === '/api/office/health') return { cleared: D.cleared || null, checks: { desk: true, booking: true, map: true, texts: false, signLock: true, botCheck: true }, liveRoutes: D.route.status === 'live' ? 1 : 0, lastPing: D.ping, queuedTexts: queued().length, errorsLastHour: 0, errors: [] };
     return {};
@@ -1999,6 +2000,18 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     if (w.sample) out += '<p style="color:var(--mute);font-size:15px;margin-top:14px">Sample only. Nothing is saved. Sign in at /crew to plan your real customers.</p>';
     return out;
   }
+  // What happens when nobody pays (Joe, Dec 21, 2026). The owner sends the emails to themselves first, then turns it on.
+  function lateBlock(l) {
+    var row = function (d, t) { return '<li style="grid-template-columns:84px 1fr;align-items:start"><div class="a">' + d + '</div><div style="font-size:16px;line-height:1.45">' + t + '</div></li>'; };
+    return '<div class="panel" style="max-width:760px"><span class="lbl">When a bill is not paid</span><p style="margin:8px 0 0"><span class="tag ' + (l.on ? 'ok' : 'dim') + '">' + (l.on ? 'On' : 'Off') + '</span></p>' +
+      '<ul class="list" style="margin-top:10px;border-top:1px solid var(--line)">' +
+      row('Same day', 'Visits stop. They get an email with their card link. A text waits in Texts. This is always on.') +
+      row('Day 3', 'A reminder by email. A text waits in Texts.') +
+      row('Day 7', 'You get an email to call them.') +
+      row('Day 14', 'Their plan ends and they get a final notice. If we did work they did not pay for, they cannot book again until they pay.') + '</ul>' +
+      (S.role === 'owner' ? '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:12px 0 0">' + (l.on ? 'Days 3, 7 and 14 run on their own each evening.' : l.testedAt ? 'You got the test emails on ' + h(new Date(l.testedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '. Turn it on when they look right.' : 'Send the emails to yourself first. Then you can turn it on.') + '</p>' +
+        '<div class="grid2" style="margin-top:10px"><button class="btn' + (l.on || l.testedAt ? ' ghost' : '') + '" data-o="latetest">Send the emails to me</button>' + (l.on ? '<button class="btn ghost" data-o="lateoff">Turn it off</button>' : l.testedAt ? '<button class="btn" data-o="lateon">Turn it on</button>' : '') + '</div>' : '') + '</div>';
+  }
   function officeMoney(m) {
     var out = phead('Money', 'What comes in each month, and who needs a call.');
     if (!m) return out + '<p class="empty">Loading…</p>';
@@ -2011,7 +2024,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       block('Card did not go through', String(pd), pd ? 'Call them. Stripe keeps trying the card on its own. They are off new routes until it goes through.' : 'No card problems.', names(m.pastDue, false), pd > 0) +
       block('Started sign up, did not finish', String(m.started), m.started ? 'They typed their name and stopped at the card step. Nothing was charged. A call can save the sale.' : 'Nobody is stuck at the card step.', names(m.startedList, false)) +
       (m.paused ? block('Paused', String(m.paused), 'No bill goes out while a customer is paused.') : '') +
-      '</div><p style="color:var(--mute);font-size:15.5px;margin-top:18px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
+      '</div>' + (m.late ? lateBlock(m.late) : '') + '<p style="color:var(--mute);font-size:15.5px;margin-top:18px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
     return out;
   }
   // The Health list in plain words. The server saves what happened. This says where, what it means and who fixes it.
@@ -2081,7 +2094,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function cardLinkLine(c) {
     return c.status === 'past_due' ? 'Their card did not work. Send this link. They put in a new card, Stripe saves it, and the unpaid bill is charged right away.'
       : c.status === 'checkout' ? 'They stopped at the card step. This link opens it again with their plan filled in. They pay and they are booked.'
-        : 'For a new card. Stripe saves it for their next bill. Nothing is charged today.';
+        : 'For a new card. Stripe saves it for next time. If a bill is not paid, it is charged right away.';
   }
   function cardLinkText(c, link) {
     var n = String(c.name || '').trim().split(/\s+/)[0];
@@ -2301,6 +2314,12 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
           if (o === 'clearhealth') {
             b.disabled = false;
             return sheetAsk('Clear the list?', 'Nothing is deleted. The list starts fresh from now, so you only see what goes wrong after this.', 'Clear the list', async function () { try { S.data.health = await api('POST', '/api/office/health/clear', {}); toast('Cleared'); render(); } catch (e) { toast(e.message); } }, 'Keep it');
+          }
+          if (o === 'latetest') { S.data.money.late = await api('POST', '/api/office/late', { test: true }); toast('Sent. Look in your email.'); render(); }
+          if (o === 'lateoff') { S.data.money.late = await api('POST', '/api/office/late', { on: false }); toast('Off'); render(); }
+          if (o === 'lateon') {
+            b.disabled = false;
+            return sheetAsk('Turn it on?', 'From this evening on, customers who do not pay get the reminder and the final notice, and plans end on day 14.', 'Turn it on', async function () { try { S.data.money.late = await api('POST', '/api/office/late', { on: true }); toast('On'); render(); } catch (e) { toast(e.message); } }, 'Not yet');
           }
           if (o === 'addlead') {
             b.disabled = false;

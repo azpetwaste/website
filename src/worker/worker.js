@@ -699,6 +699,10 @@ async function checkout(request, env, ctx) {
   if (!u && !emailOk(clean(b.email, 200).toLowerCase())) return fail(400, 'Type your email, like you@email.com.');
   const want = signUpWant(b);
   if (want.error) return fail(400, want.error);
+  // Somebody who still owes us for work pays that first (Joe, Dec 21, 2026). Looked up by phone and home too, so a new
+  // email does not get around it.
+  const owes = await owesUs(env, { id: u && u.id, phone: want.phone, zip: want.zip, address: want.address });
+  if (owes) return fail(409, owesSay(owes), 'owes');
   // No sign in: a new customer. The account is made here with no email code, and the page gets no session.
   if (!u) {
     const email = clean(b.email, 200).toLowerCase();
@@ -1508,7 +1512,9 @@ async function webhook(request, env, ctx) {
     if ((gone || patch.status === 'paused') && rows && rows[0]) {
       await db(env, 'DELETE', 'stops?customer_id=eq.' + rows[0].id + '&status=in.(scheduled,skipped)&day=gte.' + azToday(), null, 'return=minimal').catch((e) => console.error('route cleanup', e));
     }
-    if (gone && rows && rows[0]) ctx.waitUntil(mail(env, owner(env), 'Canceled: ' + rows[0].name, (cardLost(o) ? 'Stripe canceled this plan because the card kept failing. See the PAUSE SERVICE email for what to do.' : 'A customer canceled.') + '\n\nName: ' + rows[0].name + '\nAddress: ' + rows[0].address + ', ' + rows[0].zip + '\nMobile: ' + rows[0].phone));
+    // A plan the site canceled on day 14 has its own office email (lateStep).
+    const late = gone && o.cancellation_details && o.cancellation_details.comment === LATE_NOTE;
+    if (gone && !late && rows && rows[0]) ctx.waitUntil(mail(env, owner(env), 'Canceled: ' + rows[0].name, (cardLost(o) ? 'Stripe canceled this plan because the card kept failing. See the PAUSE SERVICE email for what to do.' : 'A customer canceled.') + '\n\nName: ' + rows[0].name + '\nAddress: ' + rows[0].address + ', ' + rows[0].zip + '\nMobile: ' + rows[0].phone));
     if (gone) await freeMonthCharge(env, ctx, o, rows && rows[0]);
     // Back from a pause: nothing is charged by this server. When the pause ran past their bill day, Stripe itself
     // charges the full month on the day they come back, and that day is their new bill day (see mePause).
@@ -1644,9 +1650,13 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   const newTry = bill ? tries > told : moved; // with no bill to keep the note on, the call that moved the row tells
   const stop = (last && !md.apw_final) || (gone && !md.apw_gone);
   if (!newTry && !stop) return false;
-  const kind = stop ? (gone ? 'ended' : 'last') : !mailed ? 'first' : nowS - mailed >= REMIND_DAYS * 86400 ? 'again' : '';
+  // With the day 3, 7 and 14 steps on (lateRun), those send the reminder and the final notice. Then only the first
+  // email, and the one for a plan Stripe canceled by itself, go out from here.
+  const steps = await lateOn(env);
+  const kind = gone && stop ? 'ended' : stop && !steps ? 'last' : !mailed ? 'first' : !steps && nowS - mailed >= REMIND_DAYS * 86400 ? 'again' : '';
   if (bill) {
     const note = { apw_try: String(Math.max(told, tries)) };
+    if (!md.apw_first) note.apw_first = azToday();
     if (kind) note.apw_mail = String(nowS);
     if (last) note.apw_final = '1';
     if (gone) note.apw_gone = '1';
@@ -1683,7 +1693,8 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   }
   const whoIs = c.name + ', ' + c.address;
   const facts = ['Name: ' + c.name, 'Address: ' + c.address + ', ' + c.zip, 'Amount: ' + (amount || 'not known'), (stop ? 'Tries: ' : 'Try: ') + tries, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Stripe customer: ' + (c.stripe_customer_id || cust)];
-  const toldThem = !kind ? 'No new email went to them today. Their last one went ' + Math.max(1, Math.round((nowS - mailed) / 86400)) + ' days ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
+  const toldThem = !kind && steps ? 'No new email went to them for this try. They get a reminder on day ' + LATE[0].at + ' and a final notice on day ' + LATE[2].at + '.'
+    : !kind ? 'No new email went to them today. Their last one went ' + Math.max(1, Math.round((nowS - mailed) / 86400)) + ' days ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
     : emailed ? (kind === 'first' ? 'We emailed them how to fix it, with a button that opens the card page.' : kind === 'again' ? 'We emailed them a reminder with the same button.' : kind === 'last' ? 'We emailed them a last notice with the button to change their card.' : 'We emailed them that their plan has ended.')
       : 'The email to them did not send. Reach out to them today.';
   if (stop) {
@@ -1696,7 +1707,8 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
       gone ? '2. Call them. To come back they sign up again, or you start them again in Stripe.'
         : '2. Call them. Text or email them their card link: ' + link + ' They put in a new card there. The site charges the open bill on it, puts them back on the schedule and emails you "Paid".',
       gone ? '3. Stripe canceled the plan because it is still set to cancel after the last try. To stop that: Stripe, Billing, Revenue recovery, Retries, "If all retries for a payment fail", pick "Mark the subscription as unpaid".'
-        : '3. Their plan is not canceled. Canceling is your call. Do it in Stripe when you decide to.', '',
+        : steps ? '3. Their plan is not canceled yet. If the bill is still not paid on day ' + LATE[2].at + ', the site cancels it and tells you.'
+          : '3. Their plan is not canceled. Canceling is your call. Do it in Stripe when you decide to.', '',
       toldThem
     ].join('\n')));
   } else {
@@ -1716,6 +1728,172 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   return true;
 }
 const CARD_TEXT = (link) => 'Arizona Pet Waste: Your card did not go through, so your visits are on hold. Put in a new card here: ' + link + ' Questions? Call 623.309.6104. Reply STOP to opt out.';
+
+/* ---------- a bill that stays unpaid: day 3, day 7, day 14 (Joe, Dec 21, 2026) ---------- */
+// Joe was asked what to do when a client never pays, and said "you can build it this way. I think the whole thing should
+// be built this way" to this list. The day the card fails: the new card link (cardFailed, and visits stop that day).
+// Day 3: a reminder. Day 7: the office calls. Day 14: a final notice, the plan is canceled, and no new booking until
+// what they owe is paid (owesUs).
+//  - Days count from the first failed try (`apw_first` on the Stripe bill). What was done is on the bill too (`apw_step`
+//    and `apw_step_on`), so a step never happens twice, and a bill paid in between is simply not in the list any more.
+//  - `gap`: the days since the step before. If the steps are switched on late, or the evening run misses some days, a
+//    person still gets the reminder and the call, and the time to fix it, before anything is canceled.
+//  - A bill for work that is done (a one time cleanup: `once_job`, or a visit in the unpaid month) stays open and is
+//    marked `apw_owed`. Plans pay for the month ahead and visits stop when the card fails, so most plan bills are for
+//    visits that never happened. Those are written off (Stripe: uncollectible), and nobody is asked to pay them.
+//  - It runs with the evening run, and only when the owner has switched it on (settings, late_steps).
+const LATE = [{ at: 3, gap: 0 }, { at: 7, gap: 4 }, { at: 14, gap: 7 }];
+const LATE_NOTE = 'Canceled by the site: the bill was not paid for 14 days';
+const daysFrom = (a, b) => Math.round((noonAZ(b) - noonAZ(a)) / 86400e3);
+const azDayOf = (sec) => new Date(sec * 1000 - 7 * 3600e3).toISOString().slice(0, 10);
+const lateDay = (bill) => { const d = (bill.metadata || {}).apw_first; return isDay(d) ? d : azDayOf(bill.created || Date.now() / 1000); };
+async function lateOn(env) {
+  try { return ((await db(env, 'GET', 'settings?key=eq.late_steps&select=value'))[0] || {}).value === 'on'; } catch (e) { return false; }
+}
+const LATE_TEXT_BODY = (once, link) => 'Arizona Pet Waste: Your card still did not go through' + (once ? ' for your cleanup' : ', so your visits are on hold') + '. Put in a new card here: ' + link + ' Questions? Call 623.309.6104. Reply STOP to opt out.';
+// The two emails. `kind`: remind (day 3), or final (day 14). `once`: a one time cleanup, not a plan. `owed`: on day 14
+// there is work to pay for. `by`: the first day the plan can end.
+function lateMail(env, kind, c, o) {
+  const hello = hi(c.name), help = 'Questions? Call or text 623.309.6104.';
+  if (kind === 'remind') {
+    return Object.assign({ subject: 'Reminder: your card still did not go through' }, brandMail(env, 'Your card still did not go through', [hello,
+      (o.once ? 'We cleaned your yard, and your card did not go through for ' + o.amount + '.' : 'Your card still did not go through for ' + o.amount + ', so your visits are on hold.'),
+      'Tap the button to put in a new card. It takes about one minute, and we charge it right away.'], { label: 'Update my card', url: o.link },
+    [o.once ? 'You can book with us again as soon as it is paid.' : 'Your visits start again as soon as it is paid. If it is not paid by ' + longDay(noonAZ(o.by)) + ', your plan ends.', CARD_SAFE, help]));
+  }
+  const book = 'https://' + siteHost(env) + '/book/';
+  if (o.owed) {
+    return Object.assign({ subject: 'Final notice: ' + o.amount + ' is not paid' }, brandMail(env, 'Final notice', [hello,
+      (o.once ? 'We cleaned your yard, and ' + o.amount + ' is still not paid.' : 'Your card did not go through for 14 days, so your plan has ended and your visits have stopped. You still owe ' + o.amount + '.'),
+      'Tap the button to pay it. You can book with us again as soon as it is paid.'], { label: 'Pay ' + o.amount, url: o.link }, [CARD_SAFE, help]));
+  }
+  return Object.assign({ subject: 'Final notice: your plan has ended' }, brandMail(env, 'Your plan has ended', [hello,
+    'Your card did not go through for 14 days, so your plan has ended and your visits have stopped. You do not owe us anything.',
+    'Want to come back? Tap the button to book again. You pay for your first month when you book.'], { label: 'Book again', url: book }, [help]));
+}
+// Once an evening: every open bill that failed, one customer at a time. Answers how many steps were taken.
+async function lateRun(env) {
+  if (!live(env) || !(await lateOn(env))) return 0;
+  const all = [];
+  for (let i = 0, after = ''; i < 20; i++) {
+    const page = await stripe(env, 'GET', 'invoices', Object.assign({ status: 'open', limit: 100 }, after ? { starting_after: after } : {}));
+    all.push(...(page.data || []));
+    if (!page.has_more || !page.data.length) break;
+    after = page.data[page.data.length - 1].id;
+  }
+  const failed = (i) => { const m = i.metadata || {}; return i.amount_remaining > 0 && i.collection_method === 'charge_automatically' && (m.apw_first || m.apw_try) && Number(m.apw_step || 0) < LATE[2].at; };
+  const by = new Map();
+  for (const i of all.filter(failed)) { const k = idOf(i.customer); by.set(k, (by.get(k) || []).concat(i)); }
+  if (!by.size) return 0;
+  const rows = await dbAll(env, 'customers?stripe_customer_id=in.(' + [...by.keys()].map(enc).join(',') + ')&select=*&order=id');
+  let took = 0;
+  for (const c of rows) {
+    const mine = by.get(c.stripe_customer_id) || [], isOnce = (i) => !!(i.metadata || {}).once_job;
+    // A plan bill counts only while the plan is on hold for it: one the office canceled by hand is the office's to settle.
+    for (const bills of [mine.filter(isOnce), c.status === 'past_due' ? mine.filter((i) => !isOnce(i)) : []]) {
+      if (!bills.length) continue;
+      try { if (await lateStep(env, c, bills.sort((a, b) => (lateDay(a) < lateDay(b) ? -1 : 1)), isOnce(bills[0]))) took++; }
+      catch (e) { await logError(env, 'server', '/api/office/night-before', 'A late bill step did not finish. It is tried again tomorrow evening', bills[0].id + '. ' + clean(e && e.message, 300)); }
+    }
+  }
+  return took;
+}
+async function lateStep(env, c, bills, once) {
+  const today = azToday(), b = bills[0], md = b.metadata || {}, since = lateDay(b), days = daysFrom(since, today);
+  const step = LATE.find((x) => x.at > (Number(md.apw_step) || 0));
+  if (!step || days < step.at || (isDay(md.apw_step_on) && daysFrom(md.apw_step_on, today) < step.gap)) return false;
+  // The note goes on the oldest bill first, with a key Stripe keeps to one writer, so two runs never both do a step.
+  const mark = (id, note, key) => stripe(env, 'POST', 'invoices/' + enc(id), { metadata: note }, key);
+  try { if ((await mark(b.id, { apw_step: String(step.at), apw_step_on: today }, 'apw-late-' + b.id + '-' + step.at + '-' + today))._replayed) return false; }
+  catch (e) { if (e.status === 409) return false; throw e; }
+  const cents = bills.reduce((n, i) => n + i.amount_remaining, 0), amount = money(cents), link = await cardLink(env, c.id);
+  const who = c.name + ', ' + c.address;
+  const facts = ['Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip, 'Not paid: ' + amount + (once ? ' for a one time cleanup' : ''), 'First failed: ' + dateSay(since)];
+  const office = (subject, lines) => mail(env, owner(env), subject, lines.filter((x) => x != null).concat('', ...facts).join('\n'));
+  const tell = async (m) => ((await mail(env, c.email, m.subject, m.text, m.html)) ? '' : 'The email to them did not send. Reach out to them today.');
+  if (step.at === 3) {
+    // The soonest day 14 can come from here, so the day in the email is never too early.
+    const ends = [addDays(since, LATE[2].at), addDays(today, LATE[1].gap + LATE[2].gap)].sort()[1];
+    const bad = await tell(lateMail(env, 'remind', c, { once, amount, link, by: ends }));
+    let text = 'They did not agree to texts, so no text is waiting.';
+    if (c.texts_visit && c.phone) {
+      const had = await db(env, 'GET', 'messages?customer_id=eq.' + c.id + '&kind=eq.card_failed&status=eq.queued&select=id');
+      if (!(had && had.length)) await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: null, kind: 'card_failed', channel: 'sms', to_addr: c.phone, body: LATE_TEXT_BODY(once, link) }], 'return=minimal');
+      text = 'A text to them is waiting in the Texts tab. Send it today.';
+    }
+    await office('Reminder sent, day ' + days + ': ' + who + ' (' + amount + ')', [bad || 'We emailed them a reminder with their card link.', text, 'If it is still not paid on day 7, you get an email to call them.']);
+  } else if (step.at === 7) {
+    await office('CALL THEM, day ' + days + ': ' + who + ' (' + amount + ')', ['Their card has not worked for ' + days + ' days. Please call them.', '', 'Their card link, to text or email them: ' + link,
+      once ? 'If it is still not paid on day 14, they get a final notice and cannot book again until it is paid.' : 'If it is still not paid on day 14, the site cancels their plan and sends a final notice.']);
+  } else {
+    // Day 14. Ask Stripe once more how the bill stands: a payment made this minute stops everything.
+    const now = await stripe(env, 'GET', 'invoices/' + enc(b.id));
+    if (now.status !== 'open' || !(now.amount_remaining > 0)) return false;
+    let owed = once;
+    if (!once) {
+      try {
+        owed = (await db(env, 'GET', 'stops?customer_id=eq.' + c.id + '&status=eq.done&day=gte.' + azDayOf(b.created) + '&select=id&limit=1')).length > 0;
+        if (c.stripe_subscription_id) await stripe(env, 'DELETE', 'subscriptions/' + enc(c.stripe_subscription_id), { cancellation_details: { comment: LATE_NOTE } });
+      } catch (e) {
+        // The plan could not be canceled: take the note back, so tomorrow evening tries again and nobody is told yet.
+        if (!stripeGone(e)) { await mark(b.id, { apw_step: '7', apw_step_on: isDay(md.apw_step_on) ? md.apw_step_on : '' }); throw e; }
+      }
+      // Stripe's cancel event does this too. Doing it here means a late event leaves nobody on a route.
+      await db(env, 'PATCH', 'customers?id=eq.' + c.id + '&status=eq.past_due', { status: 'canceled', gate_code: null, updated_at: new Date().toISOString() }, 'return=minimal');
+      await db(env, 'DELETE', 'stops?customer_id=eq.' + c.id + '&status=in.(scheduled,skipped)&day=gte.' + today, null, 'return=minimal');
+    }
+    for (const i of bills) {
+      if (owed) await mark(i.id, { apw_step: '14', apw_step_on: today, apw_owed: '1' });
+      else await stripe(env, 'POST', 'invoices/' + enc(i.id) + '/mark_uncollectible');
+    }
+    const bad = await tell(lateMail(env, 'final', c, { once, owed, amount, link }));
+    await office((once ? 'Final notice: ' : 'Plan canceled, not paid: ') + who + ' (' + amount + ')', [
+      once ? 'The bill has not been paid for ' + days + ' days.' : 'The card has not worked for ' + days + ' days, so the site canceled their plan in Stripe. No more visits, and no more tries on the card.',
+      owed ? 'They still owe ' + amount + (once ? '' : ', because we cleaned the yard in that month') + '. They cannot book again until it is paid. Their link to pay: ' + link
+        : 'We did not clean in the unpaid month, so the bill is written off in Stripe and they owe nothing. They can book again and pay for their first month up front.',
+      bad || 'We emailed them the final notice.']);
+  }
+  return true;
+}
+// Does this person, or this home, still owe us for work? Asked before any new booking. null, or { cents, same }: `same`
+// is true when it is their own account, so it is safe to say how much. Only a bill marked on day 14 counts.
+async function owesUs(env, o) {
+  const id = uuid(o.id), phone = digits(o.phone), zip = /^\d{5}$/.test(String(o.zip || '')) ? String(o.zip) : '';
+  const or = [id && 'id.eq.' + id, phone.length === 10 && 'phone.eq.' + phone, zip && 'zip.eq.' + zip].filter(Boolean);
+  if (!or.length) return null;
+  const rows = (await dbAll(env, 'customers?status=in.(canceled,once)&stripe_customer_id=not.is.null&or=(' + or.join(',') + ')&select=id,phone,address,zip,stripe_customer_id&order=id'))
+    .filter((r) => r.id === id || (phone && r.phone === phone) || (r.zip === zip && sameHome(r.address, o.address)));
+  for (const r of rows.sort((a, b) => (b.id === id) - (a.id === id)).slice(0, 5)) {
+    let cents = 0;
+    try { cents = (await openBills(env, r.stripe_customer_id, true)).reduce((n, i) => n + i.amount_remaining, 0); } catch (e) { if (!stripeGone(e, 'customer')) throw e; }
+    if (cents) return { cents, same: r.id === id };
+  }
+  return null;
+}
+const owesSay = (x) => (x.same ? 'You have an unpaid bill of ' + money(x.cents) + '. Go to arizonapetwaste.com/pay to pay it. Then you can book again.' : 'We need to talk before we can book this home. Call or text 623.309.6104 and we will help you today.');
+// The owner sends every email of the steps to their own inbox before a customer can get one, and then switches the steps
+// on (Joe: anything a customer gets, he tests on himself first). The samples use a made up bill and a link that is off.
+async function officeLate(env, s, b) {
+  if (s.role !== 'owner') return fail(403, 'Only the owner can change this.');
+  const keep = (key, value) => db(env, 'POST', 'settings?on_conflict=key', [{ key, value, updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal');
+  if (b.test) {
+    const c = { name: s.name, email: s.email }, o = { amount: money(monthly('week', 2)), link: 'https://' + siteHost(env) + '/pay/?demo', by: addDays(azToday(), 14) };
+    const list = [cardMail(env, 'first', c, o.amount, 1, null, o.link), lateMail(env, 'remind', c, o), lateMail(env, 'final', c, o), lateMail(env, 'final', c, Object.assign({}, o, { owed: true, once: true })),
+      { subject: 'the two texts', text: ['These are the words of the texts that wait in the Texts tab. Nothing was texted to anybody.', '', 'The day the card fails:', CARD_TEXT(o.link), '', 'Day 3:', LATE_TEXT_BODY(false, o.link)].join('\n') }];
+    let sent = 0;
+    for (const m of list) if (await mail(env, s.email, 'Test: ' + m.subject, m.text, m.html)) sent++;
+    if (sent < list.length) return fail(502, sent + ' of ' + list.length + ' test emails went out. Try again.');
+    await keep('late_tested_at', new Date().toISOString());
+  } else if (typeof b.on === 'boolean') {
+    if (b.on && !(await officeLateNow(env)).testedAt) return fail(409, 'Send the test emails to yourself first.');
+    await keep('late_steps', b.on ? 'on' : 'off');
+  } else return fail(400, 'Something was missing. Please try again.');
+  return ok(await officeLateNow(env));
+}
+async function officeLateNow(env) {
+  const set = Object.fromEntries(((await db(env, 'GET', 'settings?key=in.(late_steps,late_tested_at)&select=key,value')) || []).map((r) => [r.key, r.value]));
+  return { on: set.late_steps === 'on', testedAt: set.late_tested_at || null };
+}
 
 // "We come on your next Thursday." for an email.
 const dayLine = (c) => (c.service_day != null ? 'We come on your next ' + DAYS[c.service_day] + (c.service_day2 != null ? ' or ' + DAYS[c.service_day2] : '') + '.' : 'We will reach out with your day.');
@@ -1813,9 +1991,12 @@ async function newCard(env, cu, was) {
 }
 // The bills a new card pays. Only fresh ones: an old open bill is for a time with no visits, so the office decides what
 // to do with it.
-async function openBills(env, customer) {
-  const open = await stripe(env, 'GET', 'invoices', { customer, status: 'open', limit: 10 });
-  return (open.data || []).filter((i) => i.amount_remaining > 0 && i.collection_method === 'charge_automatically' && !(i.created && Date.now() / 1000 - i.created > NEW_CARD_DAYS * 86400));
+// A bill for work that is done counts at any age: a one time cleanup, or one marked as owed on day 14 (lateStep).
+// `owedOnly`: just those. A customer whose plan has ended is never asked for a month they did not get.
+async function openBills(env, customer, owedOnly) {
+  const open = await stripe(env, 'GET', 'invoices', { customer, status: 'open', limit: 100 });
+  const work = (i) => !!(i.metadata && (i.metadata.once_job || i.metadata.apw_owed));
+  return (open.data || []).filter((i) => i.amount_remaining > 0 && i.collection_method === 'charge_automatically' && (work(i) || (!owedOnly && !(i.created && Date.now() / 1000 - i.created > NEW_CARD_DAYS * 86400))));
 }
 // Pay one bill with one card, once. The page, the card form event and Stripe's "customer changed" event can all ask for
 // this at the same moment. They all send the same key, so Stripe makes one charge and gives them all the same answer.
@@ -1861,18 +2042,19 @@ const DECLINED = {
 //  - due: a bill did not go through. The new card is saved and the bill is charged on it right away.
 //  - card: nothing is due. The new card is saved for the next bill.
 //  - signup: they stopped at the card when they signed up. The same card form as Book now, with what they typed.
-//  - booked: the sign up is done already. call: no plan to put a card on (canceled, or Stripe lost them).
+//  - booked: the sign up is done already. call: nothing to put a card on (canceled and all paid, or Stripe lost them).
+// It opens for anyone Stripe knows: a plan, a one time cleanup ("once"), and a canceled customer who still owes for work.
 // The page can only add a card and pay a bill. It cannot cancel, change the plan or show anything but a first name, the
 // plan and what is due. The card is typed into Stripe's own form, so it never reaches this server.
 async function payOpen(request, env, ctx) {
   if (!live(env)) return fail(503, 'This page is not turned on yet. ' + CALL_US);
   const b = await body(request);
   const uid = await readPay(env, b && b.k);
-  const ended = () => fail(410, 'This link has ended. Type your email and we send you a new one.', 'link_ended');
-  if (!uid) return ended();
+  const old = () => fail(410, 'This link has ended. Type your email and we send you a new one.', 'link_ended');
+  if (!uid) return old();
   if (hitLimit('pay|' + uid, 30, 3600e3)) return fail(429, 'That is a lot of tries. Please wait an hour. ' + CALL_US);
   const c = (await db(env, 'GET', 'customers?id=eq.' + uid + '&select=*'))[0];
-  if (!c) return ended();
+  if (!c) return old();
   const name = first(c.name);
   if (c.status === 'checkout') {
     const typed = { zip: c.zip, plan: c.plan, dogs: c.dogs, name: c.name, phone: c.phone, address: c.address, last: c.last_cleanup, textsVisit: c.texts_visit };
@@ -1885,16 +2067,21 @@ async function payOpen(request, env, ctx) {
     return ok({ state: 'signup', name, plan: PLANS[c.plan].name + ', ' + want.dogs + (want.dogs === 1 ? ' dog' : ' dogs'), line: d.line, clientSecret: d.clientSecret, session: d.session });
   }
   const customer = c.stripe_customer_id;
-  if (!customer || !(PAYING.includes(c.status) || c.status === 'paused')) return ok({ state: 'call', name });
+  const ended = c.status === 'canceled';
+  if (!customer) return ok({ state: 'call', name });
   let bills;
-  try { bills = await openBills(env, customer); } catch (e) { if (stripeGone(e, 'customer')) return ok({ state: 'call', name }); throw e; }
+  try { bills = await openBills(env, customer, ended); } catch (e) { if (stripeGone(e, 'customer')) return ok({ state: 'call', name }); throw e; }
   const due = bills.reduce((n, i) => n + i.amount_remaining, 0);
+  if (ended && !due) return ok({ state: 'call', name });
+  // What the card is for from here on: a plan bills it every month, a one time cleanup or an ended plan does not.
+  const plan = PAYING.includes(c.status) || c.status === 'paused';
+  const after = plan ? 'Your plan uses this card from now on.' : ended ? 'Nothing else is charged.' : 'We use this card for your cleanup.';
   const form = {
     mode: 'setup', ui_mode: 'embedded_page', redirect_on_completion: 'never', currency: 'usd', customer, client_reference_id: c.id,
     setup_intent_data: { description: 'New card for dog poop pickup', metadata: { user_id: c.id } },
     // The bills this page showed. These are paid when the card is saved, and no others.
     metadata: { kind: 'card', user_id: c.id, bills: bills.map((i) => i.id).join(',') },
-    custom_text: { submit: { message: due ? 'We charge ' + money(due) + ' to this card now. Your plan uses this card from now on.' : 'Nothing is charged today. Your plan uses this card from now on.' } }
+    custom_text: { submit: { message: (due ? 'We charge ' + money(due) + ' to this card now. ' : 'Nothing is charged today. ') + after } }
   };
   const ways = formWays(form);
   let ck, refused = null;
@@ -1903,7 +2090,7 @@ async function payOpen(request, env, ctx) {
     catch (e) { if (e.status !== 400 || i + 1 >= ways.length) throw e; refused = refused || e; }
     if (ck && refused) ctx.waitUntil(logError(env, 'server', '/api/pay', 'Stripe refused the list of ways to pay, so the card form was made another way', 'Used: ' + ways[i][0] + '. Stripe said: ' + clean(refused.message, 300)));
   }
-  return ok({ state: due ? 'due' : 'card', name, due: due ? money(due) : '', hold: c.status === 'past_due', clientSecret: ck.client_secret, session: ck.id });
+  return ok({ state: due ? 'due' : 'card', name, due: due ? money(due) : '', hold: c.status === 'past_due', kind: plan ? 'plan' : ended ? 'ended' : 'once', clientSecret: ck.client_secret, session: ck.id });
 }
 // The page calls this the moment Stripe says the card form is done, and shows the answer.
 async function payDone(request, env, ctx) {
@@ -1950,7 +2137,7 @@ async function cardSaved(env, ctx, s) {
   if (c.stripe_subscription_id) {
     try {
       const sub = await stripe(env, 'GET', 'subscriptions/' + enc(c.stripe_subscription_id));
-      if (sub.default_payment_method && idOf(sub.default_payment_method) !== card.id) await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { default_payment_method: '' });
+      if (sub.status !== 'canceled' && sub.default_payment_method && idOf(sub.default_payment_method) !== card.id) await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { default_payment_method: '' });
     } catch (e) {
       ctx.waitUntil(logError(env, 'server', '/api/pay', 'A new card was saved, but the old card could not be taken off the plan', c.stripe_subscription_id + '. Check in Stripe that the plan uses the new card. ' + clean(e && e.message, 300)));
     }
@@ -1962,11 +2149,18 @@ async function cardSaved(env, ctx, s) {
   // Off hold now. Stripe's "paid" event does the same, once, so whichever comes first sends the thank you.
   if (out.paid) { try { await billPaid(env, ctx, customer, { amount_paid: out.paid }); } catch (e) { console.error('off hold', e && e.message); } }
   out.hold = ((await row()) || c).status === 'past_due';
+  const onPlan = PAYING.includes(c.status) || c.status === 'paused';
+  const who = ['Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip].join('\n');
+  // A one time cleanup, or what an ended plan still owed. (A plan on hold gets its thank you and its "Paid" from backOn.)
+  if (mine && out.paid && !onPlan) {
+    const thanks = brandMail(env, 'Your payment went through', [hi(c.name), 'Thank you. Your payment of ' + money(out.paid) + ' went through.' + (out.left ? '' : ' You are all paid up.'), 'Questions? Call or text 623.309.6104.'], null, []);
+    ctx.waitUntil(mail(env, c.email, 'Your payment went through', thanks.text, thanks.html));
+    ctx.waitUntil(mail(env, owner(env), 'Paid: ' + c.name + ' (' + money(out.paid) + ')', c.name + ' paid ' + money(out.paid) + ' on our card page.' + (out.left ? ' ' + money(out.left) + ' is still not paid.' : ' Nothing is left to pay, so they can book again.') + '\n\n' + who));
+  }
   if (mine && !out.paid) {
-    const who = ['Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip].join('\n');
     if (out.left) ctx.waitUntil(mail(env, owner(env), 'New card did not work: ' + c.name + ' (' + money(out.left) + ')', c.name + ' put in a new card on our card page, and ' + money(out.left) + ' did not go through on it.' +
       (out.why ? ' What they saw: ' + out.why : out.check ? ' Their bank wants to check that it is them, and the page sent them there.' : ' Stripe did not say why. It will be tried again.') + '\n\nThey can try another card with the same link: ' + (await cardLink(env, c.id)) + '\n\n' + who));
-    else ctx.waitUntil(mail(env, owner(env), 'New card saved: ' + c.name, c.name + ' put in a new card on our card page. Stripe has it, and their plan uses it from now on. Nothing was due, so nothing was charged.\n\n' + who));
+    else ctx.waitUntil(mail(env, owner(env), 'New card saved: ' + c.name, c.name + ' put in a new card on our card page. Stripe has it' + (onPlan ? ', and their plan uses it from now on' : '') + '. Nothing was due, so nothing was charged.\n\n' + who));
   }
   return out;
 }
@@ -1979,8 +2173,8 @@ async function payLinkSend(request, env, ctx) {
   if (hitLimit('paylink|' + (request.headers.get('cf-connecting-ip') || ''), 10, 3600e3)) return fail(429, 'That is a lot of tries. Please wait an hour. ' + CALL_US);
   ctx.waitUntil((async () => {
     if (hitLimit('paylinkto|' + email, 3, 3600e3)) return;
-    const c = (await db(env, 'GET', 'customers?email=eq.' + enc(email) + '&status=in.(checkout,paused,' + PAYING.join(',') + ')&stripe_customer_id=not.is.null&select=id,name,email'))[0];
-    if (!c) return;
+    const c = (await db(env, 'GET', 'customers?email=eq.' + enc(email) + '&status=in.(checkout,once,canceled,paused,' + PAYING.join(',') + ')&stripe_customer_id=not.is.null&select=id,name,email,status,stripe_customer_id'))[0];
+    if (!c || (c.status === 'canceled' && !(await openBills(env, c.stripe_customer_id, true)).length)) return;
     const m = brandMail(env, 'Here is your card link', [hi(c.name), 'You asked for a link to put in your card. Tap the button. It takes about one minute.'],
       { label: 'Put in my card', url: await cardLink(env, c.id) }, [CARD_SAFE, 'Did you not ask for this? Then you do not need to do anything.', 'Questions? Call or text 623.309.6104.']);
     await mail(env, c.email, 'Your card link', m.text, m.html);
@@ -2548,6 +2742,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/customer/night' && m === 'POST') return officeNightNow(s, env, b);
   if (path === '/api/office/night-before' && m === 'POST') return nightBefore(env, isDay(b.date) ? b.date : null);
   if (path === '/api/office/money' && m === 'GET') return officeMoney(env);
+  if (path === '/api/office/late' && m === 'POST') return officeLate(env, s, b);
   if (path === '/api/office/health' && m === 'GET') return officeHealth(env);
   if (path === '/api/office/health/clear' && m === 'POST') return officeHealthClear(env);
   if (path === '/api/office/areas' && m === 'GET') return officeAreas(env);
@@ -4889,8 +5084,9 @@ async function officeCustomer(env, id, told) {
   let texts;
   try { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,error,sent_at,delivered_at,created_at&order=created_at.desc&limit=30'); }
   catch (e) { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,sent_at,created_at&order=created_at.desc&limit=30'); }
-  // The link the office copies or texts, for anyone who can use it: a plan, or a sign up that stopped at the card.
-  const cardUrl = live(env) && c.stripe_customer_id && (PAYING.includes(c.status) || c.status === 'paused' || c.status === 'checkout') ? await cardLink(env, c.id) : '';
+  // The link the office copies or texts, for anyone who can use it: a plan, a one time cleanup, or a sign up that
+  // stopped at the card.
+  const cardUrl = live(env) && c.stripe_customer_id && (PAYING.includes(c.status) || ['paused', 'checkout', 'once'].includes(c.status)) ? await cardLink(env, c.id) : '';
   return ok(Object.assign({ customer: c, cardLink: cardUrl, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
 }
 // The office fixes the dog count when the yard has more or fewer dogs than the plan says. The Stripe plan changes
@@ -5106,7 +5302,16 @@ async function nightMails(env, stops, times) {
   }
   return sent;
 }
-async function nightBefore(env, date, cron) { return ok(await nightRun(env, date, cron)); }
+// The scheduler's run also does the steps for unpaid bills (lateRun). They go first and on their own, so a day whose
+// routes cannot be built does not hold them up, and they cannot hold up the texts.
+async function nightBefore(env, date, cron) {
+  let late = 0;
+  if (cron) {
+    try { late = await lateRun(env); }
+    catch (e) { await logError(env, 'server', '/api/office/night-before', 'The day 3, 7 and 14 steps for unpaid bills did not run. They are tried again at the next evening run', clean(e && e.message, 300)); }
+  }
+  return ok(Object.assign(await nightRun(env, date, cron), cron ? { late } : {}));
+}
 async function nightRun(env, date, cron) {
   env = await withSettings(env);
   const day = date || addDays(azToday(), 1);
@@ -5163,7 +5368,8 @@ async function officeMoney(env) {
     freeMonth: { count: by('trialing').length, monthly: sum(by('trialing')), list: by('trialing').slice(0, 50).map((c) => ({ name: c.name, monthly: sum([c]) })) },
     pastDue: by('past_due').map((c) => ({ name: c.name, phone: c.phone, monthly: sum([c]) })),
     paused: by('paused').length, canceled: by('canceled').length, started: by('checkout').length,
-    startedList: by('checkout').slice(0, 50).map((c) => ({ name: c.name, phone: c.phone }))
+    startedList: by('checkout').slice(0, 50).map((c) => ({ name: c.name, phone: c.phone })),
+    late: await officeLateNow(env)
   });
 }
 async function officeAreas(env) {

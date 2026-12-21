@@ -65,7 +65,7 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
   <div class="pay" id="pay" hidden></div>
   <p class="safe" id="safe" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Stripe keeps your card safe. We never see the number.</span></p>
   <div class="grow"></div>
-  <div class="help"><p>Need help? We are happy to talk you through it.</p><div class="two"><a class="btn" href="tel:+16233096104">Call us</a><a class="btn" href="sms:+16233096104">Text us</a></div></div>
+  <div class="help"><p>Need help? We can walk you through it.</p><div class="two"><a class="btn" href="tel:+16233096104">Call us</a><a class="btn" href="sms:+16233096104">Text us</a></div></div>
 </main>
 <script>
 (function () {
@@ -128,19 +128,21 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
     on('again', open);
   }
   function hi() { return page.name ? 'Hi ' + h(page.name) + '. ' : ''; }
+  // p.kind: plan (it bills every month), once (a one time cleanup) or ended (the plan is over and a bill is left).
   function screenCard() {
-    var p = page, s = '';
-    if (p.state === 'due') s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + 'Your payment did not go through. This is easy to fix.</p><div class="due"><b>' + h(p.due) + '</b><span>We charge this when you save your new card. Your plan uses the new card from now on.</span></div>';
+    var p = page, s = '', then = p.kind === 'once' ? 'This pays for your cleanup.' : p.kind === 'ended' ? 'Then you are all paid up. Nothing else is charged.' : 'Your plan uses the new card from now on.';
+    if (p.state === 'due') s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + 'Your payment did not go through. This is easy to fix.</p><div class="due"><b>' + h(p.due) + '</b><span>We charge this when you save your new card. ' + then + '</span></div>';
     else if (p.state === 'signup') s = '<h1 tabindex="-1">Finish your sign up</h1><p class="sub">' + hi() + 'You are one step away. Your plan: <b>' + h(p.plan) + '</b>.</p><div class="due"><span>' + h(p.line) + '</span></div>';
-    else s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + 'Your plan uses this card from now on.</p><div class="due"><b>$0</b><span>Nothing is charged today.' + (p.hold ? ' Your visits are on hold. Call or text us and we get them going again.' : '') + '</span></div>';
+    else s = '<h1 tabindex="-1">Put in a new card</h1><p class="sub">' + hi() + (p.kind === 'once' ? 'We use this card for your cleanup.' : 'Your plan uses this card from now on.') + '</p><div class="due"><b>$0</b><span>Nothing is charged today.' + (p.hold ? ' Your visits are on hold. Call or text us and we get them going again.' : '') + '</span></div>';
     show(s, true);
   }
   function screenDone(r) {
     var p = page, t = 'You are all set.', s;
     if (p.state === 'signup') { t = 'You are booked!'; s = 'Your card went through. We reach out to set your first visit. Check your email for the details.'; }
+    else if (r.paid && p.kind !== 'plan') s = 'Your <b>' + h(r.paid) + '</b> payment went through. You are all paid up. Thank you.';
     else if (r.paid) s = 'Your <b>' + h(r.paid) + '</b> payment went through, and your new card is saved.' + (r.hold ? ' We get your visits going again soon.' : ' Your visits are on.');
-    else s = 'Your new card is saved. Nothing was charged today. We use it for your next bill.';
-    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">' + t + '</h1><p class="sub">' + s + '</p><p class="sub">You can close this page.</p>');
+    else s = 'Your new card is saved. Nothing was charged today. ' + (p.kind === 'once' ? 'We use it for your cleanup.' : 'We use it for your next bill.');
+    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">' + t + '</h1><p class="sub">' + s + '</p>' + (p.kind === 'ended' ? '<a class="btn acc" href="/book/">Book again</a>' : '<p class="sub">You can close this page.</p>'));
     try { sessionStorage.removeItem('apw.pay'); } catch (e) { }
   }
   function screenNo(r) {
@@ -151,7 +153,7 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
     show('<h1 tabindex="-1">Your bank wants to check it is you.</h1><p class="sub">Your new card is saved. Tap the button to say yes to the <b>' + h(r.left) + '</b> payment with your bank.</p><a class="btn acc" href="' + h(r.check) + '">Finish my payment</a>');
   }
   function screenLater() {
-    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">Your card is saved.</h1><p class="sub">' + (page.state === 'signup' ? 'We are booking you now. Your email from us comes in a few minutes.' : page.state === 'due' ? 'We are still working on your payment. We email you when it goes through.' : 'We use it for your next bill.') + ' You do not need to do this again.</p>');
+    show('<div class="mark" aria-hidden="true">' + OK + '</div><h1 tabindex="-1">Your card is saved.</h1><p class="sub">' + (page.state === 'signup' ? 'We are booking you now. Your email from us comes in a few minutes.' : page.state === 'due' ? 'We are still working on your payment. We email you when it goes through.' : page.kind === 'once' ? 'We use it for your cleanup.' : 'We use it for your next bill.') + ' You do not need to do this again.</p>');
   }
 
   /* ---------- the card form ---------- */
@@ -213,11 +215,11 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
   }
 
   /* ---------- /pay/?demo : the same screens with made up answers ---------- */
-  // ?demo (a $99 bill), ?demo=declined, ?demo=card (nothing due), ?demo=signup.
+  // ?demo (a $99 bill), ?demo=declined, ?demo=card (nothing due), ?demo=signup, ?demo=once and ?demo=ended (still owed).
   function sample(path) {
     var a = {
-      '/api/pay': demo === 'signup' ? { state: 'signup', name: 'Dana', plan: 'Every week, 2 dogs', line: '$99 today. Then $99 a month.' } : demo === 'card' ? { state: 'card', name: 'Dana' } : { state: 'due', name: 'Dana', due: '$99' },
-      '/api/pay/done': demo === 'declined' ? { saved: true, left: '$99', why: 'There was not enough money on that card.' } : demo === 'card' ? { saved: true } : { saved: true, paid: '$99' },
+      '/api/pay': demo === 'signup' ? { state: 'signup', name: 'Dana', plan: 'Every week, 2 dogs', line: '$99 today. Then $99 a month.' } : demo === 'card' ? { state: 'card', kind: 'plan', name: 'Dana' } : { state: 'due', kind: demo === 'once' || demo === 'ended' ? demo : 'plan', name: 'Dana', due: demo === 'once' ? '$30' : '$99' },
+      '/api/pay/done': demo === 'declined' ? { saved: true, left: '$99', why: 'There was not enough money on that card.' } : demo === 'card' ? { saved: true } : { saved: true, paid: demo === 'once' ? '$30' : '$99' },
       '/api/checkout/done': { booked: true }, '/api/pay/link': { ok: true }
     }[path];
     return new Promise(function (ok) { setTimeout(function () { ok(a); }, 500); });

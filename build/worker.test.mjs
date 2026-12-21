@@ -259,6 +259,7 @@ function stripeApi(m, url, init) {
     const sub = S.subs[p.slice(14)]; if (!sub) return reply(noSuch('subscription', p.slice(14), 'id'), 404);
     if (S.failEnd) return reply({ error: { message: 'Stripe had a problem' } }, 500);
     sub.status = 'canceled'; S.ended.push(sub.id);
+    if (f.get('cancellation_details[comment]')) sub.cancellation_details = { reason: 'cancellation_requested', comment: f.get('cancellation_details[comment]') };
     return reply(Object.assign({}, sub, { form: undefined }));
   }
   if (p.startsWith('subscriptions/') && m === 'POST') {
@@ -290,7 +291,7 @@ function stripeApi(m, url, init) {
   if (p === 'invoiceitems') { S.items.push({ f, key }); S.lines.push({ id: 'ii_' + S.lines.length, customer: f.get('customer'), amount: Number(f.get('amount')), metadata: metaOf(f, 'metadata'), pending: true }); return reply({ id: 'ii_1' }); }
   if (p === 'invoices' && m === 'GET') {
     if (q.get('subscription')) return reply({ data: S.paidSoFar.map((n) => ({ amount_paid: n })) });
-    if (q.get('status') === 'open') return reply({ data: Object.values(S.invoices).filter((i) => i.customer === q.get('customer') && i.status === 'open') });
+    if (q.get('status') === 'open') return reply({ has_more: false, data: Object.values(S.invoices).filter((i) => (!q.get('customer') || i.customer === q.get('customer')) && i.status === 'open') });
     return reply({ data: S.made.filter((i) => i.customer === q.get('customer')).concat([{ created: 1795000000, total: 4290, status: 'paid', hosted_invoice_url: 'https://invoice.stripe.com/i/test' }, { created: 1795000001, total: 100, status: 'draft' }]) });
   }
   if (p === 'invoices') {
@@ -305,6 +306,11 @@ function stripeApi(m, url, init) {
     return reply({ object: 'invoice', status: 'draft', amount_due: S.preview != null ? S.preview : firstBill(sub.form), subscription: sub.id });
   }
   if (/^invoices\/[^/]+\/finalize$/.test(p)) return reply({ id: 'in_new', status: 'open' });
+  // Writing a bill off. It is not open any more, and Stripe does not try it again.
+  if (/^invoices\/[^/]+\/mark_uncollectible$/.test(p)) {
+    const i = S.invoices[p.split('/')[1]]; if (!i || i.status !== 'open') return reply({ error: { type: 'invalid_request_error', message: 'You can only mark an open invoice as uncollectible' } }, 400);
+    i.status = 'uncollectible'; (S.written = S.written || []).push(i.id); return reply(Object.assign({}, i));
+  }
   // Paying a bill with a named card. S.declines[card id] is the bank's no ({ code, decline_code }). The same key gets the
   // first answer again, a no too, and a bill that is paid cannot be paid twice. S.payBusy: that many callers are told
   // that somebody else is paying it right now.
@@ -989,6 +995,9 @@ const fresh = (over) => {
 reset();
 ok('failed payment event is taken', (await hook(failedEvt())) === 200);
 let cardUrl = '';
+// The card link the way the server signs it: the customer and the last day it works, then part of the signature.
+const signCard = (uid, day, word) => Buffer.from(uid.replace(/-/g, '') + day.toString(16).padStart(4, '0'), 'hex').toString('base64url') + crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update(word + uid + '.' + day).digest('hex').slice(0, 20);
+const cardKey = (uid) => signCard(uid, Math.floor(nowS() / DAY) + 30, 'pay|');
 { ok('the customer is on hold', row(U1).status === 'past_due');
   ok('visits after today come off the routes', deleted.some((d) => d.startsWith('stops?customer_id=eq.' + U1 + '&status=in.(scheduled,skipped)&day=gt.')), deleted);
   const m = sent(/^Your card did not go through$/)[0];
@@ -1018,7 +1027,7 @@ let cardUrl = '';
   ok('the link opens the card page for that one customer, with no sign in', g.status === 200 && g.d.state === 'due' && g.d.name === 'Test' && g.d.due === '$115', g);
   const old = (r) => r.status === 410 && r.d.code === 'link_ended' && !r.d.clientSecret;
   const flip = (x, i) => x.slice(0, i) + (x[i] === 'a' ? 'b' : 'a') + x.slice(i + 1);
-  const mark = (uid, day, word) => { const id = Buffer.from(uid.replace(/-/g, '') + day.toString(16).padStart(4, '0'), 'hex').toString('base64url'); return id + crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update(word + uid + '.' + day).digest('hex').slice(0, 20); };
+  const mark = signCard;
   const lastDay = Math.floor(nowS() / DAY) + 30;
   ok('a changed link opens nothing', old(await tap(flip(k, 43))) && old(await tap(flip(k, 3))) && old(await tap('')) && old(await tap('../../x')) && old(await call('/api/pay', 'POST')));
   ok('the test makes the same link the server makes', mark(U1, lastDay, 'pay|') === k, [mark(U1, lastDay, 'pay|'), k]);
@@ -1210,6 +1219,218 @@ head('The last try fails: PAUSE SERVICE for the office, a last notice for the cu
   ok('a customer who cancels on their own gets no PAUSE SERVICE', sent(/^PAUSE SERVICE/).length === 0 && /A customer canceled\./.test(sent(/^Canceled: /)[0].text), mails.map((x) => x.subject));
   delete liveSub.cancellation_details; liveSub.status = 'active'; inv.status = 'paid';
   Object.assign(row(U1), { status: 'active', stripe_subscription_id: liveSub.id });
+}
+/* ---------- the card page, /pay/ (Joe, Dec 21, 2026) ---------- */
+head('The card page: a new card goes in, Stripe has it, and the unpaid bill is charged once');
+{
+  const env0 = env, k = cardUrl.split('k=')[1];
+  const doneOf = (d, key) => call('/api/pay/done', 'POST', { k: key || k, session: d.session });
+  const card = (d) => S.sessions[d.session].card;
+  const fill = (d) => { S.sessions[d.session].status = 'complete'; };
+  const cuEvt = (pm, was) => ({ type: 'customer.updated', data: { object: { id: cus, object: 'customer', invoice_settings: { default_payment_method: pm } }, previous_attributes: { invoice_settings: { default_payment_method: was || 'pm_old' } } } });
+  const due = (over) => { reset(); fresh(Object.assign({ amount_paid: 0 }, over || {})); S.declines = {}; S.taken = []; S.payCalls = []; S.subPosts.length = 0; T.messages.length = 0; T.errors.length = 0; row(U1).status = 'past_due'; liveSub.status = 'past_due'; liveSub.latest_invoice = 'in_fail'; };
+  S.onPaid = (i) => { if (i.id === 'in_fail') liveSub.status = 'active'; };
+  const pid = 'in_fail', open = (key) => call('/api/pay', 'POST', { k: key || k });
+
+  due();
+  let p = await open(), f = S.sessions[p.d.session].form;
+  ok('the page says what is due, and Stripe’s form only saves a card: cards only, no Link, and the words by the button say the charge', p.d.state === 'due' && p.d.due === '$115' && p.d.hold === true && p.d.kind === 'plan' && f.get('mode') === 'setup' && f.get('customer') === cus && f.get('metadata[bills]') === pid && f.get('metadata[kind]') === 'card'
+    && f.get('custom_text[submit][message]') === 'We charge $115 to this card now. Your plan uses this card from now on.' && f.get('allowed_payment_method_types[0]') === 'card', [...f.entries()]);
+  ok('the page is not told the full name, the address, the phone or the email', !/Person|Test St|6235550100|example\.com/.test(JSON.stringify(p.d)), p.d);
+  ok('asked before the card form is done: nothing is saved or charged', (await doneOf(p.d)).d.saved === false && !S.payCalls.length && row(U1).status === 'past_due');
+  fill(p.d); const pm = card(p.d);
+  // The page, Stripe's card form event and Stripe's "customer changed" event, all at the same moment.
+  const [r] = await Promise.all([doneOf(p.d), hook(sessionEvt(p.d.session)), hook(cuEvt(pm))]);
+  await hook({ type: 'invoice.paid', data: { object: Object.assign({}, inv) } });
+  ok('the page answers paid', r.status === 200 && r.d.saved === true && r.d.paid === '$115' && !r.d.left && !r.d.why && r.d.hold === false, r);
+  ok('the bill is charged one time, on the new card, whoever asked first', S.taken.length === 1 && S.taken[0].card === pm && S.taken[0].cents === 11500 && new Set(S.payCalls.map((x) => x.key)).size === 1, [S.taken, S.payCalls]);
+  ok('the new card is the card on file in Stripe, so the next bill uses it', S.customers[cus].invoice_settings.default_payment_method === pm);
+  ok('they are off hold, thanked once, and the office gets one "Paid"', row(U1).status === 'active' && sent(/^Your payment went through$/).length === 1 && sent(/^Paid: Test Person$/).length === 1 && mails.length === 2, mails.map((x) => x.subject));
+
+  // The bank says no.
+  due(); p = await open(); fill(p.d); S.declines[card(p.d)] = { code: 'card_declined', decline_code: 'insufficient_funds' };
+  let bad = await doneOf(p.d); await hook(sessionEvt(p.d.session));
+  ok('a card the bank refuses: the page says why in plain words and what is still due', bad.d.saved === true && !bad.d.paid && bad.d.left === '$115' && bad.d.why === 'There was not enough money on that card.' && bad.d.hold === true, bad.d);
+  ok('the office hears once that the new card did not work, with the link to try another, and the customer stays on hold', sent(/^New card did not work: Test Person \(\$115\)$/).length === 1 && mails.length === 1 && /pay\/\?k=/.test(mails[0].text) && row(U1).status === 'past_due' && !S.taken.length, mails.map((x) => x.subject));
+  p = await open(); fill(p.d); bad = await doneOf(p.d);
+  ok('another card right after works', bad.d.paid === '$115' && S.taken.length === 1 && S.taken[0].card === card(p.d) && row(U1).status === 'active', bad.d);
+  for (const [code, words] of [['expired_card', 'That card is too old.'], ['stolen_card', 'Your bank said no to this card.'], ['generic_decline', 'Your bank said no to this card.']]) {
+    due(); p = await open(); fill(p.d); S.declines[card(p.d)] = { code: 'card_declined', decline_code: code };
+    ok('declined, ' + code + ': "' + words + '"', (await doneOf(p.d)).d.why === words);
+  }
+  due(); p = await open(); fill(p.d); S.declines[card(p.d)] = { code: 'invoice_payment_intent_requires_action' };
+  bad = await doneOf(p.d);
+  ok('the bank wants to check it is them: the page gets Stripe’s own page for that', bad.d.check === inv.hosted_invoice_url && !bad.d.why && bad.d.left === '$115', bad.d);
+  due(); p = await open(); fill(p.d); S.payErr = true; bad = await doneOf(p.d); S.payErr = false;
+  ok('Stripe has a problem: the page never says paid', bad.d.saved === true && !bad.d.paid && !bad.d.why && bad.d.left === '$115', bad.d);
+  for (const key of Object.keys(S.keys)) if (key.startsWith('apw-pay-')) delete S.keys[key];
+  due(); p = await open(); fill(p.d); S.payBusy = 2; bad = await doneOf(p.d);
+  ok('somebody else is paying the same bill this second: it waits and gets the answer', bad.d.paid === '$115' && S.taken.length === 1, bad.d);
+
+  // The page was closed right after the card went in.
+  due(); p = await open(); fill(p.d); await hook(sessionEvt(p.d.session));
+  ok('page closed too soon: Stripe’s event alone saves the card, charges the bill and lifts the hold', S.taken.length === 1 && row(U1).status === 'active' && S.customers[cus].invoice_settings.default_payment_method === card(p.d) && sent(/^Paid: /).length === 1);
+  // An older card form whose event comes late does not put its card back.
+  due(); const one = await open(); fill(one.d); await doneOf(one.d); const two = await open(); fill(two.d); await doneOf(two.d);
+  S.taken = []; await hook(sessionEvt(one.d.session));
+  ok('a late event for an older card does not put it back over the newer one', S.customers[cus].invoice_settings.default_payment_method === card(two.d) && !S.taken.length);
+  ok('with nothing due the page says $0, saves the card and charges nothing', two.d.state === 'card' && !two.d.due && S.sessions[two.d.session].form.get('custom_text[submit][message]') === 'Nothing is charged today. Your plan uses this card from now on.' && sent(/^New card saved: Test Person$/).length === 1, mails.map((x) => x.subject));
+  // A card left on the plan itself would be tried first by Stripe, so it comes off.
+  due(); liveSub.default_payment_method = 'pm_on_plan'; p = await open(); fill(p.d); await doneOf(p.d);
+  ok('a card left on the plan comes off, so the plan uses the new one', liveSub.default_payment_method === null && S.taken[0].card === card(p.d));
+  // Locks.
+  ok('a card form that belongs to someone else, or was made for a sign up, is refused', await (async () => {
+    due(); const mine = await open(); fill(mine.d);
+    S.sessions[mine.d.session].client_reference_id = U2; const a = await doneOf(mine.d);
+    S.sessions[mine.d.session].client_reference_id = U1; S.sessions[mine.d.session].metadata.kind = ''; const b = await doneOf(mine.d);
+    S.sessions[mine.d.session].metadata.kind = 'card';
+    return a.status === 403 && b.status === 403 && !S.taken.length && (await call('/api/pay/done', 'POST', { k, session: 'sub_123' })).status === 400 && (await call('/api/pay/done', 'POST', { k: 'x', session: mine.d.session })).status === 410;
+  })());
+  ok('a card form from this page never starts a plan', Object.keys(S.subs).every((x) => S.subs[x].customer !== cus || x === liveSub.id));
+
+  // A one time cleanup: a row with no plan ("once") and a bill that is marked.
+  due(); inv.status = 'paid'; Object.assign(row(U1), { status: 'once', stripe_subscription_id: null });
+  S.invoices.in_once = Object.assign({}, inv, { id: 'in_once', status: 'open', amount_remaining: 4500, amount_paid: 0, created: nowS() - 60 * DAY, metadata: { once_job: '7' } });
+  p = await open(); f = S.sessions[p.d.session].form; fill(p.d); bad = await doneOf(p.d); await hook(sessionEvt(p.d.session));
+  ok('a one time customer: the page asks for the bill for the work, at any age, and says nothing about a plan', p.d.state === 'due' && p.d.kind === 'once' && p.d.due === '$45' && f.get('custom_text[submit][message]') === 'We charge $45 to this card now. We use this card for your cleanup.' && bad.d.paid === '$45' && S.taken.length === 1, [p.d, bad.d]);
+  ok('they get one thank you and the office one "Paid" with the amount', sent(/^Your payment went through$/).length === 1 && sent(/^Paid: Test Person \(\$45\)$/).length === 1 && mails.length === 2 && row(U1).status === 'once', mails.map((x) => x.subject));
+  p = await open();
+  ok('nothing due: a one time customer can still save a card', p.d.state === 'card' && p.d.kind === 'once');
+  delete S.invoices.in_once;
+
+  // Canceled.
+  reset(); Object.assign(row(U1), { status: 'canceled', stripe_subscription_id: liveSub.id }); inv.status = 'open'; inv.amount_remaining = 11500; inv.metadata = {};
+  ok('a canceled customer is never asked for a month they did not get: the page says to call', (await open()).d.state === 'call');
+  inv.status = 'paid'; Object.assign(row(U1), { status: 'active', stripe_subscription_id: liveSub.id }); liveSub.status = 'active';
+
+  // No link, or an old one: type your email.
+  reset(); const ask = (email, ip) => worker.fetch(new Request('https://arizonapetwaste.com/api/pay/link', { method: 'POST', body: JSON.stringify({ email }), headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip || '203.0.113.77' } }), env, ctx).then(async (x) => { await settle(); return { status: x.status, d: await x.json() }; });
+  const a1 = await ask('Test@Example.com'), n1 = mails.length, a2 = await ask('nobody@example.com');
+  ok('typing your email sends your link to that inbox, and the page answers the same for an email we do not know', a1.status === 200 && a2.status === 200 && JSON.stringify(a1.d) === JSON.stringify(a2.d) && n1 === 1 && mails.length === 1 && mails[0].subject === 'Your card link' && mails[0].to[0] === 'test@example.com' && /pay\/\?k=/.test(mails[0].text), mails.map((x) => [x.subject, x.to]));
+  ok('a bad email is asked for again', (await ask('nope')).status === 400);
+
+  // My Yard shows the link only while the card is the problem.
+  ok('My Yard has the card link only while the customer is on hold', !(await call('/api/me', 'GET', null, 'good')).d.customer?.card_link && (row(U1).status = 'past_due') && /\/pay\/\?k=/.test(JSON.stringify((await call('/api/me', 'GET', null, 'good')).d)));
+  row(U1).status = 'active';
+
+  // Somebody who stopped at the card when they signed up.
+  const C9 = '99999999-9999-4999-8999-999999999999';
+  T.customers.push({ id: C9, email: 'stopped@example.com', name: 'Dana Stopped', phone: '6235550999', address: '9 Late St', zip: '85396', area: 'buckeye', plan: 'week', dogs: 2, status: 'checkout', stripe_customer_id: null, stripe_subscription_id: null, texts_visit: true, last_cleanup: 'week' });
+  env = Object.assign({}, env0, SALE_OVER); reset(); T.consent_log.length = 0;
+  const k9 = cardKey(C9);
+  p = await open(k9);
+  ok('stopped at the card at sign up: the same link opens the same card form with their plan and price, and asks for nothing twice', p.status === 200 && p.d.state === 'signup' && p.d.name === 'Dana' && p.d.plan === 'Every week, 2 dogs' && /^\$99 today\./.test(p.d.line) && S.sessions[p.d.session].mode === 'subscription' && S.sessions[p.d.session].client_reference_id === C9, p.d);
+  ok('no new yes to texts is written down, and the old one stands', T.consent_log.length === 0 && row(C9).texts_visit === true && row(C9).last_cleanup === 'week' && row(C9).status === 'checkout', row(C9));
+  env = env0; T.customers = T.customers.filter((x) => x.id !== C9);
+  S.onPaid = null;
+}
+
+/* ---------- day 3, day 7, day 14 (Joe, Dec 21, 2026) ---------- */
+head('A bill that stays unpaid: a reminder on day 3, a call on day 7, a final notice and the plan ends on day 14');
+{
+  const D0 = '2027-04-01', day = (n) => new Date(Date.parse(D0 + 'T19:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  env.CRON_SECRET = 'cron-secret-for-tests-1234'; Object.assign(T, { routes: [], positions: [], auth_tries: [] });
+  // The evening run at 5:30 PM Arizona time.
+  const evening = (n) => at(day(n + 1) + 'T00:30:00Z', async () => { const r = await worker.fetch(new Request('https://arizonapetwaste.com/api/office/night-before', { method: 'POST', body: '{}', headers: { 'x-cron-secret': env.CRON_SECRET, 'content-type': 'application/json' } }), env, ctx); await settle(); return { status: r.status, d: await r.json() }; });
+  const flag = (v) => { T.settings = T.settings.filter((x) => x.key !== 'late_steps'); if (v) T.settings.push({ key: 'late_steps', value: v }); };
+  const tidy = () => { for (const key of Object.keys(S.keys)) if (/^apw-(late|try)-/.test(key)) delete S.keys[key]; };
+  const failAt = async (over) => { tidy(); reset(); T.messages.length = 0; T.errors.length = 0; T.stops = []; S.ended.length = 0; S.written = []; row(U1).status = 'active'; Object.assign(row(U1), { stripe_subscription_id: liveSub.id, texts_visit: true }); liveSub.status = 'past_due'; delete liveSub.cancellation_details; liveSub.latest_invoice = 'in_fail';
+    await at(D0, async () => { fresh(Object.assign({ created: nowS(), amount_paid: 0, attempt_count: 1 }, over || {})); await hook(failedEvt()); }); };
+  const subj = () => mails.map((x) => x.subject);
+
+  flag('');
+  await failAt(); let n = mails.length;
+  for (const d of [3, 7, 14, 20]) await evening(d);
+  ok('switched off (how it goes live): the evening run does nothing at all with unpaid bills', mails.length === n && S.ended.length === 0 && inv.status === 'open' && !inv.metadata.apw_step && row(U1).status === 'past_due' && !S.calls.some((c) => c.p === 'invoices' && c.m === 'GET' && !c.q.get('customer')), subj());
+
+  flag('on');
+  await failAt();
+  ok('the day the card fails: on hold, the email and the text with the card link, and the day is written on the bill', row(U1).status === 'past_due' && inv.metadata.apw_first === D0 && sent(/^Your card did not go through$/).length === 1 && cardTexts().length === 1, [inv.metadata, subj()]);
+  T.messages[0].status = 'sent'; n = mails.length;
+  await evening(1); await evening(2);
+  ok('days 1 and 2: quiet', mails.length === n, subj());
+  let r = await evening(3);
+  const rem = sent(/^Reminder: your card still did not go through$/)[0];
+  ok('day 3: one reminder with the link and the day the plan ends, a text waiting for the office, and the office is told', r.d.late === 1 && !!rem && rem.to[0] === 'test@example.com' && /for \$115, so your visits are on hold/.test(rem.text) && /pay\/\?k=/.test(rem.text) && /If it is not paid by Thursday, April 15, your plan ends\./.test(rem.text) && cardTexts().length === 2 && cardTexts()[1].status === 'queued' && /still did not go through/.test(cardTexts()[1].body) && cardTexts()[1].body.length <= 306
+    && sent(/^Reminder sent, day 3: Test Person, 123 W Test St \(\$115\)$/).length === 1 && mails.length === n + 2, [subj(), rem && rem.text]);
+  n = mails.length; await evening(3); await evening(4); await evening(6);
+  ok('the run a second time that evening, and the days after: nothing more', mails.length === n, subj());
+  inv.attempt_count = 3; await at(day(6), () => hook(failedEvt()));
+  ok('Stripe’s own next try fails on day 6: the office hears, the customer gets no extra email', mails.length === n + 1 && /^Card failed again: /.test(mails[n].subject) && /They get a reminder on day 3 and a final notice on day 14\./.test(mails[n].text), subj());
+  n = mails.length; await evening(7);
+  ok('day 7: the office is told to call, with the number and the link. The customer gets nothing', mails.length === n + 1 && mails[n].subject === 'CALL THEM, day 7: Test Person, 123 W Test St ($115)' && mails[n].to[0] === 'info@arizonapetwaste.com' && /Mobile: 6235550100/.test(mails[n].text) && /pay\/\?k=/.test(mails[n].text), subj().slice(n));
+  inv.next_payment_attempt = null; inv.attempt_count = 5; await at(day(12), () => hook(failedEvt()));
+  ok('Stripe stops trying on day 12: PAUSE SERVICE says the site ends the plan on day 14, and the customer gets no "last notice" yet', sent(/^PAUSE SERVICE: /).length === 1 && /If the bill is still not paid on day 14, the site cancels it and tells you\./.test(sent(/^PAUSE SERVICE: /)[0].text) && sent(/^Last notice/).length === 0);
+  n = mails.length; await evening(13);
+  ok('day 13: quiet, and the plan is still there', mails.length === n && !S.ended.length);
+  await evening(14);
+  const fin = sent(/^Final notice: your plan has ended$/)[0], off = sent(/^Plan canceled, not paid: Test Person, 123 W Test St \(\$115\)$/)[0];
+  ok('day 14: the plan is canceled in Stripe with a note that says why', S.ended.length === 1 && S.ended[0] === liveSub.id && /^Canceled by the site: the bill was not paid for 14 days$/.test(liveSub.cancellation_details.comment), S.ended);
+  ok('no cleaning was done in that month, so the bill is written off and they owe nothing', S.written.join() === 'in_fail' && inv.status === 'uncollectible' && !inv.metadata.apw_owed, [S.written, inv.metadata]);
+  ok('the customer gets one final notice: the plan ended, nothing is owed, and how to come back', !!fin && /You do not owe us anything\./.test(fin.text) && /arizonapetwaste\.com\/book\//.test(fin.text) && !/pay\/\?k=/.test(fin.text), fin && fin.text);
+  ok('the office gets one email about it', !!off && /written off/.test(off.text) && mails.length === n + 2, subj().slice(n));
+  ok('the row is canceled, the gate code is gone and they are off every route', row(U1).status === 'canceled' && row(U1).gate_code === null && deleted.some((d) => d.startsWith('stops?customer_id=eq.' + U1 + '&status=in.(scheduled,skipped)&day=gte.' + day(14))));
+  n = mails.length; await hook(subEvt('deleted', liveSub)); await evening(15);
+  ok('Stripe’s cancel event after it, and the next evening: nobody hears it twice', mails.length === n && row(U1).status === 'canceled', subj().slice(n));
+  const again = { zip: '85396', plan: 'week', dogs: 3, name: 'Test Person', phone: '(623) 555-0100', address: '123 W Test St', textsVisit: true };
+  ok('they owe nothing, so they can book again', (await at(day(20), () => call('/api/checkout', 'POST', again, 'good'))).d.code !== 'owes');
+  Object.assign(row(U1), { status: 'canceled', stripe_subscription_id: liveSub.id, stripe_customer_id: cus });
+
+  // We did clean in the unpaid month: that is owed.
+  S.customers[cus] = S.customers[cus] || { id: cus, invoice_settings: { default_payment_method: null } };
+  await failAt(); T.stops = [{ id: 1, customer_id: U1, day: D0, status: 'done' }];
+  for (const d of [3, 7, 14]) await evening(d);
+  const owe = sent(/^Final notice: \$115 is not paid$/)[0];
+  ok('a yard we cleaned in the unpaid month: the plan ends, the bill stays open and is marked as owed', S.ended.length === 1 && inv.status === 'open' && inv.metadata.apw_owed === '1' && row(U1).status === 'canceled' && !S.written.length, [inv.status, inv.metadata]);
+  ok('the final notice says what is owed and has the link to pay it', !!owe && /You still owe \$115\./.test(owe.text) && /Pay \$115: https:\/\/arizonapetwaste\.com\/pay\/\?k=/.test(owe.text) && /You can book with us again as soon as it is paid\./.test(owe.text), owe && owe.text);
+  let b = await call('/api/checkout', 'POST', again, 'good');
+  ok('booking again on the same account is refused, with the amount and where to pay', b.status === 409 && b.d.code === 'owes' && b.d.error === 'You have an unpaid bill of $115. Go to arizonapetwaste.com/pay to pay it. Then you can book again.', b);
+  const made = T.customers.length;
+  b = await call('/api/checkout', 'POST', Object.assign({}, again, { email: 'new.email@example.com', name: 'Other Name' }));
+  ok('a new email with the same phone does not get around it, is not told about anyone’s bill, and makes no account', b.status === 409 && b.d.code === 'owes' && !/bill|owe|\$/.test(b.d.error) && T.customers.length === made, b);
+  b = await call('/api/checkout', 'POST', Object.assign({}, again, { email: 'new2@example.com', phone: '6235550777', address: '123 West Test Street' }));
+  ok('nor the same home with a new phone', b.status === 409 && b.d.code === 'owes', b);
+  b = await call('/api/checkout', 'POST', Object.assign({}, again, { email: 'neighbor@example.com', phone: '6235550778', address: '125 W Test St' }));
+  ok('a neighbor books as always', b.d.code !== 'owes', b);
+  T.customers = T.customers.filter((x) => !/neighbor/.test(x.email || ''));
+  // They pay what they owe.
+  reset(); S.taken = []; const kk = cardUrl.split('k=')[1];
+  let p = await call('/api/pay', 'POST', { k: kk });
+  S.sessions[p.d.session].status = 'complete';
+  const paid = await call('/api/pay/done', 'POST', { k: kk, session: p.d.session });
+  ok('the link opens for a customer whose plan has ended, asks for just what is owed, and takes it', p.d.state === 'due' && p.d.kind === 'ended' && p.d.due === '$115' && S.sessions[p.d.session].form.get('custom_text[submit][message]') === 'We charge $115 to this card now. Nothing else is charged.' && paid.d.paid === '$115' && S.taken.length === 1, [p.d, paid.d]);
+  ok('the plan does not come back on its own, and the office hears they are paid up', row(U1).status === 'canceled' && sent(/^Paid: Test Person \(\$115\)$/).length === 1 && /they can book again/.test(sent(/^Paid: /)[0].text));
+  b = await call('/api/checkout', 'POST', Object.assign({}, again, { email: 'new2@example.com', phone: '6235550777' }));
+  ok('and the block is gone', b.d.code !== 'owes', b);
+  T.customers = T.customers.filter((x) => x.email !== 'new2@example.com');
+
+  // Paid in between, canceled by hand, a Stripe problem, and a late start.
+  await failAt(); await evening(3); n = mails.length; Object.assign(inv, { status: 'paid', amount_remaining: 0 }); liveSub.status = 'active'; await at(day(4), () => hook({ type: 'invoice.paid', data: { object: Object.assign({}, inv, { amount_paid: 11500 }) } }));
+  const back = mails.length; for (const d of [7, 14]) await evening(d);
+  ok('paid on day 4: back on, and no call and no cancel after it', back === n + 2 && mails.length === back && row(U1).status === 'active' && !S.ended.length, subj());
+  await failAt(); await evening(3); row(U1).status = 'canceled'; n = mails.length; await evening(7); await evening(14);
+  ok('the office cancels them by hand on day 5: the steps stop', mails.length === n && !S.ended.length, subj());
+  await failAt(); await evening(3); await evening(7); S.failEnd = true; n = mails.length; await evening(14);
+  ok('Stripe cannot cancel the plan that evening: nobody is told it ended, and the Health tab has it', mails.length === n && row(U1).status === 'past_due' && inv.metadata.apw_step === '7' && T.errors.some((e) => /late bill step did not finish/.test(e.message)), [subj(), inv.metadata]);
+  S.failEnd = false; await evening(15);
+  ok('the next evening it goes through', S.ended.length === 1 && row(U1).status === 'canceled' && sent(/^Final notice/).length === 1);
+  await failAt(); await evening(20); await evening(21); await evening(23);
+  ok('switched on late, 20 days after the card failed: the reminder comes first, not the cancel, and it gives them 11 more days', sent(/^Reminder: /).length === 1 && /by Sunday, May 2, your plan ends/.test(sent(/^Reminder: /)[0].text) && sent(/^CALL THEM/).length === 0 && !S.ended.length, [subj(), sent(/^Reminder: /)[0] && sent(/^Reminder: /)[0].text]);
+  await evening(24); await evening(30); const early = S.ended.length; await evening(31);
+  ok('then the call 4 days later, and the end 7 days after that', sent(/^CALL THEM/).length === 1 && early === 0 && S.ended.length === 1);
+
+  // A one time cleanup that was not paid.
+  await failAt(); inv.status = 'paid'; Object.assign(row(U1), { status: 'once', stripe_subscription_id: null }); reset(); T.messages.length = 0;
+  S.invoices.in_once = Object.assign({}, inv, { id: 'in_once', status: 'open', amount_remaining: 4500, amount_paid: 0, metadata: { once_job: '7', apw_first: D0 } });
+  for (const d of [3, 7, 14]) await evening(d);
+  ok('a one time cleanup that was not paid gets the same steps, with words about the cleanup and none about a plan', sent(/^Reminder: /).length === 1 && /^Hi Test,\n\nWe cleaned your yard, and your card did not go through for \$45\./.test(sent(/^Reminder: /)[0].text) && sent(/^CALL THEM/).length === 1 && sent(/^Final notice: \$45 is not paid$/).length === 1
+    && !/plan/.test(sent(/^Reminder: /)[0].text + sent(/^Final notice: \$45/)[0].text) && S.invoices.in_once.metadata.apw_owed === '1' && S.invoices.in_once.status === 'open' && !S.ended.length && row(U1).status === 'once', [subj(), sent(/^Reminder: /)[0] && sent(/^Reminder: /)[0].text]);
+  delete S.invoices.in_once;
+
+  for (const m of MAIL.all) if (/Final notice|Reminder: your card/.test(m.subject || '') && /[–—]/.test(m.text || '')) ok('no dashes in ' + m.subject, false);
+  flag(''); delete env.CRON_SECRET; delete T.routes; delete T.positions; delete T.auth_tries; T.stops = []; T.errors.length = 0; T.messages.length = 0; tidy();
+  liveSub.status = 'active'; delete liveSub.cancellation_details; Object.assign(inv, { status: 'paid', created: undefined });
+  Object.assign(row(U1), { status: 'active', stripe_subscription_id: liveSub.id, stripe_customer_id: cus });
 }
 head('Old news from Stripe changes nothing');
 { // Stripe does not promise the order of its events, and it sends one again for up to three days when it got no answer.
