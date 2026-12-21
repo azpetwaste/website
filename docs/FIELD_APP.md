@@ -285,3 +285,13 @@ Joe: "so we can just drop a link to the customer". The rules are in `.claude/rul
 - **Customer card, "Card link".** Copy card link and Text it to them. The words over the buttons follow the customer: a card that failed, a sign up that stopped at the card, or a new card with nothing due. Shown for anyone Stripe knows who is not canceled.
 - **Money, "When a bill is not paid".** The list of what happens on the same day and days 3, 7 and 14. The owner sends the emails to themselves first, then turns it on or off. Office staff see the list and not the buttons.
 - **Video and training page rebuilt.** One new clip after Customers, "Card did not work?", and one new row in the help table.
+
+## Dec 21, 2026, later: one time cleanups on the Leads tab (pull request)
+Joe: "Let them be able to book with a card on file moving forward for one-time cleanings, so we can at least charge them." The rules are in `.claude/rules/signup-billing.md` under One time cleanups with a card on file. The server side went live earlier the same day (pull request 38).
+- **Where.** A one time cleanup with a saved card sits on its own lead (More, then Leads), in a "One time cleanup" box. The tag says where it is: Card saved, Day set, Good to go, Do not go, Charge it now, Paid, Owes, Canceled.
+- **Set the day.** Day (today to 90 days out), Morning or Afternoon, and how long it should take, in quarter hours with the price next to each. Saving emails the customer the day and the price. Today or tomorrow holds the card right away.
+- **Charge it.** Shows from the visit day on. It starts at the minutes between I'm here and Done, rounded up to a quarter hour. A second screen says the dollars, what is held and what goes back or goes on top, and only then charges.
+- **Do not go.** The card was declined. The visit is not on the route. Try the card again, Change the day or Cancel it.
+- **Cancel it** lets the hold go and takes the visit off the route. The site does not email them about it, so the office tells them.
+- `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
+- **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".

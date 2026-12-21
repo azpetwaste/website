@@ -84,6 +84,14 @@
   "screen": "s21.png"
  },
  {
+  "title": "One time cleanup: set the day",
+  "screen": "s22.png"
+ },
+ {
+  "title": "After the visit: Charge it",
+  "screen": "s23.png"
+ },
+ {
   "title": "Everything else is in More",
   "screen": "s19.png"
  },

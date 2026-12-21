@@ -128,6 +128,13 @@ async def main():
         await pg.evaluate("[...document.querySelectorAll('li')].find(x => /Past due/i.test(x.innerText)).click()"); await pg.wait_for_selector('#cl_copy')
         await shot(21, 700, ring='#cl_copy')
         await pg.close()
+        # 22 and 23 the office: a one time cleanup on its lead, Set the day, then Charge it (Joe, Dec 21, 2026)
+        pg = await page(ctx, '/crew/?demo&auto')
+        await pg.click('#mo'); await pg.wait_for_timeout(500)
+        await pg.evaluate("[...document.querySelectorAll('.sheet button')].find(b => /Leads/.test(b.innerText)).click()"); await pg.wait_for_selector('[data-once="set"]')
+        await into('[data-once="set"]', 420); await shot(22, 500, ring='[data-once="set"]')
+        await into('[data-once="charge"]', 420); await shot(23, 300, ring='[data-once="charge"]')
+        await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
         pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
