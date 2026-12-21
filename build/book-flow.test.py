@@ -1,7 +1,7 @@
 """Book now in a real browser, the way a new customer walks it (Joe, Dec 21, 2026: "make sure it's easy for people to book").
 Run after npm run build:   python3 build/book-flow.test.py
 The server and Stripe are pretend: nothing is sent, saved or charged. What it holds:
-  the card form is on the screen when the card step opens, with and without the $60 (it used to start below it on a phone)
+  the card form is on the screen when the card step opens, whatever the last cleanup answer (it used to start below it on a phone)
   the Back button of the phone goes one screen back, and never out of the form with things typed in
   the quote on the home page is not asked twice: the city, then on
   "My city is not here" shows the waitlist form, not the same city buttons again
@@ -95,7 +95,7 @@ with sync_playwright() as p:
 
     print('The card form is on the screen')
     for name, (w, h, need) in SIZES.items():
-        for last, fee in (('1 to 4 weeks', False), ('3+ months', True)):
+        for last in ('1 to 4 weeks', '3+ months'):  # no answer has a fee (Joe, Dec 21, 2026)
             page = visit('/book/?fbclid=x', w, h)
             tap(page, '.bk-cc', 'Goodyear')
             tap(page, '.bk-bar .btn')
@@ -107,10 +107,10 @@ with sync_playwright() as p:
             page.wait_for_selector('[data-card]')
             seen = page.evaluate("() => { var c = document.querySelector('[data-card]').getBoundingClientRect(), b = document.querySelector('.bk-body').getBoundingClientRect(); return Math.round(Math.min(b.bottom, innerHeight) - c.top); }")
             words = page.inner_text('.bk-body')
-            ok('%s, %s: %d px of the card form show, %d wanted' % (name, 'with the $60' if fee else 'no fee', seen, need), seen >= need)
+            ok('%s, %s: %d px of the card form show, %d wanted' % (name, last, seen, need), seen >= need)
             if name == 'phone':
                 top = words[:words.index('Card number')]
-                ok('the price, how to cancel, the card rule and the terms come before the form', all(x in top for x in ('today', 'Cancel anytime. Call or text 623.309.6104.', 'No prepaid or gift cards.', 'Terms')) and ('$159 today' in top) == fee, top)
+                ok('the price, how to cancel, the card rule and the terms come before the form', all(x in top for x in ('today', 'Cancel anytime. Call or text 623.309.6104.', 'No prepaid or gift cards.', 'Terms')) and '$99 today' in top and 'fee' not in top, top)
                 ok('the plan and the free deodorizing are still on the card step', 'Weekly, 2 dogs' in words and 'Deodorizing treatment' in words)
             ok('%s: no script error' % name, not page.errs, page.errs)
             page.context.close()
