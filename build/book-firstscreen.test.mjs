@@ -109,7 +109,8 @@ for (const [label, search, ref, via] of [['fbclid', '?fbclid=test123456789', '',
   ok('plan and dogs link: tapping the city goes on to the last cleanup question', qc.h1() === 'How long has it been since the last cleanup?', qc.h1());
   ok('plan and dogs link: city_pick and begin_checkout fire once each', qc.names().filter((n) => n === 'city_pick').length === 1 && qc.w.dataLayer.filter((e) => e && e.event === 'begin_checkout').length === 1 && qc.fbq.filter((a) => a[1] === 'InitiateCheckout').length === 1, qc.names());
   await qc.click(/3\+ months/);
-  ok('the bar says what is due today, the $60 too, before the card step', /\$175 today/.test(qc.d.querySelector('.bk-bar').textContent) && /Then \$115 a month/.test(qc.d.querySelector('.bk-bar').textContent), qc.d.querySelector('.bk-bar').textContent);
+  // The one time fee for an overdue yard is off (Joe, Dec 21, 2026), so 3+ months costs what every answer costs.
+  ok('3+ months adds no fee: the bar has the month price alone', /\$115 a month/.test(qc.d.querySelector('.bk-bar').textContent) && !/\$175|today|fee/.test(qc.d.querySelector('.bk-bar').textContent), qc.d.querySelector('.bk-bar').textContent);
   qc.w.close();
   const d = await open('?dogs=3');
   ok('a link with the dogs only (the price card) still asks how often', /How often do you need/.test(d.text()) && d.d.querySelector('.bk-dog[aria-checked="true"]').textContent === '3');
