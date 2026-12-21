@@ -1751,8 +1751,9 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   }
   const whoIs = c.name + ', ' + c.address;
   const facts = ['Name: ' + c.name, 'Address: ' + c.address + ', ' + c.zip, 'Amount: ' + (amount || 'not known'), (stop ? 'Tries: ' : 'Try: ') + tries, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Stripe customer: ' + (c.stripe_customer_id || cust)];
+  const daysAgo = Math.max(1, Math.round((nowS - mailed) / 86400));
   const toldThem = !kind && steps ? 'No new email went to them for this try. They get a reminder on day ' + LATE[0].at + ' and a final notice on day ' + LATE[2].at + '.'
-    : !kind ? 'No new email went to them today. Their last one went ' + Math.max(1, Math.round((nowS - mailed) / 86400)) + ' days ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
+    : !kind ? 'No new email went to them today. Their last one went ' + daysAgo + (daysAgo === 1 ? ' day' : ' days') + ' ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
     : emailed ? (kind === 'first' ? 'We emailed them how to fix it, with a button that opens the card page.' : kind === 'again' ? 'We emailed them a reminder with the same button.' : kind === 'last' ? 'We emailed them a last notice with the button to change their card.' : 'We emailed them that their plan has ended.')
       : 'The email to them did not send. Reach out to them today.';
   if (stop) {
@@ -3216,7 +3217,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/leads' && m === 'GET') return ok(await leadList(env));
   if (path === '/api/office/once' && m === 'POST') return officeOnce(env, b);
   if (path === '/api/office/lead' && m === 'POST') return officeLead(env, b);
-  if (path === '/api/office/texts' && m === 'GET') return officeTexts(env);
+  if (path === '/api/office/texts' && m === 'GET') return officeTexts(env, q.get('show'));
   if (path === '/api/office/text' && m === 'POST') return markText(s, env, b, false);
   if (path === '/api/office/text/send' && m === 'POST') return officeTextSend(s, env, b);
   if (path === '/api/office/customer/welcome' && m === 'POST') return officeWelcome(s, env, b);
@@ -3399,7 +3400,8 @@ function textBody(env, kind, code, reason, opt) {
     return 'Arizona Pet Waste: We will be there ' + when + (t ? ' ' + whenText(t, opt.exact) + '. We text you when we are on our way' : '') + '. Please unlock the gate and keep your dogs inside. Watch the truck on the way: ' + link + ' Reply STOP to opt out.';
   }
   if (kind === 'on_the_way') return 'Arizona Pet Waste: We are on our way! Here is the truck: ' + link;
-  if (kind === 'done') return 'Arizona Pet Waste: Your yard is done. See your latched gate: ' + link + ' Missed a pile? Reply and we come back within 24 hours.';
+  // Finished with no gate photo: the text must not promise one (the page then says the visit is free).
+  if (kind === 'done') return 'Arizona Pet Waste: Your yard is done. See your ' + (opt && opt.noPhoto ? 'visit' : 'latched gate') + ': ' + link + ' Missed a pile? Reply and we come back within 24 hours.';
   if (kind === 'cant') return 'Arizona Pet Waste: We could not service your yard today because ' + (REASONS[reason] || REASONS.other) + '. Reply and we will set a time.';
   if (kind === 'visit_change') return 'Arizona Pet Waste: Your visit is now ' + dateSay(opt.day) + ', ' + whenText(opt.time, opt.exact) + '. This change is for that visit only. Reply STOP to opt out.';
   return '';
@@ -3753,7 +3755,7 @@ async function doneFallback(env, stopId) {
 }
 // The done notice for a visit that just finished: the text, and the email when there is no text or the text failed.
 async function doneNotice(env, st) {
-  const t = await queueText(env, st.customer, st.id, 'done', st.code);
+  const t = await queueText(env, st.customer, st.id, 'done', st.code, null, { noPhoto: !st.photo_path });
   if (!st.photo_path) return;
   if (t && t.state === 'failed') await doneFallback(env, st.id).catch(() => false);
   else await doneMail(env, st.customer, st.code).catch(() => false);
@@ -4775,7 +4777,7 @@ function demoWeek(env, q) {
     list.push({ id: 'd' + k, zip, plan: ['week', 'week', 'week', 'eow', 'twice'][k % 5], lat: la0 + rnd() * (la1 - la0), lng: lo0 + rnd() * (lo1 - lo0) });
   }
   const p = weekPlan(list, [], cap, days, null, q.get('every') === '1');
-  p.slots.forEach((x) => { x.name = 'Tech ' + x.tech; });
+  p.slots.forEach((x) => { x.name = 'Scooper ' + x.tech; });
   const oneDay = {};
   for (const c of list) { const a = (ZIPS[c.zip] || {}).area; (oneDay[a] = oneDay[a] || []).push(c); }
   const names = {};
@@ -5122,6 +5124,16 @@ async function lastPings(env, routeIds) {
 // scheduled one for Monday... I don't see" them). A house with a day shows on that day on its own, with no button to
 // press. Building a day only adds its visits. It never emails or texts anyone. Past days and days far off are left alone.
 const BUILD_AHEAD = 13;
+const keepSetting = (env, key, value) => db(env, 'POST', 'settings?on_conflict=key', [{ key, value, updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal').catch(() => {});
+async function freshLeads(env) { try { return (await db(env, 'GET', 'leads?status=eq.new&select=id&limit=200')).length; } catch (e) { return 0; } }
+// The evening run goes every day at 5:30 and 6:30 PM. Texts on and more than 26 hours since the last one: it stopped.
+async function nightLate(env) {
+  if (!smsOn(env)) return false;
+  try {
+    const at = Object.fromEntries(((await db(env, 'GET', 'settings?key=in.(night_before_ran_at,night_by_hand)&select=key,value')) || []).map((x) => [x.key, x.value]));
+    return !!Date.parse(at.night_before_ran_at) && Date.now() - Date.parse(at.night_before_ran_at) > 26 * 3600e3 && at.night_by_hand !== azToday();
+  } catch (e) { return false; }
+}
 async function officeDay(env, date, build) {
   const day = isDay(date) ? date : azToday();
   if (build && day >= azToday() && day <= addDays(azToday(), BUILD_AHEAD)) await planDay(await withSettings(env), day).catch((e) => console.error('day build', e));
@@ -5134,7 +5146,10 @@ async function officeDay(env, date, build) {
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const queued = await db(env, 'GET', 'messages?status=eq.queued&select=id');
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
-  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
+  // Only when the Schedule is opened: how many leads nobody has reached yet (the number on More and Leads), and if the
+  // evening run is late. Nobody would see either one without opening Leads or Health.
+  const extra = build ? { newLeads: await freshLeads(env), nightLate: await nightLate(env) } : {};
+  return ok({ ...extra, day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
 }
 /* ---------- the day's drive order (Joe, Dec 1, 2026) ----------
    "My tech was saying that it's zigzagging, and it's sending them to places that aren't closer... we need to be able
@@ -5741,11 +5756,14 @@ async function officeLead(env, b) {
   return ok(await leadList(env));
 }
 // The Texts screen: what is waiting for a person, and the log of everything that went out or came in.
-async function officeTexts(env) {
+// show: only the replies, or only what did not send.
+const LOG_SHOW = { replies: '&status=eq.received', failed: '&status=eq.failed' };
+async function officeTexts(env, show) {
+  const only = LOG_SHOW[show] || '&status=neq.queued';
   const texts = await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&select=id,kind,to_addr,body,created_at,customer:customers(name,texts_visit),stop:stops(day)&order=created_at&limit=300');
   let log = [];
-  try { log = await db(env, 'GET', 'messages?status=neq.queued&select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,customer:customers(name)&order=created_at.desc&limit=80'); }
-  catch (e) { try { log = await db(env, 'GET', 'messages?status=neq.queued&select=id,kind,channel,to_addr,body,status,sent_at,created_at,customer:customers(name)&order=created_at.desc&limit=80'); } catch (e2) { log = []; } }
+  try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,customer:customers(name)&order=created_at.desc&limit=80' + only); }
+  catch (e) { try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,sent_at,created_at,customer:customers(name)&order=created_at.desc&limit=80' + only); } catch (e2) { log = []; } }
   const allow = smsAllow(env);
   return ok({ texts, log, twilio: smsOn(env), test: allow ? allow.size : null, auto: AUTO_KINDS });
 }
@@ -5853,6 +5871,8 @@ async function nightRun(env, date, cron) {
     await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal').catch(() => {});
     await db(env, 'POST', 'settings?on_conflict=key', [{ key: 'night_before_ran_at', value: new Date().toISOString(), updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal').catch(() => {});
   } else {
+    // Sent by hand from the red box on the Schedule, and nothing is left: the box goes away for today (nightLate).
+    if (!left && !mailsLeft && day === addDays(azToday(), 1)) await keepSetting(env, 'night_by_hand', azToday());
     await db(env, 'DELETE', 'positions?at=lt.' + enc(new Date(Date.now() - 30 * 86400e3).toISOString()), null, 'return=minimal');
     try { await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal'); } catch (e) { }
   }
@@ -5968,12 +5988,12 @@ async function track(raw, env) {
   const code = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
   if (code.length !== 6) return fail(404, 'This link is not active.');
   const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
-    'customer:customers(lat,lng),route:routes(status,started_at,staff:staff(name))'))[0];
+    'customer:customers(lat,lng,skip_spray),route:routes(status,started_at,staff:staff(name))'))[0];
   if (!st) return fail(404, 'This link is not active.');
   const now = Date.now(), today = azToday();
   const ended = st.done_at && now - Date.parse(st.done_at) > LINK_HOURS * 3600e3;
   if (st.day < today || ended || (st.day > addDays(today, 1))) {
-    return ok({ expired: true, message: 'This link has ended. See every visit and gate photo in My Yard.' });
+    return ok({ expired: true, message: 'See every visit and gate photo in My Yard.' });
   }
   const out = { status: st.status, day: st.day, dayName: DAYS[weekday(st.day)], scooper: first(st.route && st.route.staff && st.route.staff.name), routeLive: st.route.status === 'live' };
   if (st.status === 'scheduled') {
@@ -6026,7 +6046,8 @@ async function track(raw, env) {
     if (!out.eta) delete out.eta;
     if (env.GOOGLE_MAPS_BROWSER_KEY && out.truck) out.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY;
   }
-  if (st.status === 'here') out.arrivedAt = st.arrived_at;
+  // A customer who asked for no spray is not told we spray.
+  if (st.status === 'here') { out.arrivedAt = st.arrived_at; if (st.customer && st.customer.skip_spray) out.noSpray = true; }
   if (st.status === 'done') { out.doneAt = st.done_at; out.photo = await photoUrl(env, st.photo_path); out.noPhoto = !!st.no_photo; const w = photoWhen(st.photo_path); if (w) { out.photoAt = w.at; out.timeTyped = w.manual; } }
   if (st.status === 'cant') { out.reason = REASONS[st.reason] || REASONS.other; out.doneAt = st.done_at; }
   return ok(out);
