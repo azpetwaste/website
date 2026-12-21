@@ -43,11 +43,13 @@ node build/prices.mjs --check   # the server has the prices in src/prices.json (
 node build/worker.test.mjs   # prices (the one file, the Stripe price for each plan and dog count, a plan from before that keeps its price), sign up, billing dates, Stripe webhook, failed and fixed payments, pauses, Facebook lead forms, late and repeated Stripe events, My Yard, a Stripe customer that was deleted, a sign up that was left and picked up again. No database needed. STRIPE_SPEC=/path/to/spec3.json also checks every Stripe request against Stripe's field list. MAIL_OUT=/path/mails.json writes every email the tests sent, to look at the branded ones in a browser
 node build/week.test.mjs   # week planner: town days, the daily limit, 300 random weeks. No database needed
 python3 build/nav.test.py   # after npm run build. Back buttons and the script rule in a real browser (needs Python Playwright and Chrome). No database needed
+node build/book-again.test.mjs   # after npm run build. The booking link opened again, a sign up that was not finished, and a one time cleanup with a card. No database needed
 python3 build/book-flow.test.py   # after npm run build. Book now in a real browser: the card form is on the screen at five sizes, the Back button, the home page quote. Pretend server and Stripe. No database needed
 python3 build/offline.test.py   # after npm run build. The crew app with no signal in a real browser: taps wait on the phone, go in order, the page opens offline. No database needed
 python3 build/sweep.py   # after npm run build. Every page in the sitemap at five screen sizes: fails on sideways scroll or a script error, lists words under 15 px and tap targets under 44 px. About ten minutes. SIZES=all for fifteen sizes
 node build/serve.mjs   # dist/ on this computer with the live headers and the server. Restart it after every build
 DATABASE_URL=postgres://... node build/desk.test.mjs   # needs a local Postgres and the pg package
+DATABASE_URL=postgres://... node build/once.test.mjs   # one time cleanups from the booking to the money: card saved, the hold the day before, declines, bills. STRIPE_SPEC works here too
 DATABASE_URL=postgres://... node build/signup10.test.mjs   # ten sign ups, the CRM list, the route order and the crew app
 DATABASE_URL=postgres://... node build/signup50.test.mjs   # fifty sign ups at once (COUNT=500 for five hundred), theft and break in attempts, money rules, routes per service day
 ```

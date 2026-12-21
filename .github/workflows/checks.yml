@@ -38,6 +38,8 @@ jobs:
         run: node build/week.test.mjs
       - name: First screen of Book now
         run: node build/book-firstscreen.test.mjs
+      - name: The booking link never starts over, and a one time cleanup saves a card
+        run: node build/book-again.test.mjs
       - name: Booking events fire once
         run: node build/starttrial-dedupe.test.mjs
 
@@ -73,6 +75,9 @@ jobs:
       - name: Field desk (crew app server, routes, texts, Preplan)
         shell: bash
         run: node build/desk.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt
+      - name: One time cleanups, from the booking to the money (holds, declines, bills)
+        shell: bash
+        run: node build/once.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt
       - name: Ten sign ups, the CRM list, the route order and the crew app
         shell: bash
         run: node build/signup10.test.mjs | tee out.txt && grep -q ' passed, 0 failed' out.txt

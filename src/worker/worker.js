@@ -677,9 +677,11 @@ async function oldExtraPrice(env, plan) {
 }
 
 /* ---------- routes ---------- */
-function config(env) {
+async function config(env) {
   return ok({
     live: live(env),
+    // true when Just once saves a card on the sign up form (Joe, Dec 21, 2026). See onceCardOn.
+    onceCard: await onceCardOn(env),
     supabaseUrl: live(env) ? base(env) : null,
     supabaseAnonKey: live(env) ? env.SUPABASE_ANON_KEY : null,
     stripeKey: live(env) ? env.STRIPE_PUBLISHABLE_KEY : null,
@@ -706,11 +708,24 @@ async function checkout(request, env, ctx) {
   const zip = String(b.zip || '');
   const z = ZIPS[zip];
   if (!z) return fail(400, 'We do not scoop in that ZIP code yet.');
-  if (!own(PLANS, b.plan)) return fail(400, 'Please pick how often we come.');
+  // A one time cleanup saves a card here too (Joe, Dec 21, 2026: "I think you book it and save a card"). It has no
+  // plan, no price in Stripe and nothing to pay today. See "a one time cleanup that saves a card" below.
+  const once = b.plan === 'once';
+  if (!once && !own(PLANS, b.plan)) return fail(400, 'Please pick how often we come.');
   const dogs = Math.round(Number(b.dogs));
   if (!(dogs >= 1 && dogs <= 6)) return fail(400, 'Please pick 1 to 6 dogs.');
   const name = clean(b.name, 120), phone = digits(b.phone), address = clean(b.address, 200);
   if (name.length < 2 || phone.length !== 10 || address.length < 5) return fail(400, 'Please fill in your name, mobile number and street address.');
+  if (once) {
+    // `request: true` tells the page to send it as a request with no card, the way it worked before. So a one time
+    // cleanup never gets stuck: the card step is off, or its table is not in the database yet.
+    if (!b.card && !(await onceCardOn(env))) return ok({ request: true });
+    let had;
+    try { had = await onceOpen(env, u && u.id, phone, u ? u.email : clean(b.email, 200)); }
+    catch (e) { ctx.waitUntil(logError(env, 'server', '/api/checkout', 'A one time cleanup could not open its card step, so it was taken as a request', clean(e && e.message, 300))); return ok({ request: true }); }
+    if (had && had.status === 'owed') return fail(409, 'You still have a bill from your last cleanup. Call or text 623.309.6104 and we will help.', 'owes');
+    if (had) { ctx.waitUntil(onceWaiting(env, had)); return ok({ again: true }); }
+  }
   // No sign in: a new customer. The account is made here with no email code, and the page gets no session.
   if (!u) {
     const email = clean(b.email, 200).toLowerCase();
@@ -722,12 +737,13 @@ async function checkout(request, env, ctx) {
 
   const rows = await db(env, 'GET', 'customers?id=eq.' + u.id + '&select=*');
   const row = rows && rows[0];
-  if (row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok({ already: true });
+  // (A customer with a plan who wants one more cleanup has a card with us. The office gets the request and sets it up.)
+  if (row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok(once ? { request: true } : { already: true });
 
   // The free month is the sale, and the server's clock decides it. `noFree` can only turn a free month down: staff
   // open /book/?nofree=1 to run a sign up that pays today, so that path can be tried while the sale is still on.
   // Nothing a page sends can add a free month.
-  const free = freeMonth(env) && !b.noFree;
+  const free = !once && freeMonth(env) && !b.noFree;
 
   // One free month per home. A home or phone that already had a plan has to reach us to start again. With no free
   // month there is nothing to guard: they pay for their first month today like everyone else.
@@ -781,7 +797,7 @@ async function checkout(request, env, ctx) {
   // does not send it, and that sign up still goes through with no answer.
   const lastCleanup = own(LAST_CLEANUP, b.last) ? { last_cleanup: String(b.last) } : {};
   const signUp = {
-    id: u.id, email: u.email, name, phone, address, zip, area: z.area, plan: b.plan, dogs, first_visit: null,
+    id: u.id, email: u.email, name, phone, address, zip, area: z.area, plan: once ? null : b.plan, dogs, first_visit: null,
     texts_visit: !!b.textsVisit, texts_deals: false, status: 'checkout', stripe_customer_id: customer, updated_at: new Date().toISOString()
   };
   try { await db(env, 'POST', 'customers?on_conflict=id', [Object.assign({}, signUp, lastCleanup)], 'resolution=merge-duplicates,return=minimal'); } catch (e) {
@@ -801,16 +817,16 @@ async function checkout(request, env, ctx) {
   ], 'return=minimal');
 
   // Make sure this sign up's price is in Stripe before the card form shows (the first sign up at a price makes it).
-  const price = await priceId(env, b.plan, dogs);
-  const fee = overdueFee(lastCleanup.last_cleanup, free);
-  const bill = firstCharge(env, b.plan, dogs, free, fee);
+  const price = once ? null : await priceId(env, b.plan, dogs);
+  const fee = once ? 0 : overdueFee(lastCleanup.last_cleanup, free);
+  const bill = once ? null : firstCharge(env, b.plan, dogs, free, fee);
   // The line under the button in Stripe's form: the same plain words as the pay step.
-  const note = billText(bill) + ' ' + cancelText(bill, env);
+  const note = once ? onceLine() + ' ' + onceNote() : billText(bill) + ' ' + cancelText(bill, env);
   // What rides on the card form and then on the plan. pause_from is the day pausing opens (the first 60 days are closed
   // for everyone). The 60 day cancel rule is off, so min_end and min_label only ride along while EARLY_CANCEL is on, and
   // only with a free month (see earlyOn).
   const early = earlyOn(env) && free;
-  const meta = {
+  const meta = once ? { user_id: u.id, plan: 'once', dogs: String(dogs), zip } : {
     user_id: u.id, plan: b.plan, dogs: String(dogs), zip, first_charge: String(bill.firstCents), pause_from: String(bill.minEnd),
     min_end: early ? String(bill.minEnd) : undefined, min_label: early ? bill.minLabel : undefined
   };
@@ -818,7 +834,20 @@ async function checkout(request, env, ctx) {
   // They ride on the card form only, never on the plan.
   const ad = metaOn(env) ? adMeta(b, ip, ua) : {};
   let form;
-  if (free) {
+  if (once) {
+    // The card is saved and nothing is charged. onceBooked books it the moment the form is done.
+    form = {
+      mode: 'setup',
+      ui_mode: 'embedded_page',
+      redirect_on_completion: 'never',
+      currency: 'usd',
+      customer,
+      client_reference_id: u.id,
+      setup_intent_data: { description: 'Card for a one time cleanup', metadata: { user_id: u.id } },
+      metadata: Object.assign({}, meta, ad),
+      custom_text: { submit: { message: note } }
+    };
+  } else if (free) {
     // Free month: the card form only saves the card. Nothing is charged, so the form shows $0. The plan itself is
     // started by startPlan the moment the card is saved. The day the free month ends rides along in metadata, so the
     // customer gets the date they saw.
@@ -920,9 +949,9 @@ async function checkout(request, env, ctx) {
   // browser that blocks the pixel still counts and Meta counts it once (Evie audit F3, Dec 1, 2026). No name or phone.
   if (metaOn(env) && eventIdOk(b.eid)) {
     ctx.waitUntil(metaEvent(env, 'AddPaymentInfo', eventIdOk(b.eid), Object.assign({ email: u.email, city: z.city, zip, uid: u.id, ip, ua }, adIds(b.ad)),
-      { value: monthly(b.plan, dogs) / 100, currency: 'USD', content_name: b.plan, num_items: dogs }));
+      { value: once ? PRICES.once : monthly(b.plan, dogs) / 100, currency: 'USD', content_name: b.plan, num_items: dogs }));
   }
-  return ok({ clientSecret: ck.client_secret, session: ck.id, free, line: billText(bill) });
+  return ok({ clientSecret: ck.client_secret, session: ck.id, free, line: once ? onceLine() : billText(bill) });
 }
 
 // The sign up page calls this the moment Stripe says the card form is done. The Stripe webhook does the same job, so
@@ -942,7 +971,7 @@ async function checkoutDone(request, env, ctx) {
   if (s.status !== 'complete') return ok({ booked: false });
   try {
     // A saved card (free month) gets its plan started here. A paid first month already has its plan and gets booked.
-    const out = s.mode === 'subscription' ? await paidPlan(env, ctx, s) : await startPlan(env, ctx, s);
+    const out = await formDone(env, ctx, s);
     // A prepaid card: nothing was booked. The page says so and opens the card form again.
     if (out && out.prepaid) return ok({ booked: false, prepaid: true, charged: !!out.charged, message: NO_PREPAID });
     return ok({ booked: !!out });
@@ -953,6 +982,18 @@ async function checkoutDone(request, env, ctx) {
   }
 }
 
+// A finished card form, from the page or from Stripe's webhook: a one time cleanup is booked, a paid first month is
+// booked, a saved card with a free month gets its plan started.
+const formDone = (env, ctx, s) => (s.mode === 'subscription' ? paidPlan(env, ctx, s) : (s.metadata || {}).plan === 'once' ? onceBooked(env, ctx, s) : startPlan(env, ctx, s));
+// The card a card form saved.
+async function savedCard(env, s) {
+  let si = s.setup_intent;
+  if (typeof si === 'string') si = await stripe(env, 'GET', 'setup_intents/' + si, { expand: ['payment_method'] });
+  let card = si && si.payment_method;
+  if (typeof card === 'string') card = await stripe(env, 'GET', 'payment_methods/' + card);
+  if (!card || !card.id) throw new Error('sign up ' + s.id + ' has no saved card');
+  return card;
+}
 // How long to wait (times 1, 2, 3) before asking Stripe again when it says the same request is still running.
 const PLAN_WAIT = 700;
 // The "only once" key for starting a plan is this plus the sign up's session id. Stripe remembers the answer to a
@@ -980,11 +1021,7 @@ async function startPlan(env, ctx, s) {
   if (!row || row.status !== 'checkout') {
     return row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status) ? { id: row.stripe_subscription_id, already: true } : null;
   }
-  let si = s.setup_intent;
-  if (typeof si === 'string') si = await stripe(env, 'GET', 'setup_intents/' + si, { expand: ['payment_method'] });
-  let card = si && si.payment_method;
-  if (typeof card === 'string') card = await stripe(env, 'GET', 'payment_methods/' + card);
-  if (!card || !card.id) throw new Error('sign up ' + s.id + ' has no saved card');
+  const card = await savedCard(env, s);
   // No prepaid cards. Checked here, before any plan is asked for, so no free month starts on one.
   if (prepaidNo(card, customer)) { const out = await prepaidOut(env, ctx, uid, customer, card, null); if (out) return out; }
   // Every plan this customer has had. One sign up makes one plan, ever: if the plan from this sign up is there, it is
@@ -1158,7 +1195,7 @@ async function planCard(env, sub, customer, card) {
 // The row stays at the card step, so the customer can go on with a credit or debit card. The page and Stripe both
 // report a finished card form, so this runs twice for one sign up: only the first run sends the emails.
 async function prepaidOut(env, ctx, uid, customer, card, sub) {
-  const rows = await db(env, 'GET', 'customers?id=eq.' + uid + '&status=eq.checkout&select=id,name,email,phone,address,zip');
+  const rows = await db(env, 'GET', 'customers?id=eq.' + uid + '&status=eq.checkout&select=id,name,email,phone,address,zip,plan');
   const c = rows && rows[0];
   if (!c) return null;
   const paid = !!(sub && sub.id);
@@ -1193,8 +1230,8 @@ async function prepaidOut(env, ctx, uid, customer, card, sub) {
   if (c.email) {
     const m = brandMail(env, 'Please use a credit or debit card', [hi(c.name), NO_PREPAID,
       paid ? 'We will send your payment back to your card. Your bank can take 5 to 10 days to show it.' : 'Your card was not charged.',
-      'You are not signed up yet. To finish, sign up again with a credit or debit card.'],
-      { url: 'https://' + siteHost(env) + '/book/', label: 'Finish my sign up' }, ['Questions? Call or text 623.309.6104.']);
+      c.plan ? 'You are not signed up yet. To finish, sign up again with a credit or debit card.' : 'You are not booked yet. To finish, book again with a credit or debit card.'],
+      { url: 'https://' + siteHost(env) + '/book/' + (c.plan ? '' : '?plan=once&card=1'), label: 'Finish my sign up' }, ['Questions? Call or text 623.309.6104.']);
     ctx.waitUntil(mail(env, c.email, 'Please use a credit or debit card', m.text, m.html));
   }
   return out;
@@ -1286,8 +1323,12 @@ async function planAlert(env, s, e, fresh) {
   try { c = (await db(env, 'GET', 'customers?id=eq.' + uuid(s.client_reference_id || md.user_id) + '&select=name,email,phone,address,zip'))[0]; } catch (x) { c = null; }
   // A sign up with no free month paid in Stripe's checkout. Stripe has their plan and their money. What failed is our
   // side of the booking, so the words are different: nobody may charge them or start a plan for them again.
-  const paid = !!(s && s.mode === 'subscription');
-  await mail(env, owner(env), (paid ? 'ACTION NEEDED: paid at sign up but not booked yet' : 'ACTION NEEDED: card saved but the plan did not start') + (c ? ': ' + c.name : ''), (paid ? [
+  const paid = !!(s && s.mode === 'subscription'), once = md.plan === 'once';
+  await mail(env, owner(env), (paid ? 'ACTION NEEDED: paid at sign up but not booked yet' : once ? 'ACTION NEEDED: card saved but the one time cleanup is not booked yet' : 'ACTION NEEDED: card saved but the plan did not start') + (c ? ': ' + c.name : ''), (once ? [
+    'Someone saved a card for a one time cleanup, but the site could not finish booking it. They were not charged.', '',
+    'The site tries again on its own for up to 3 days, and the next try often works. If a "One time cleanup booked" email for them shows up, it fixed itself and there is nothing to do.', '',
+    'If that email does not come within one hour, call them to set their day, and tell Joe today.', ''
+  ] : paid ? [
     'Someone paid for their first month at sign up, but the site could not finish booking them. They were charged, and their plan is in Stripe.', '',
     'The site tries again on its own for up to 3 days, and the next try often works. If a "New booking" email for them shows up, it fixed itself and there is nothing to do.', '',
     'If no "New booking" email comes within one hour:',
@@ -1303,8 +1344,8 @@ async function planAlert(env, s, e, fresh) {
     '3. If no plan is there, call them so they know, and tell Joe today so the plan gets started the right way.', ''
   ]).concat([
     c ? 'Name: ' + c.name + '\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip : 'Customer row: not found',
-    'Plan: ' + ((PLANS[md.plan] || {}).name || md.plan || 'unknown') + ', ' + (md.dogs || '?') + ' dogs',
-    paid ? 'Free month: none. They paid for the first month at sign up.' : 'Free month ends: ' + (md.free_label || 'unknown'),
+    'Plan: ' + (once ? 'One time cleanup' : (PLANS[md.plan] || {}).name || md.plan || 'unknown') + ', ' + (md.dogs || '?') + ' dogs',
+    once ? null : paid ? 'Free month: none. They paid for the first month at sign up.' : 'Free month ends: ' + (md.free_label || 'unknown'),
     'Stripe customer: ' + idOf(s && s.customer),
     'Stripe checkout session: ' + ((s && s.id) || 'unknown'), '',
     'What went wrong: ' + clean(e && e.message, 300),
@@ -1315,7 +1356,7 @@ async function planAlert(env, s, e, fresh) {
 function planError(s, e) {
   const x = e instanceof Error ? e : new Error(String(e));
   if (!/^(Card saved|Paid at sign up)/.test(x.message)) {
-    x.message = (s && s.mode === 'subscription' ? 'Paid at sign up but not booked yet (' : 'Card saved but the plan did not start (') + ((s && s.id) || 'no session') + '). ' + x.message;
+    x.message = (s && s.mode === 'subscription' ? 'Paid at sign up but not booked yet (' : s && (s.metadata || {}).plan === 'once' ? 'Card saved but the one time cleanup is not booked yet (' : 'Card saved but the plan did not start (') + ((s && s.id) || 'no session') + '). ' + x.message;
   }
   return x;
 }
@@ -1422,12 +1463,14 @@ async function webhook(request, env, ctx) {
   const cust = idOf(o.customer);
   // Once a day: tell the owner about a customer from before the rule whose card on file is prepaid (prepaidSweep).
   ctx.waitUntil(prepaidSweep(env));
+  // Card holds for tomorrow's one time cleanups (onceHolds), at most every ten minutes.
+  if (!hitLimit('onceholds', 1, 600e3)) ctx.waitUntil(onceHolds(env));
   if (evt.type === 'checkout.session.completed') {
     // Sign up: the card form is done. With a free month it saved a card (setup mode), so start the plan. With no
     // free month it charged the first month and Stripe made the plan (subscription mode), so book it. Other kinds of
     // checkout are not ours.
     if ((o.mode === 'setup' || o.mode === 'subscription') && o.status !== 'expired') {
-      try { await (o.mode === 'setup' ? startPlan(env, ctx, o) : paidPlan(env, ctx, o)); } catch (e) {
+      try { await formDone(env, ctx, o); } catch (e) {
         // Stripe sends this event again for up to three days, and each time the plan is tried again. Tell the office
         // on the first tries only.
         await planAlert(env, o, e, Date.now() / 1000 - (evt.created || 0) < 900);
@@ -1504,9 +1547,11 @@ async function webhook(request, env, ctx) {
     if (cust && o.id) await cardFailed(env, ctx, cust, o.id);
   } else if (evt.type === 'invoice.paid') {
     if (cust) await billPaid(env, ctx, cust, o);
+    if ((o.metadata || {}).once_job) await oncePaid(env, o);
     if (cust && metaOn(env) && o.amount_paid > 0 && o.currency === 'usd' && invoiceSub(o)) ctx.waitUntil(metaFirstPaid(env, cust, o));
   } else if (evt.type === 'customer.updated') {
     await newCard(env, o, was);
+    await onceNewCard(env, o, was);
   }
   return ok({ received: true });
 }
@@ -1973,6 +2018,20 @@ async function signupRequest(request, env, ctx) {
 // The form also asks both when the yard was last cleaned, since the price depends on the size of the job.
 const QUOTE_PLANS = { once: 'One time cleanup', month: 'Monthly cleanup' };
 const LAST_CLEANED = { lt2: 'less than 2 weeks ago', '2to6': '2 to 6 weeks ago', gt6: 'more than 6 weeks ago' };
+// A one time cleanup this person already booked in the last two weeks and that the office has not closed. On December 20,
+// 2026 one customer sent the form three times in an hour, because the link we text opens the same form. The second and
+// third made two more leads and told nobody that they were waiting. Same phone and same email, so nobody can learn from
+// this form whether someone else's number is with us. A lookup that fails is a new lead, never a lost one.
+const ONCE_DAYS = 14;
+async function onceBefore(env, phone, email) {
+  if (!sbLive(env)) return null;
+  try {
+    const rows = await db(env, 'GET', 'leads?kind=eq.signup_request&phone=eq.' + phone + '&email=eq.' + enc(email) + '&status=in.(new,contacted,quoted)&created_at=gte.' +
+      enc(new Date(Date.now() - ONCE_DAYS * 864e5).toISOString()) + '&select=id,created_at,details&order=created_at.desc&limit=20');
+    return (rows || []).filter((r) => /^One time cleanup,/.test(r.details || ''))[0] || null;
+  } catch (e) { return null; }
+}
+
 async function quoteRequest(request, env, ctx, b, zip, z) {
   const once = b.plan === 'once';
   const dogs = Math.round(Number(b.dogs));
@@ -1986,8 +2045,11 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
     : 'Monthly cleanup, ' + count + '. One visit a month. Monthly has no set price yet. Give them the price before the first visit.';
   // The five answers the form has since November 23, 2026, or one of the three it had before (a page left open).
   const last = lastCleanupLine(b.last).replace('Plan extra time.', 'Plan extra time for the visit.') || (own(LAST_CLEANED, b.last) ? 'Yard last cleaned: ' + own(LAST_CLEANED, b.last) + '.' : '');
-  const sent = await mail(env, owner(env), own(QUOTE_PLANS, b.plan) + ' request: ' + name + ', ' + z.name, [
-    once ? 'Someone booked a one time cleanup on the website. No card was taken. Text or call them with the price and a time.'
+  const before = once ? await onceBefore(env, phone, email) : null;
+  const times = before ? (Number((/ Sent (\d+) times, last /.exec(before.details || '') || [])[1]) || 1) + 1 : 1;
+  const sent = await mail(env, owner(env), (before ? 'STILL WAITING, sent ' + times + ' times: ' : own(QUOTE_PLANS, b.plan) + ' request: ') + name + ', ' + z.name, [
+    before ? 'They booked a one time cleanup on ' + leadWhen(before.created_at) + ' and just sent the form again. They need a day and a time. Text or call them now.'
+      : once ? 'Someone booked a one time cleanup on the website. No card was taken. Text or call them with the price and a time.'
       : 'Someone asked for a monthly cleanup on the website. No card was taken. Text or call them with the price and a day.', '',
     'Name: ' + name, 'Mobile: ' + phone, 'Email: ' + email, 'Address: ' + address + ', ' + z.city + ' ' + zip,
     what
@@ -1996,12 +2058,413 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
     'Text consent shown: ' + CONSENT.visit + ' ' + CONSENT.fine,
     'Page: ' + clean(b.page, 120)
   ]).join('\n'));
-  const kept = sbLive(env) ? await addLead(env, { kind: 'signup_request', name, email, phone, address, zip,
-    details: what + (last ? ' ' + last : '') + ' Visit texts: ' + (b.textsVisit ? 'yes' : 'no') }) : false;
+  const details = what + (last ? ' ' + last : '') + ' Visit texts: ' + (b.textsVisit ? 'yes' : 'no');
+  if (before) {
+    // The newest answers go on the lead they already have. Its status and the office's notes stay as they are.
+    let saved = true;
+    try { await db(env, 'PATCH', 'leads?id=eq.' + before.id, { name, address, zip, details: details + '. Sent ' + times + ' times, last ' + leadWhen(Date.now()) + '.', updated_at: new Date().toISOString() }, 'return=minimal'); }
+    catch (e) { saved = false; console.error('repeat request not saved', e); }
+    if (!sent && !saved) return fail(503, 'Call or text 623.309.6104 and we will set up your cleanup today.');
+    return ok({ ok: true, again: true });
+  }
+  const kept = sbLive(env) ? await addLead(env, { kind: 'signup_request', name, email, phone, address, zip, details }) : false;
   if (!sent && !kept) return fail(503, 'Call or text 623.309.6104 and we will set up your cleanup today.');
   if (metaOn(env) && ctx && ctx.waitUntil) ctx.waitUntil(metaEvent(env, 'Lead', eventIdOk(b.eid), Object.assign({ email, city: z.city, zip, ip: request.headers.get('cf-connecting-ip') || '', ua: clean(request.headers.get('user-agent'), 300) }, adIds(b.ad)),
     once ? { lead_type: 'one_time', content_name: 'once', num_items: dogs } : { lead_type: 'monthly', content_name: 'month', num_items: dogs }));
   return ok({ ok: true });
+}
+
+/* ---------- a one time cleanup that saves a card (Joe, Dec 21, 2026) ---------- */
+// Joe: "They should be able to just book." Then: "I think you book it and save a card. I think that's the best scenario,
+// so we get paid for it because we go in there. What happens if we do the work and then we don't get paid?" And to the
+// plan that answered that: "you can build it this way."
+// How it works, one row in `once_jobs` for each cleanup (supabase/patch-2026-12-21-one-time-jobs.sql):
+//   booked  the card is saved on the Stripe customer and nothing is charged. The office picks the day (Leads tab).
+//   set     the day, the time and the planned hours are set, and the customer was told the price by email.
+//   held    the day before, the price is held on the card. Only now does the visit go on a route (onceStop).
+//   failed  the card said no. The visit is on no route, so nobody goes. The customer gets the card link, and a new card
+//           is tried right away (onceNewCard).
+//   paid    after the visit the office types the hours. The hold is captured for that amount and the rest is let go.
+//   owed    the job ran past the hold and the rest did not go through. It is an open Stripe bill with once_job on it, so
+//           the card page and the day 3, 7 and 14 steps for unpaid bills pick it up (apw_first is the day they count from).
+//   canceled
+// The hold is the day before and not at booking, because a hold on a card we charge on our own lasts 5 days with Visa and
+// 7 with the others (Stripe, "Place a hold on a payment method", read Dec 21, 2026). If it ran out before the office
+// charged, the whole price goes on a normal bill instead.
+// The link with the card step is /book/?plan=once&card=1. The office can send it to anyone (Joe, Dec 21, 2026: "Give me that
+// link when it's done because I already have a customer"). Every other Book now on the site asks for the card on Just once
+// too when the settings row once_card = on is there. Without it, Just once from a plain link books with no card, as before.
+const ONCE_LIVE = ['booked', 'set', 'held', 'failed'];
+const onceLine = () => '$0 today. You pay after the visit, ' + money(PRICES.once * 100) + ' an hour.';
+const onceNote = () => 'We save your card now. We tell you the price before we come. The day before your visit, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took.';
+const hoursSay = (n) => Number(n) + (Number(n) === 1 ? ' hour' : ' hours');
+const dogsSay = (n) => n + (n === 1 ? ' dog' : ' dogs');
+const onceCents = (hours) => Math.round(Number(hours) * PRICES.once * 100);
+// Hours as the office types them: a quarter hour at a time, up to a full day.
+const onceHours = (v) => { const n = Math.round(Number(v) * 4) / 4; return n >= 0.25 && n <= 12 ? n : 0; };
+const nowIso = () => new Date().toISOString();
+const oncePatch = (env, id, p, more) => db(env, 'PATCH', 'once_jobs?id=eq.' + id + (more || ''), Object.assign({ updated_at: nowIso() }, p), 'return=representation').then((r) => (r && r[0]) || null);
+
+const onceMem = { at: 0, on: false };
+async function onceCardOn(env) {
+  if (!live(env)) return false;
+  if (Math.abs(Date.now() - onceMem.at) < 60e3) return onceMem.on;
+  let on = false;
+  try { const r = await db(env, 'GET', 'settings?key=eq.once_card&select=value'); on = !!(r && r[0] && r[0].value === 'on'); } catch (e) { on = false; }
+  onceMem.at = Date.now(); onceMem.on = on;
+  return on;
+}
+// A cleanup this person already booked and that is not finished, or one they still owe for. Found by the account they are
+// signed in to, or by the same phone and the same email, so nobody can learn from the form whether someone else is a
+// customer. It throws when the table is missing: the caller then takes the booking as a request.
+async function onceOpen(env, uid, phone, email) {
+  const who = uid ? [{ id: uid }] : await db(env, 'GET', 'customers?email=eq.' + enc(String(email).toLowerCase()) + '&phone=eq.' + phone + '&select=id&limit=5');
+  const ids = (who || []).map((x) => uuid(x.id)).filter(Boolean);
+  const rows = await db(env, 'GET', 'once_jobs?customer_id=in.(' + (ids.length ? ids : ['00000000-0000-0000-0000-000000000000']).join(',') + ')&status=in.(' + ONCE_LIVE.concat('owed').join(',') + ')&select=*&order=id.desc&limit=5');
+  return (rows || []).find((j) => j.status === 'owed') || (rows || [])[0] || null;
+}
+// They booked already and opened the form again. If they still have no day, the office hears that they are waiting.
+async function onceWaiting(env, job) {
+  if (job.status !== 'booked' || hitLimit('oncewait|' + job.id, 1, 1800e3)) return;
+  const c = await onceCustomer(env, job);
+  if (c) await mail(env, owner(env), 'STILL WAITING: ' + c.name + ', one time cleanup', 'They booked on ' + leadWhen(job.created_at) + ', their card is saved, and they just opened the booking form again. They need a day and a time. Text or call them now.\n\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip + '\n\nThen set the day on their card in the Leads tab.');
+}
+const onceCustomer = async (env, job) => ((await db(env, 'GET', 'customers?id=eq.' + job.customer_id + '&select=*')) || [])[0] || null;
+
+// The card is saved: book it. The page and Stripe's webhook both call this, so it is safe to run twice. The table keeps one
+// row for one card form, and only the call that moves the customer row out of "checkout" tells anybody.
+async function onceBooked(env, ctx, s) {
+  const md = s.metadata || {};
+  const uid = uuid(s.client_reference_id || md.user_id), customer = idOf(s.customer);
+  if (s.mode !== 'setup' || md.plan !== 'once' || !uid || !customer) return null;
+  const bySession = 'once_jobs?session=eq.' + enc(s.id) + '&select=*';
+  const row = (await db(env, 'GET', 'customers?id=eq.' + uid + '&select=status'))[0];
+  if (!row || row.status !== 'checkout') { const j = (await db(env, 'GET', bySession))[0]; return j ? { id: j.id, already: true } : null; }
+  const card = await savedCard(env, s);
+  if (prepaidNo(card, customer)) { const out = await prepaidOut(env, ctx, uid, customer, card, null); if (out) return out; }
+  // The card on file, so the card page a customer gets later changes the card we hold and charge.
+  await stripe(env, 'POST', 'customers/' + customer, { invoice_settings: { default_payment_method: card.id } });
+  const dogs = Math.min(6, Math.max(1, parseInt(md.dogs, 10) || 1));
+  await db(env, 'POST', 'once_jobs?on_conflict=session', [{ customer_id: uid, dogs, session: s.id }], 'resolution=ignore-duplicates,return=minimal');
+  const c = ((await db(env, 'PATCH', 'customers?id=eq.' + uid + '&status=eq.checkout', { status: 'once', stripe_customer_id: customer, updated_at: nowIso() }, 'return=representation')) || [])[0];
+  const job = (await db(env, 'GET', bySession))[0];
+  if (!c || !job) return job ? { id: job.id, already: true } : null;
+  const last = lastCleanupLine(c.last_cleanup).replace('Plan extra time.', 'Plan extra time for the visit.');
+  // The lead the office works from. The details start the same way as a request with no card, because other tools read them.
+  const details = 'One time cleanup, ' + dogsSay(dogs) + '. ' + money(PRICES.once * 100) + ' an hour. Card saved.' + (last ? ' ' + last : '') + ' Visit texts: ' + (c.texts_visit ? 'yes' : 'no');
+  try {
+    const before = await onceBefore(env, c.phone, c.email);
+    let lead = before && before.id;
+    if (lead) await db(env, 'PATCH', 'leads?id=eq.' + lead, { name: c.name, address: c.address, zip: c.zip, details, updated_at: nowIso() }, 'return=minimal');
+    else lead = ((await db(env, 'POST', 'leads', [{ kind: 'signup_request', name: c.name, email: c.email, phone: c.phone, address: c.address, zip: c.zip, details }], 'return=representation')) || [{}])[0].id;
+    if (lead) await oncePatch(env, job.id, { lead_id: lead });
+  } catch (e) { ctx.waitUntil(logError(env, 'server', '/api/checkout', 'A one time cleanup is booked, but its lead could not be saved. The booking email has everything', clean(e && e.message, 300))); }
+  ctx.waitUntil(mail(env, owner(env), 'One time cleanup booked, card saved: ' + c.name + ', ' + (ZIPS[c.zip] || {}).name, [
+    'Someone booked a one time cleanup on the website and saved a card. Nothing was charged.', '',
+    'Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip, dogsSay(dogs) + ', ' + money(PRICES.once * 100) + ' an hour'].concat(last ? [last] : [], [
+    'Visit texts: ' + (c.texts_visit ? 'yes' : 'no'), '',
+    'To do: text or call them, then set the day, the time and the hours on their card in the Leads tab.',
+    'The day before, the site holds the price on their card. If the card is no good, the visit stays off the route until they fix it.']).join('\n')));
+  const m = brandMail(env, 'You are booked', [hi(c.name),
+    'Thank you for booking a one time cleanup for ' + dogsSay(dogs) + '. Your card is saved. Nothing was charged today.',
+    'Next, we ' + (c.texts_visit ? 'text or call' : 'call or email') + ' you to set your day and tell you the price.',
+    'The day before we come, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took.'], null,
+  ['Need to change something? Call or text 623.309.6104.']);
+  ctx.waitUntil(mail(env, c.email, 'You are booked for a one time cleanup', m.text, m.html));
+  ctx.waitUntil(oncePin(env, c));
+  if (metaOn(env)) ctx.waitUntil(metaEvent(env, 'Lead', 'bk_' + s.id, { email: c.email, city: (ZIPS[c.zip] || {}).city, zip: c.zip, uid: c.id, ip: md.ad_ip, ua: md.ad_ua, fbp: md.ad_fbp, fbc: md.ad_fbc }, { lead_type: 'one_time', content_name: 'once', num_items: dogs }));
+  return { id: job.id };
+}
+// The map pin, so the visit lands in the right place on the route. No service day: they have no plan.
+async function oncePin(env, c) {
+  if (c.lat != null) return;
+  const g = await geocode(c.address, c.zip);
+  if (g) await db(env, 'PATCH', 'customers?id=eq.' + c.id, g, 'return=minimal').catch((e) => console.error('once pin', e));
+}
+
+// The Leads tab: every lead, with its one time cleanup next to it. Without the table the leads still load.
+async function leadList(env) {
+  const leads = await db(env, 'GET', 'leads?select=*&order=created_at.desc&limit=500');
+  let jobs = [];
+  try { jobs = await db(env, 'GET', 'once_jobs?lead_id=not.is.null&select=*,stop:stops(id,day,status,arrived_at,done_at)&order=id.desc&limit=300') || []; } catch (e) { jobs = []; }
+  const of = {};
+  for (const j of jobs) if (!of[j.lead_id]) of[j.lead_id] = j;
+  return { leads: leads.map((l) => (of[l.id] ? Object.assign({ job: of[l.id] }, l) : l)), today: azToday(), onceRate: PRICES.once };
+}
+
+// What the office can do with a one time cleanup: set the day, try the card again, charge it, cancel it.
+async function officeOnce(env, b) {
+  const id = parseInt(b.id, 10);
+  const job = id && (await db(env, 'GET', 'once_jobs?id=eq.' + id + '&select=*,stop:stops(id,day,status)'))[0];
+  if (!job) return fail(404, 'That cleanup was not found.');
+  const c = await onceCustomer(env, job);
+  if (!c) return fail(404, 'Customer not found.');
+  const started = job.stop && ['on_the_way', 'here', 'done'].includes(job.stop.status);
+  if (b.action === 'set') {
+    if (!ONCE_LIVE.includes(job.status)) return fail(400, 'This cleanup is closed.');
+    if (started) return fail(400, 'That visit already started.');
+    if (!isDay(b.day) || b.day < azToday() || b.day > addDays(azToday(), 90)) return fail(400, 'Pick today or a later day.');
+    if (!isTime(b.time)) return fail(400, 'Pick a time.');
+    const hours = onceHours(b.hours);
+    if (!hours) return fail(400, 'Type how many hours you think it takes, like 1.5.');
+    // A new day or a new price is a new hold. The old one is let go and the old visit comes off its route.
+    await onceRelease(env, job);
+    if (job.stop && ['scheduled', 'skipped'].includes(job.stop.status)) await db(env, 'DELETE', 'stops?id=eq.' + job.stop.id + '&status=in.(scheduled,skipped)', null, 'return=minimal');
+    const set = await oncePatch(env, id, { status: 'set', day: b.day, visit_time: b.time, hours, stop_id: null, hold_id: null, hold_cents: null, hold_until: null, hold_error: null });
+    const plan = 'One time cleanup. Planned time: ' + hoursSay(hours) + '.';
+    const notes = (plan + ' ' + String(c.office_notes || '').replace(/One time cleanup\. Planned time: [\d.]+ hours?\.\s*/g, '')).trim().slice(0, 1000);
+    await db(env, 'PATCH', 'customers?id=eq.' + c.id, { office_notes: notes }, 'return=minimal').catch((e) => console.error('once note', e));
+    if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&status=in.(new,contacted)', { status: 'quoted', updated_at: nowIso() }, 'return=minimal').catch(() => {});
+    if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&contacted_at=is.null', { contacted_at: nowIso() }, 'return=minimal').catch(() => {});
+    const m = brandMail(env, 'Your cleanup is set', [hi(c.name),
+      'We come on ' + dateSay(b.day) + ', ' + whenText(b.time) + '.',
+      'We think it will take ' + hoursSay(hours) + '. At ' + money(PRICES.once * 100) + ' an hour, that is ' + money(onceCents(hours)) + '.',
+      (b.day <= addDays(azToday(), 1) ? 'We hold ' : 'The day before, we hold ') + money(onceCents(hours)) + ' on your card. A hold is not a charge. After the visit, you pay for the time it took.'], null,
+    ['Please keep your gate open or send us the code, and keep your dogs inside while we clean.', 'Need another day? Call or text 623.309.6104.']);
+    const told = await mail(env, c.email, 'Your cleanup is set for ' + dateSay(b.day), m.text, m.html);
+    // The visit is tomorrow or today: hold the price now.
+    if (b.day <= addDays(azToday(), 1)) await onceHold(env, set || Object.assign({}, job, { status: 'set', day: b.day, visit_time: b.time, hours }));
+    return ok(Object.assign({ emailed: !!told }, await leadList(env)));
+  }
+  if (b.action === 'hold') {
+    if (!['set', 'failed'].includes(job.status)) return fail(400, 'There is no card hold to try for this one.');
+    if (job.day < azToday()) return fail(400, 'That day has passed. Set a new day first.');
+    await onceHold(env, job, true);
+    return ok(await leadList(env));
+  }
+  if (b.action === 'charge') {
+    const hours = onceHours(b.hours);
+    if (!hours) return fail(400, 'Type how many hours it took, like 1.5.');
+    if (!['set', 'held', 'failed'].includes(job.status)) return fail(400, job.status === 'paid' ? 'This one is paid.' : job.status === 'owed' ? 'This one was charged. The rest is waiting on a new card.' : 'Set the day first.');
+    if (job.day > azToday()) return fail(400, 'That visit has not happened yet.');
+    await onceCharge(env, job, c, hours);
+    return ok(await leadList(env));
+  }
+  if (b.action === 'cancel') {
+    if (!ONCE_LIVE.includes(job.status)) return fail(400, 'This cleanup is closed.');
+    if (started) return fail(400, 'That visit already started. Charge it instead.');
+    await onceRelease(env, job);
+    if (job.stop) await db(env, 'DELETE', 'stops?id=eq.' + job.stop.id + '&status=in.(scheduled,skipped)', null, 'return=minimal');
+    await oncePatch(env, id, { status: 'canceled', stop_id: null });
+    if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id, { status: 'lost', updated_at: nowIso() }, 'return=minimal').catch(() => {});
+    return ok(await leadList(env));
+  }
+  return fail(400, 'Unknown action.');
+}
+// Let a hold go. One that ran out or was used already has nothing to let go.
+async function onceRelease(env, job) {
+  if (!job.hold_id) return;
+  try { await stripe(env, 'POST', 'payment_intents/' + enc(job.hold_id) + '/cancel', {}, 'apw-once-rel-' + job.hold_id); }
+  catch (e) { if (e.status !== 400) throw e; }
+}
+
+const cardWhy = (e) => {
+  const x = (e && e.stripe) || {}, k = x.decline_code || x.code || '';
+  return /insufficient/.test(k) ? 'not enough money on the card' : /expired/.test(k) ? 'the card is expired' : /authentication/.test(k) ? 'the bank wants the customer to approve it' : 'the bank said no';
+};
+// Hold the price on the saved card. A good hold puts the visit on the route. A bad card keeps it off, and the customer
+// gets the link to put in a new one. `again` is the office tapping "Try the card again": it always sends the customer the news.
+async function onceHold(env, job, again) {
+  // Only one caller gets to try: the evening run, the app and Stripe's webhook can all be here at once.
+  const n = (job.hold_tries || 0) + 1;
+  const mine = await oncePatch(env, job.id, { hold_tries: n }, '&status=in.(set,failed)&hold_tries=eq.' + (n - 1));
+  if (!mine) return null;
+  job = Object.assign({}, job, mine);
+  const c = await onceCustomer(env, job);
+  if (!c || !c.stripe_customer_id) return null;
+  const cents = onceCents(job.hours), was = job.status;
+  let pi = null, no = null;
+  try {
+    // A hold from an earlier try whose answer never reached the database is used, so nobody is ever held twice.
+    const had = await stripe(env, 'GET', 'payment_intents', { customer: c.stripe_customer_id, limit: 30 });
+    pi = (had.data || []).find((x) => x.status === 'requires_capture' && x.amount === cents && (x.metadata || {}).once_job === String(job.id)) || null;
+    if (!pi) {
+      const card = idOf(((await stripe(env, 'GET', 'customers/' + enc(c.stripe_customer_id))).invoice_settings || {}).default_payment_method);
+      if (!card) no = 'there is no card on file';
+      else {
+        pi = await stripe(env, 'POST', 'payment_intents', {
+          amount: cents, currency: 'usd', customer: c.stripe_customer_id, payment_method: card, allowed_payment_method_types: ['card'],
+          capture_method: 'manual', confirm: 'true', off_session: 'true',
+          description: 'One time cleanup, ' + dateSay(job.day) + ', ' + hoursSay(job.hours), metadata: { once_job: String(job.id), user_id: c.id }, expand: ['latest_charge']
+        }, 'apw-once-hold-' + job.id + '-' + n);
+        if (pi.status !== 'requires_capture') { no = 'the bank said no'; pi = null; }
+      }
+    }
+  } catch (e) {
+    // 402 is the card saying no. Anything else is Stripe or the network: nothing is told to the customer, the visit stays
+    // off the route, and the next run tries again.
+    if (e.status !== 402) {
+      await logError(env, 'server', 'one time cleanup', 'The card for a one time cleanup could not be checked yet. The visit is not on the route. The site tries again on its own', 'Job ' + job.id + ', ' + job.day + '. ' + clean(e && e.message, 300));
+      return null;
+    }
+    no = cardWhy(e);
+  }
+  const when = dateSay(job.day) + ', ' + whenSay(job.visit_time);
+  const who = 'Name: ' + c.name + '\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip;
+  if (no) {
+    await oncePatch(env, job.id, { status: 'failed', hold_error: no });
+    if (was !== 'failed' || again) {
+      const m = brandMail(env, 'Your card did not go through', [hi(c.name),
+        'We tried to hold ' + money(cents) + ' on your card for your cleanup on ' + dateSay(job.day) + '. It did not go through.',
+        'Tap the button to put in a new card. It takes about one minute, and we try it right away. We cannot come until it goes through.'],
+      { label: 'Update my card', url: await cardLink(env, c.id) }, ['A hold is not a charge. You pay after the visit.', 'Questions? Call or text 623.309.6104.']);
+      const told = await mail(env, c.email, 'Your card did not go through', m.text, m.html);
+      await mail(env, owner(env), 'DO NOT GO: ' + c.name + ', ' + when + '. The card was declined', [
+        'We tried to hold ' + money(cents) + ' for a one time cleanup. It did not go through: ' + no + '.', '',
+        'The visit is NOT on the route. When they put in a new card, the site tries it right away, puts the visit on the route and emails you.',
+        told ? 'We emailed them the link to put in a new card. A text or a call helps too.' : 'The email to them did not send. Text or call them now.', '', who].join('\n'));
+    }
+    return { held: false, why: no };
+  }
+  const until = (((pi.latest_charge || {}).payment_method_details || {}).card || {}).capture_before;
+  await oncePatch(env, job.id, { status: 'held', hold_id: pi.id, hold_cents: pi.amount || cents, held_at: nowIso(), hold_until: until ? new Date(until * 1000).toISOString() : null, hold_error: null });
+  const on = await onceStop(env, job).catch(async (e) => { await logError(env, 'server', 'one time cleanup', 'The card is held, but the visit could not be put on a route. Add it by hand', 'Job ' + job.id + '. ' + clean(e && e.message, 300)); return null; });
+  if (was === 'failed') {
+    const m = brandMail(env, 'Your card went through', [hi(c.name), 'Thank you. Your cleanup is on for ' + dateSay(job.day) + ', ' + whenText(job.visit_time) + '.', 'We hold ' + money(cents) + ' on your card. A hold is not a charge. You pay after the visit.'], null, ['Questions? Call or text 623.309.6104.']);
+    await mail(env, c.email, 'Your card went through. See you ' + dateSay(job.day), m.text, m.html);
+    await mail(env, owner(env), 'GOOD TO GO: ' + c.name + ', ' + when, 'Their new card works. ' + money(cents) + ' is held' + (on ? ' and the visit is on the route.' : ', but the visit is NOT on a route yet. Add it by hand.') + '\n\n' + who);
+  }
+  return { held: true, stop: on };
+}
+// Put a visit with a good hold on that day's route. Run again, it finds the same visit.
+async function onceStop(env, job) {
+  const staff = await defaultScooper(env);
+  if (!staff) throw new Error('no scooper on the team');
+  await db(env, 'POST', 'routes?on_conflict=day,staff_id', [{ day: job.day, staff_id: staff }], 'resolution=ignore-duplicates,return=minimal');
+  const r = (await db(env, 'GET', 'routes?day=eq.' + job.day + '&staff_id=eq.' + staff + '&select=id,status'))[0];
+  const time = (await schedOn(env)) ? { visit_time: job.visit_time } : {};
+  await db(env, 'POST', 'stops?on_conflict=day,customer_id', [Object.assign({ route_id: r.id, customer_id: job.customer_id, day: job.day, position: 9000, code: newCode() }, time)], 'resolution=ignore-duplicates,return=minimal');
+  const st = (await db(env, 'GET', 'stops?day=eq.' + job.day + '&customer_id=eq.' + job.customer_id + '&select=id,status'))[0];
+  if (['skipped', 'cant'].includes(st.status)) await db(env, 'PATCH', 'stops?id=eq.' + st.id, Object.assign({ status: 'scheduled', reason: null, note: null, done_at: null, arrived_at: null, on_way_at: null, code: newCode() }, time), 'return=minimal');
+  await oncePatch(env, job.id, { stop_id: st.id });
+  if (!r.status || r.status === 'planned') await reorderRoute(env, r.id).catch((e) => console.error('once order', e)); else await renumber(env, r.id);
+  return st.id;
+}
+// Hold the price for every one time cleanup that is tomorrow (or today, for one the site could not check yesterday).
+// It runs from 8 in the morning, when anyone opens the crew app or Stripe sends an event, and always in the evening run.
+async function onceHolds(env) {
+  if (!live(env) || new Date(Date.now() - 7 * 3600e3).getUTCHours() < 8) return 0;
+  let jobs;
+  try { jobs = await db(env, 'GET', 'once_jobs?status=eq.set&day=gte.' + azToday() + '&day=lte.' + addDays(azToday(), 1) + '&select=*&order=id&limit=50'); } catch (e) { return 0; }
+  let n = 0;
+  for (const j of jobs || []) { try { if (await onceHold(env, j)) n++; } catch (e) { await logError(env, 'server', 'one time cleanup', 'A card hold failed to run', 'Job ' + j.id + '. ' + clean(e && e.message, 300)).catch(() => {}); } }
+  return n;
+}
+// The customer put in a new card. Try the hold that failed, and the bill they owe, on it right away.
+async function onceNewCard(env, cu, was) {
+  if (!idOf(cu.invoice_settings && cu.invoice_settings.default_payment_method) || !cu.id || !was || !was.invoice_settings) return;
+  let jobs = [];
+  try {
+    const c = (await db(env, 'GET', 'customers?stripe_customer_id=eq.' + enc(cu.id) + '&select=id'))[0];
+    if (c) jobs = await db(env, 'GET', 'once_jobs?customer_id=eq.' + c.id + '&status=in.(failed,owed)&select=*&order=id') || [];
+  } catch (e) { return; }
+  for (const j of jobs) {
+    if (j.status === 'failed' && j.day >= azToday()) await onceHold(env, j);
+    else if (j.status === 'failed') {
+      const c = await onceCustomer(env, j);
+      await oncePatch(env, j.id, { status: 'booked', day: null, visit_time: null, hold_error: null }, '&status=eq.failed');
+      if (c) await mail(env, owner(env), 'New card saved: ' + c.name + '. Pick a new day', 'Their card was declined and the day has passed. They put in a new card now. Set a new day on their card in the Leads tab.\n\nMobile: ' + c.phone + '\nAddress: ' + c.address + ', ' + c.zip);
+    } else if (j.invoice_id) {
+      // The card page may have paid it a moment ago. Stripe never takes the same bill twice.
+      try { await stripe(env, 'POST', 'invoices/' + enc(j.invoice_id) + '/pay', {}, 'apw-newcard-' + j.invoice_id + '-' + idOf(cu.invoice_settings.default_payment_method)); } catch (e) { console.error('once bill with new card', e && e.message); }
+    }
+  }
+}
+
+// After the visit: charge for the hours it took. The hold pays first and what is left of it is let go. Time past the hold
+// goes on a bill to the same card. Every step can be run again: Stripe keeps each one to once.
+async function onceCharge(env, job, c, hours) {
+  // The hours are set by the first tap. A second tap, or a try after an error, goes on with the same number.
+  await oncePatch(env, job.id, { worked: hours, total_cents: onceCents(hours) }, '&total_cents=is.null');
+  job = Object.assign({}, job, (await db(env, 'GET', 'once_jobs?id=eq.' + job.id + '&select=*'))[0]);
+  const total = job.total_cents, cust = c.stripe_customer_id, tag = String(job.id);
+  let got = 0;
+  if (job.hold_id) {
+    let pi = await stripe(env, 'GET', 'payment_intents/' + enc(job.hold_id));
+    if (pi.status === 'requires_capture') {
+      try { pi = await stripe(env, 'POST', 'payment_intents/' + enc(pi.id) + '/capture', { amount_to_capture: Math.min(total, pi.amount_capturable || pi.amount) }, 'apw-once-cap-' + tag); }
+      catch (e) { if (e.status !== 400) throw e; pi = await stripe(env, 'GET', 'payment_intents/' + enc(pi.id)); }
+    }
+    // A hold that ran out reads "canceled": nothing came from it, and the whole price goes on the bill.
+    if (pi.status === 'succeeded') got = pi.amount_received || 0;
+  }
+  let rest = total - got, bill = job.invoice_id || null, why = '';
+  if (rest >= 50) {
+    if (!bill) {
+      await chargeLine(env, cust, 'once_job', tag, rest, 'One time cleanup, ' + hoursSay(job.worked) + ' at ' + money(PRICES.once * 100) + ' an hour' + (got ? ', minus ' + money(got) + ' paid' : ''), 'apw-once-item-' + tag);
+      bill = (await stripe(env, 'POST', 'invoices', { customer: cust, collection_method: 'charge_automatically', auto_advance: 'true', pending_invoice_items_behavior: 'include',
+        description: 'One time cleanup on ' + dateSay(job.day) + '.', metadata: { once_job: tag, user_id: c.id } }, 'apw-once-inv-' + tag)).id;
+      await oncePatch(env, job.id, { invoice_id: bill });
+      await stripe(env, 'POST', 'invoices/' + enc(bill) + '/finalize', {}, 'apw-once-fin-' + tag);
+    }
+    try { await stripe(env, 'POST', 'invoices/' + enc(bill) + '/pay', {}, 'apw-once-pay-' + tag); rest = 0; }
+    catch (e) {
+      const i = await stripe(env, 'GET', 'invoices/' + enc(bill)).catch(() => null);
+      if (i && i.status === 'paid') rest = 0;
+      else if (e.status !== 402) throw e;
+      else why = cardWhy(e);
+    }
+  } else rest = 0; // under 50 cents: Stripe cannot charge it
+  const owed = rest > 0;
+  const moved = await oncePatch(env, job.id, { status: owed ? 'owed' : 'paid', paid_cents: total - rest, paid_at: owed ? null : nowIso() }, '&status=in.(set,held,failed)');
+  if (!moved) return; // another tap told them
+  if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id, { status: 'won', updated_at: nowIso() }, 'return=minimal').catch(() => {});
+  if (!owed) return oncePaidMail(env, c, job, total, got && job.hold_cents > got);
+  // The day the steps for an unpaid bill count from.
+  await stripe(env, 'POST', 'invoices/' + enc(bill), { metadata: { apw_first: azToday() } }).catch((e) => logError(env, 'server', 'one time cleanup', 'An unpaid one time bill could not be marked, so its reminders will not run', bill + '. ' + clean(e && e.message, 200)));
+  const m = brandMail(env, 'Your card did not go through', [hi(c.name),
+    'Thank you for letting us clean your yard. It took ' + hoursSay(job.worked) + ', so the price is ' + money(total) + '.',
+    got ? money(got) + ' went through. ' + money(rest) + ' did not.' : 'We tried your card for ' + money(rest) + '. It did not go through.',
+    'Tap the button to put in a new card. It takes about one minute, and we try it right away.'],
+  { label: 'Update my card', url: await cardLink(env, c.id) }, ['Questions? Call or text 623.309.6104.']);
+  const told = await mail(env, c.email, 'Your card did not go through', m.text, m.html);
+  await mail(env, owner(env), 'OWES ' + money(rest) + ': ' + c.name + ', one time cleanup', [
+    'The cleanup came to ' + money(total) + ' (' + hoursSay(job.worked) + ').' + (got ? ' ' + money(got) + ' was paid from the hold.' : '') + ' The other ' + money(rest) + ' did not go through: ' + why + '.',
+    told ? 'We emailed them the link to put in a new card. The bill is paid on its own when they do.' : 'The email to them did not send. Text or call them now.', '',
+    'Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip].join('\n'));
+}
+async function oncePaidMail(env, c, job, total, rest) {
+  const m = brandMail(env, 'Thank you. You are all paid', [hi(c.name),
+    'We charged your card ' + money(total) + ' for your one time cleanup: ' + hoursSay(job.worked) + ' at ' + money(PRICES.once * 100) + ' an hour.',
+    rest ? 'We let go of the rest of the hold. Your bank can take a few days to show it.' : ''],
+  { label: 'See our plans', url: 'https://' + siteHost(env) + '/book/' }, ['Want us to keep it clean? Pick a plan any time.', 'Questions? Call or text 623.309.6104.']);
+  await mail(env, c.email, 'Thank you. You paid ' + money(total), m.text, m.html);
+}
+// An unpaid one time bill got paid (the card page, a new card, or Stripe's own next try).
+async function oncePaid(env, inv) {
+  const id = parseInt((inv.metadata || {}).once_job, 10);
+  if (!id) return;
+  const job = await oncePatch(env, id, { status: 'paid', paid_at: nowIso() }, '&status=eq.owed');
+  if (!job) return;
+  await oncePatch(env, id, { paid_cents: job.total_cents });
+  const c = await onceCustomer(env, job);
+  if (!c) return;
+  await oncePaidMail(env, c, job, job.total_cents, false);
+  await mail(env, owner(env), 'Paid: ' + c.name + ', one time cleanup', 'They paid the ' + money(inv.amount_paid || 0) + ' they owed. The cleanup is paid in full: ' + money(job.total_cents) + '.');
+}
+
+const onceTook = (st) => { const n = st && st.arrived_at && st.done_at ? Math.round((Date.parse(st.done_at) - Date.parse(st.arrived_at)) / 60000) : 0; return n >= 5 ? ' The crew app shows ' + (n >= 60 ? hoursSay(Math.floor(n / 60)) + ' ' : '') + (n % 60) + ' minutes at the house.' : ''; };
+// The scooper finished a one time cleanup: the office types the hours and charges the card.
+async function onceDone(env, stopId) {
+  try {
+    const j = (await db(env, 'GET', 'once_jobs?stop_id=eq.' + stopId + '&status=eq.held&select=*,stop:stops(arrived_at,done_at)'))[0];
+    if (j) await onceToCharge(env, j);
+  } catch (e) { console.error('once done', e && e.message); }
+}
+async function onceToCharge(env, j) {
+  // One email a day for one job, whoever asks.
+  if (!(await oncePatch(env, j.id, { told_on: azToday() }, '&status=eq.held&or=(told_on.is.null,told_on.lt.' + azToday() + ')'))) return;
+  const c = await onceCustomer(env, j);
+  if (!c) return;
+  await mail(env, owner(env), 'CHARGE THIS ONE: ' + c.name + ', one time cleanup', 'The cleanup is done and ' + money(j.hold_cents || 0) + ' is held on the card. Nothing is charged until you do it.' + onceTook(j.stop) +
+    '\n\nTo do: open Leads in the office app, find ' + c.name + ', tap Charge and type the hours.' + (j.hold_until ? '\nDo it before ' + leadWhen(j.hold_until) + '. After that the hold is gone.' : ''));
+}
+// Every evening: a cleanup that was done and never charged.
+async function onceRemind(env) {
+  try {
+    const jobs = await db(env, 'GET', 'once_jobs?status=eq.held&day=lt.' + azToday() + '&select=*,stop:stops(status,arrived_at,done_at)&limit=50');
+    for (const j of jobs || []) if (j.stop && j.stop.status === 'done') await onceToCharge(env, j);
+  } catch (e) { console.error('once remind', e && e.message); }
 }
 
 // A community quote asked for on the website (Joe, Nov 19, 2026, after going through the DoodyCalls sign up: "I like
@@ -2314,6 +2777,8 @@ async function desk(path, request, env, ctx) {
   env = await withSettings(env);
   const b = m === 'POST' ? (await body(request)) || {} : {};
   const q = new URL(request.url).searchParams;
+  // The first person to open the app each morning also starts the card holds for tomorrow's one time cleanups (onceHolds).
+  if (ctx && ctx.waitUntil && !hitLimit('onceholds', 1, 600e3)) ctx.waitUntil(onceHolds(env));
   if (path === '/api/staff/me' && m === 'GET') return ok({ staff: { id: s.id, name: s.name, role: s.role, email: s.email, scoops: runsRoute(s) } });
 
   // Crew: any signed in staff member, on their own route for today.
@@ -2349,7 +2814,8 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/customer' && m === 'POST') return officeCustomerSave(env, b, s);
   if (path === '/api/office/photo' && m === 'GET') return officePhoto(env, q.get('stop'));
   if (path === '/api/office/photo' && m === 'POST') return officePhotoUpload(env, b);
-  if (path === '/api/office/leads' && m === 'GET') return ok({ leads: await db(env, 'GET', 'leads?select=*&order=created_at.desc&limit=500') });
+  if (path === '/api/office/leads' && m === 'GET') return ok(await leadList(env));
+  if (path === '/api/office/once' && m === 'POST') return officeOnce(env, b);
   if (path === '/api/office/lead' && m === 'POST') return officeLead(env, b);
   if (path === '/api/office/texts' && m === 'GET') return officeTexts(env);
   if (path === '/api/office/text' && m === 'POST') return markText(s, env, b, false);
@@ -3457,6 +3923,7 @@ async function finishStop(env, st, at) {
   if (st.day === azToday()) await doneNotice(env, Object.assign({}, st, { photo_path: 'saved' })).catch((e) => console.error('done notice', e));
   else await doneMail(env, st.customer, st.code).catch(() => false);
   if (st.day === azToday() && st.status !== 'cant') await reviewAsk(env, st);
+  await onceDone(env, st.id);
   if (st.route && st.route.status === 'live') await advance(env, st.route.id);
 }
 async function crewDone(s, env, b) {
@@ -3473,6 +3940,7 @@ async function crewDone(s, env, b) {
   await doneNotice(env, st).catch((e) => console.error('done notice', e));
   if (st.photo_path) await confirmPin(env, st.id); // a visit with its gate photo is proof the worker was at the house
   if (st.photo_path) await reviewAsk(env, st);
+  await onceDone(env, st.id);
   await advance(env, st.route.id);
   return crewToday(s, env);
 }
@@ -4867,7 +5335,7 @@ async function officeLead(env, b) {
     // It is written once and never moved, so a later note or status cannot make a slow call look fast.
     if (b.status && b.status !== 'new') await db(env, 'PATCH', 'leads?id=eq.' + parseInt(b.id, 10) + '&contacted_at=is.null', { contacted_at: now }, 'return=minimal');
   }
-  return ok({ leads: await db(env, 'GET', 'leads?select=*&order=created_at.desc&limit=500') });
+  return ok(await leadList(env));
 }
 // The Texts screen: what is waiting for a person, and the log of everything that went out or came in.
 async function officeTexts(env) {
@@ -4925,6 +5393,8 @@ async function nightBefore(env, date, cron) { return ok(await nightRun(env, date
 async function nightRun(env, date, cron) {
   env = await withSettings(env);
   const day = date || addDays(azToday(), 1);
+  // Tomorrow's one time cleanups: the card is held first. One with a good hold goes on the route below. One with a bad card does not.
+  if (day === addDays(azToday(), 1)) { await onceHolds(env); await onceRemind(env); }
   const plan = await planDay(env, day);
   const stops = await db(env, 'GET', 'stops?day=eq.' + day + '&status=eq.scheduled&select=id,day,code,route_id,position,customer:customers(id,name,email,phone,texts_visit,lat,lng)&order=route_id,position,id');
   const times = await timesOf(env, stops), ids = stops.map((x) => x.id);
