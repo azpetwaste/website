@@ -80,6 +80,10 @@
   "screen": "s18.png"
  },
  {
+  "title": "Card did not work?",
+  "screen": "s21.png"
+ },
+ {
   "title": "Everything else is in More",
   "screen": "s19.png"
  },

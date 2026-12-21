@@ -289,6 +289,44 @@ head('The rest does not go through: they owe it');
   ok('and signed in they can book again', (await jobs('where customer_id = \'' + j0.customer_id + '\'')).length === 2, r.d);
 }
 
+head('The card page: what they owe, a hold that failed, and a booking that stopped at the card');
+{ setClock('2027-01-05T21:00:00Z');
+  const keyIn = (x) => (/\/pay\/\?k=([\w.-]+)/.exec(x.text + ' ' + x.html) || [])[1];
+  // What Stripe sends after the card page is done: the new card on file, and the finished card form.
+  const after = async (sid, was) => { const c = S.cs[sid].customer;
+    await hook({ type: 'customer.updated', data: { object: { id: c, object: 'customer', invoice_settings: S.cus[c].invoice_settings }, previous_attributes: { invoice_settings: { default_payment_method: was } } } });
+    await hook({ type: 'checkout.session.completed', data: { object: Object.assign({}, S.cs[sid], { form: undefined }) } }); };
+  const cardIn = async (k, kind = 'good') => { S.nextCard = kind; const p = await call('/api/pay', 'POST', { k }); S.nextCard = 'good'; return p; };
+  const done = async (k, sid) => { S.cs[sid].status = 'complete'; return call('/api/pay/done', 'POST', { k, session: sid }); };
+
+  const j0 = await book(20, 'holdonly'); await office({ id: j0.id, action: 'set', day: '2027-01-06', time: '08:00', hours: 1 });
+  setClock('2027-01-06T20:00:00Z'); mails.length = 0;
+  await office({ id: j0.id, action: 'charge', hours: 2 });
+  const k = keyIn(got(/^Your card did not go through$/)[0]), cus = await cusOf(j0), was = S.cus[cus].invoice_settings.default_payment_method;
+  mails.length = 0; let p = await cardIn(k, 'no'), d = await done(k, p.d.session);
+  ok('the page asks for what is owed and nothing else', p.status === 200 && p.d.state === 'due' && p.d.kind === 'once' && p.d.due === '$30', p.d);
+  ok('a card the bank says no to: the page says so, and it is still owed', d.d.saved === true && !d.d.paid && d.d.left === '$30' && !!d.d.why && (await jobOf(j0.id)).status === 'owed', d.d);
+  await after(p.d.session, was); mails.length = 0;
+  p = await cardIn(k); d = await done(k, p.d.session); await after(p.d.session, was);
+  const bill = S.inv[(await jobOf(j0.id)).invoice_id];
+  await hook({ type: 'invoice.paid', data: { object: Object.assign({}, bill, { lines: undefined }) } });
+  ok('a good card pays it once, with the page and Stripe both asking', d.d.paid === '$30' && !d.d.left && bill.status === 'paid' && money(cus) === 2 * RATE && (await jobOf(j0.id)).status === 'paid', [d.d, bill]);
+  ok('one thank you to the customer and one "Paid" to the office, not two', got(/^Paid: Pat Test 20/).length === 1 && got(/^Thank you\. You paid \$60$/).length === 1 && mails.length === 2, subjects());
+
+  const h0 = await book(21, 'no'); mails.length = 0; await office({ id: h0.id, action: 'set', day: '2027-01-07', time: '08:00', hours: 1 });
+  const hk = keyIn(got(/^Your card did not go through$/)[0]), hwas = S.cus[await cusOf(h0)].invoice_settings.default_payment_method;
+  ok('a hold that failed: the visit is off and they have the link', (await jobOf(h0.id)).status === 'failed' && !!hk, subjects());
+  p = await cardIn(hk); d = await done(hk, p.d.session); await after(p.d.session, hwas);
+  ok('nothing is charged on the page, the hold is tried on the new card and the visit is on', p.d.state === 'card' && p.d.kind === 'once' && d.d.saved === true && !d.d.paid && (await jobOf(h0.id)).status === 'held' && money(await cusOf(h0)) === 0 && got(/^GOOD TO GO: Pat Test 21/).length === 1, [p.d, d.d, subjects()]);
+
+  await call('/api/checkout', 'POST', person(22)); const id = (await db.query("select id from customers where email = 'pat22@example.com'")).rows[0].id;
+  const ck = keyIn({ text: (await call('/api/office/customer?id=' + id, 'GET', null, owner)).d.cardLink, html: '' });
+  p = await cardIn(ck);
+  ok('a booking that stopped at the card: the link opens the same card form, with nothing to pay', p.d.state === 'signup' && p.d.kind === 'once' && p.d.plan === 'One time cleanup, 3 dogs' && p.d.line === '$0 today. You pay after the visit, ' + usd(RATE) + ' an hour.', p.d);
+  mails.length = 0; await finish(p.d.session);
+  ok('and it books the cleanup once', (await jobs("where customer_id = '" + id + "'")).length === 1 && got(/^You are booked for a one time cleanup$/).length === 1, subjects());
+}
+
 head('A hold that ran out before the office charged');
 { setClock('2027-01-06T17:00:00Z'); const j0 = await book(6); await office({ id: j0.id, action: 'set', day: '2027-01-07', time: '08:00', hours: 1.5 });
   const pi = S.pi[(await jobOf(j0.id)).hold_id];

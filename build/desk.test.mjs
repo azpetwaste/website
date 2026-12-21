@@ -1050,6 +1050,16 @@ console.log('\nNov 18, 2026: an owner who scoops, how fast a lead was reached, a
   // Money: names behind the numbers.
   const mm = await call('/api/office/money', 'GET', null, owner);
   ok('Money lists who is in a free month and who stopped at the card step', Array.isArray(mm.d.freeMonth.list) && mm.d.freeMonth.list.length === mm.d.freeMonth.count && Array.isArray(mm.d.startedList) && mm.d.startedList.length === mm.d.started, mm.d);
+  // When a bill is not paid (Joe, Dec 21, 2026): the owner sends the emails to themselves, and only then can turn it on.
+  const late = (b, who) => call('/api/office/late', 'POST', b, who || owner), hadKey = env.RESEND_API_KEY;
+  ok('the day 3, 7 and 14 steps start switched off', mm.d.late.on === false && mm.d.late.testedAt === null, mm.d.late);
+  ok('they cannot be turned on before the owner has seen the emails', (await late({ on: true })).status === 409);
+  ok('a scooper cannot touch the switch', (await late({ on: true }, mt)).status === 403 && (await late({ test: true }, mt)).status === 403);
+  env.RESEND_API_KEY = 're_test'; const had = mailBodies.length;
+  const lt = await late({ test: true }), mine = mailBodies.slice(had).map((x) => JSON.parse(x));
+  ok('"Send the emails to me" sends every one of them to the owner and nobody else', lt.status === 200 && !!lt.d.testedAt && mine.length === 5 && new Set(mine.map((m) => m.to.join())).size === 1 && mine.every((m) => /^Test: /.test(m.subject)) && !(await db.query("select 1 from messages where kind = 'card_failed'")).rows.length, mine.map((m) => [m.to, m.subject]));
+  ok('then they can be turned on and off, and the Money screen says which', (await late({ on: true })).d.on === true && (await call('/api/office/money', 'GET', null, owner)).d.late.on === true && (await late({ on: false })).d.on === false && (await late({})).status === 400);
+  env.RESEND_API_KEY = hadKey;
 }
 
 

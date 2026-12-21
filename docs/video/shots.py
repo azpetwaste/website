@@ -122,6 +122,12 @@ async def main():
         await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
+        # 21 the office: a customer's card did not work, Copy card link (Joe, Dec 21, 2026)
+        pg = await page(ctx, '/crew/?demo&auto')
+        await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("[...document.querySelectorAll('li')].find(x => /Past due/i.test(x.innerText)).click()"); await pg.wait_for_selector('#cl_copy')
+        await shot(21, 700, ring='#cl_copy')
+        await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
         pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)

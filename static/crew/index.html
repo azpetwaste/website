@@ -749,7 +749,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
   function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
-  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
+  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, cardLink: c.status === 'canceled' ? '' : location.origin + '/pay/?demo=' + (c.status === 'past_due' ? 'due' : c.status === 'checkout' ? 'signup' : 'card'), monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
     await new Promise(function (r) { setTimeout(r, 120); });
@@ -865,7 +865,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     }
     if (p === '/api/office/areas') return { areas: D.areas };
     if (p === '/api/office/area') { D.areas.forEach(function (a) { if (a.area === b.area) a.day = b.day === '' ? null : +b.day; }); return { areas: D.areas }; }
-    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }] }; }
+    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }], late: D.late || { on: false, testedAt: null } }; }
+    if (p === '/api/office/late') { D.late = Object.assign({ on: false, testedAt: null }, D.late, b.test ? { testedAt: new Date().toISOString() } : { on: !!b.on }); return D.late; }
     if (p === '/api/office/health/clear') { D.cleared = new Date().toISOString(); p = '/api/office/health'; }
     if (p === '/api/office/health') return { cleared: D.cleared || null, checks: { desk: true, booking: true, map: true, texts: false, signLock: true, botCheck: true }, liveRoutes: D.route.status === 'live' ? 1 : 0, lastPing: D.ping, queuedTexts: queued().length, errorsLastHour: 0, errors: [] };
     return {};
@@ -1999,6 +2000,18 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     if (w.sample) out += '<p style="color:var(--mute);font-size:15px;margin-top:14px">Sample only. Nothing is saved. Sign in at /crew to plan your real customers.</p>';
     return out;
   }
+  // What happens when nobody pays (Joe, Dec 21, 2026). The owner sends the emails to themselves first, then turns it on.
+  function lateBlock(l) {
+    var row = function (d, t) { return '<li style="grid-template-columns:84px 1fr;align-items:start"><div class="a">' + d + '</div><div style="font-size:16px;line-height:1.45">' + t + '</div></li>'; };
+    return '<div class="panel" style="max-width:760px"><span class="lbl">When a bill is not paid</span><p style="margin:8px 0 0"><span class="tag ' + (l.on ? 'ok' : 'dim') + '">' + (l.on ? 'On' : 'Off') + '</span></p>' +
+      '<ul class="list" style="margin-top:10px;border-top:1px solid var(--line)">' +
+      row('Same day', 'Visits stop. They get an email with their card link. A text waits in Texts. This is always on.') +
+      row('Day 3', 'A reminder by email. A text waits in Texts.') +
+      row('Day 7', 'You get an email to call them.') +
+      row('Day 14', 'Their plan ends and they get a final notice. If we did work they did not pay for, they cannot book again until they pay.') + '</ul>' +
+      (S.role === 'owner' ? '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:12px 0 0">' + (l.on ? 'Days 3, 7 and 14 run on their own each evening.' : l.testedAt ? 'You got the test emails on ' + h(new Date(l.testedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '. Turn it on when they look right.' : 'Send the emails to yourself first. Then you can turn it on.') + '</p>' +
+        '<div class="grid2" style="margin-top:10px"><button class="btn' + (l.on || l.testedAt ? ' ghost' : '') + '" data-o="latetest">Send the emails to me</button>' + (l.on ? '<button class="btn ghost" data-o="lateoff">Turn it off</button>' : l.testedAt ? '<button class="btn" data-o="lateon">Turn it on</button>' : '') + '</div>' : '') + '</div>';
+  }
   function officeMoney(m) {
     var out = phead('Money', 'What comes in each month, and who needs a call.');
     if (!m) return out + '<p class="empty">Loading…</p>';
@@ -2011,11 +2024,11 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       block('Card did not go through', String(pd), pd ? 'Call them. Stripe keeps trying the card on its own. They are off new routes until it goes through.' : 'No card problems.', names(m.pastDue, false), pd > 0) +
       block('Started sign up, did not finish', String(m.started), m.started ? 'They typed their name and stopped at the card step. Nothing was charged. A call can save the sale.' : 'Nobody is stuck at the card step.', names(m.startedList, false)) +
       (m.paused ? block('Paused', String(m.paused), 'No bill goes out while a customer is paused.') : '') +
-      '</div><p style="color:var(--mute);font-size:15.5px;margin-top:18px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
+      '</div>' + (m.late ? lateBlock(m.late) : '') + '<p style="color:var(--mute);font-size:15.5px;margin-top:18px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
     return out;
   }
   // The Health list in plain words. The server saves what happened. This says where, what it means and who fixes it.
-  var WHERE = { '/api/checkout': 'Sign up, card step', '/api/checkout/done': 'Sign up, last step', '/api/address': 'Sign up, address box', '/api/address/pick': 'Sign up, address box', '/api/stripe-webhook': 'Stripe to the site', '/api/meta/leadgen': 'Facebook and Instagram leads', '/api/card': 'Fix my card link', '/api/crew/photo': 'Gate photo' };
+  var WHERE = { '/api/checkout': 'Sign up, card step', '/api/checkout/done': 'Sign up, last step', '/api/address': 'Sign up, address box', '/api/address/pick': 'Sign up, address box', '/api/stripe-webhook': 'Stripe to the site', '/api/meta/leadgen': 'Facebook and Instagram leads', '/api/card': 'Card page', '/api/pay': 'Card page', '/api/pay/done': 'Card page', '/api/pay/link': 'Card page', '/pay/': 'Card page', '/api/crew/photo': 'Gate photo' };
   function plainErr(e) {
     var m = e.message || '';
     if (/A text did not send/i.test(m)) return ['look', 'A text to a customer did not go through.', 'Open the Texts tab. The text is in the list with the reason. If it was a gate photo text, the photo went by email.'];
@@ -2077,6 +2090,16 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     return 'Saved. ' + (how ? who + ' was told ' + (t.say || 'their day and time') + ' by ' + how + '.' : who + ' was not told: no email went out.') + (t.text === 'queued' ? ' The text is waiting in the Texts tab.' : t.text === 'night' ? ' Their visit is tomorrow, so they get one text: the night before text.' : '');
   }
   function isoPlus(n) { var d = new Date(Date.now() - 7 * 3600e3 + n * 864e5); return d.toISOString().slice(0, 10); }
+  // The card link (Joe, Dec 21, 2026): one page where the customer puts in a new card. What it does depends on where they are.
+  function cardLinkLine(c) {
+    return c.status === 'past_due' ? 'Their card did not work. Send this link. They put in a new card, Stripe saves it, and the unpaid bill is charged right away.'
+      : c.status === 'checkout' ? 'They stopped at the card step. This link opens it again with their plan filled in. They pay and they are booked.'
+        : 'For a new card. Stripe saves it for next time. If a bill is not paid, it is charged right away.';
+  }
+  function cardLinkText(c, link) {
+    var n = String(c.name || '').trim().split(/\s+/)[0];
+    return (n ? 'Hi ' + n + ', this' : 'Hi, this') + ' is Arizona Pet Waste. ' + (c.status === 'past_due' ? 'Your card did not go through. Put in a new card here and you are all set: ' : c.status === 'checkout' ? 'You can finish your sign up here: ' : 'Put in your new card here: ') + link;
+  }
   function pauseLine(c) {
     var today = isoPlus(0);
     if (c.pause_from && c.pause_from > today) return 'Pause starts ' + dayLabel(c.pause_from) + (c.pause_until ? ' and runs through ' + dayLabel(c.pause_until) : '') + '.';
@@ -2117,6 +2140,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       '<br><span style="color:var(--mute);font-size:15.5px">My Yard: ' + h(yardLine(S.sel.yard)) + '</span>' +
       (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:15.5px">Open in Stripe ›</a>' : '') + '</p>' +
       (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:440px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
+      (S.sel.cardLink ? '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Card link</span><p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 10px">' + h(cardLinkLine(c)) + ' No sign in. The link works for 30 days.</p>' +
+        '<div class="grid2"><button class="btn' + (c.status === 'past_due' ? '' : ' ghost') + '" id="cl_copy">Copy card link</button>' + (c.phone ? '<a class="btn ghost" id="cl_text" href="' + h(sms(c.phone, cardLinkText(c, S.sel.cardLink))) + '">Text it to them</a>' : '') + '</div>' : '') +
       '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Schedule</span>' +
       '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'Pick the day, then Morning or Afternoon, then Save. The customer is told that window, not a clock time. An exact time is told with 30 minutes each side. The Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
       '<div class="grid2"><label class="fl"><span class="lbl">Service day</span>' + daySel('f_sd', c.service_day) + '</label>' +
@@ -2183,6 +2208,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
         try { var r = await api('POST', '/api/office/customer/night', { id: c.id }); S.sel = r; drawCustomer(); toast(r.night.state === 'sent' ? 'Sent for ' + r.night.dayName + (r.night.linkOpens ? '' : '. The truck link opens the day before the visit') : 'Not sent. Look at the Texts tab.'); } catch (e) { toast(e.message); }
       });
     };
+    var cc = el.querySelector('#cl_copy');
+    if (cc) cc.onclick = async function () { try { await navigator.clipboard.writeText(S.sel.cardLink); toast('Link copied'); } catch (e) { sheetForm('Copy this link', [{ id: 'l', label: 'Link', value: S.sel.cardLink, readonly: true }]); } };
     var rw = el.querySelector('#rewel');
     if (rw) rw.onclick = function () { sure('Send the welcome email again?', 'It goes to ' + c.email + ' with a new My Yard link that works for 7 days.', 'Send email', async function () { try { S.sel = await api('POST', '/api/office/customer/welcome', { id: c.id }); toast('Welcome email sent'); drawCustomer(); } catch (e) { toast(e.message); } }); };
     el.querySelectorAll('[data-again]').forEach(function (bt) { bt.onclick = function () { sure('Send this text to ' + (c.name || 'the customer') + '?', 'It goes to ' + phone(c.phone) + ' right away.', 'Send text', async function () { try { await api('POST', '/api/office/text/send', { id: bt.dataset.again }); toast('Text sent'); } catch (e) { toast(e.message); } openCustomer(c.id); }); }; });
@@ -2287,6 +2314,12 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
           if (o === 'clearhealth') {
             b.disabled = false;
             return sheetAsk('Clear the list?', 'Nothing is deleted. The list starts fresh from now, so you only see what goes wrong after this.', 'Clear the list', async function () { try { S.data.health = await api('POST', '/api/office/health/clear', {}); toast('Cleared'); render(); } catch (e) { toast(e.message); } }, 'Keep it');
+          }
+          if (o === 'latetest') { S.data.money.late = await api('POST', '/api/office/late', { test: true }); toast('Sent. Look in your email.'); render(); }
+          if (o === 'lateoff') { S.data.money.late = await api('POST', '/api/office/late', { on: false }); toast('Off'); render(); }
+          if (o === 'lateon') {
+            b.disabled = false;
+            return sheetAsk('Turn it on?', 'From this evening on, customers who do not pay get the reminder and the final notice, and plans end on day 14.', 'Turn it on', async function () { try { S.data.money.late = await api('POST', '/api/office/late', { on: true }); toast('On'); render(); } catch (e) { toast(e.message); } }, 'Not yet');
           }
           if (o === 'addlead') {
             b.disabled = false;
