@@ -306,7 +306,8 @@
     if (!root.classList.contains('book-open')) {
       APW._back = document.activeElement;
       root.classList.add('book-open');
-      try { history.pushState({ apwBook: 1 }, ''); APW._pushed = true; } catch (e) { APW._pushed = false; }
+      deep = 0;
+      try { history.pushState({ apwBook: 1, n: 0 }, ''); APW._pushed = true; } catch (e) { APW._pushed = false; }
     }
     setTimeout(function () {
       var h = dock.querySelector('.bh1');
@@ -319,13 +320,34 @@
     APW._back = null;
     if (el && el.focus && document.contains(el)) { try { el.focus({ preventScroll: true }); } catch (e) { } }
   }
+  // The Back button of the phone (or a swipe) goes one screen back inside sign up. Before this it closed the whole form,
+  // or left the site from /book/, with the form half filled in. Each screen forward adds one history entry that holds how
+  // many screens deep it is (`n`), so a page that is loaded again still knows. The Back arrow in the form uses the same road.
+  var deep = 0;
+  try { deep = (history.state && history.state.apwBook && history.state.n) || 0; } catch (e) { }
+  APW.bookStep = function () {
+    try { history.pushState({ apwBook: 1, n: deep + 1 }, ''); deep++; } catch (e) { }
+  };
+  APW.bookBack = function (b) { if (deep > 0) history.back(); else b.goBack(); };
   APW.closeBook = function () {
     if (!root.classList.contains('book-open')) return;
+    var n = deep;
+    deep = 0;
     closed();
-    if (APW._pushed) { APW._pushed = false; history.back(); }
+    if (APW._pushed) { APW._pushed = false; history.go(-(n + 1)); }
   };
-  window.addEventListener('popstate', function () {
-    if (root.classList.contains('book-open')) { APW._pushed = false; closed(); }
+  window.addEventListener('popstate', function (e) {
+    var open = root.classList.contains('book-open'), b = APW.book, was = deep;
+    if (!open && !(b && b === APW.page)) return;
+    deep = (e.state && e.state.apwBook && e.state.n) || 0;
+    // was 0: this Back leaves the form's first screen. The sheet closes. The page /book/ is left by the browser itself.
+    if (was > deep && b.canGoBack()) { b.goBack(); return; }
+    if (deep > was) return; // the Forward button: nothing to do, the form moves on when it is filled in
+    // Booked (or nothing to go back to): close the sheet, or leave the page, and take the used up entries along.
+    var left = deep;
+    deep = 0;
+    if (open) { APW._pushed = false; closed(); if (was > 0) history.go(-(left + 1)); }
+    else if (was > 0) history.go(-(left + 1));
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && root.classList.contains('book-open')) APW.closeBook();

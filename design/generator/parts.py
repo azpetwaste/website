@@ -452,6 +452,8 @@ def price_lines():
         same = t[0] == t[1] and all(t[i] - t[i - 1] == step for i in range(2, 6))
         out.append('<strong>%s:</strong> ' % name + ('1 or 2 dogs %s a month. Each dog after two adds %s a month.' % (usd(t[1]), usd(step)) if same
                                                     else ' '.join('%d %s %s a month.' % (i + 1, 'dog' if i == 0 else 'dogs', usd(n)) for i, n in enumerate(t))))
+    # The page says "every price", so the one extra charge is on it too, with the server's number (OVERDUE_FEE).
+    out.append('<strong>Overdue yard:</strong> Over a month with no cleanup, or not sure? Your first bill has a one time %s fee for the extra time.' % usd(OVERDUE_FEE))
     return out
 
 
