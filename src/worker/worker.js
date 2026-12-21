@@ -123,7 +123,7 @@ export default {
     // Nobody needs to send more than this. A sign up form is a few hundred bytes. Only a gate photo is big.
     if (Number(request.headers.get('content-length') || 0) > maxBody(url.pathname)) return fail(413, 'That is too much to send at once.');
     try {
-      const res = await route(url.pathname, request, env, ctx);
+      const res = await route(url.pathname, request, Object.assign({}, env, { REQS: { n: 0 } }), ctx);
       res.headers.set('cache-control', 'no-store');
       res.headers.set('x-content-type-options', 'nosniff');
       return res;
@@ -241,8 +241,16 @@ function sbHeaders(key, extra) {
   if (String(key).startsWith('eyJ')) h.authorization = 'Bearer ' + key; // legacy JWT keys; new sb_ keys go in apikey only
   return h;
 }
+// Cloudflare's free plan lets one call to this server make 50 requests of its own (database, email, texts, maps). The
+// 51st throws, and so does every one after it, the one that would save what happened too. On December 14 and 20, 2026
+// the evening run hit that on its fifth text: the row stayed "sending" and the next customer waited an hour. So the
+// requests are counted (`REQS`, made fresh for each call in `fetch` above) and a loop that sends asks `room` first.
+// REQ_MAX (optional, in Cloudflare) raises it if the account ever moves to the paid plan.
+const REQ_MAX = 50;
+const room = (env, n) => !env.REQS || env.REQS.n + n <= (parseInt(env.REQ_MAX, 10) || REQ_MAX);
+function out(env, u, init) { if (env.REQS) env.REQS.n++; return fetch(u, init); }
 async function db(env, method, pathq, data, prefer) {
-  const r = await fetch(base(env) + '/rest/v1/' + pathq, {
+  const r = await out(env, base(env) + '/rest/v1/' + pathq, {
     method, headers: sbHeaders(env.SUPABASE_SERVICE_ROLE_KEY, prefer ? { prefer } : null), body: data ? JSON.stringify(data) : undefined
   });
   const text = await r.text();
@@ -256,7 +264,7 @@ async function signedIn(request, env) {
   // Staff and customers only ever sign in with a code sent to their email. A sign in that came from a password is
   // never one of ours, so it is refused here for every page. See passwordSession.
   if (passwordSession(token)) return null;
-  const r = await fetch(base(env) + '/auth/v1/user', { headers: { apikey: env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + token } });
+  const r = await out(env, base(env) + '/auth/v1/user', { headers: { apikey: env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + token } });
   if (!r.ok) return null;
   const u = await r.json();
   return u && u.id && u.email ? { id: u.id, email: String(u.email).toLowerCase() } : null;
@@ -439,7 +447,7 @@ async function stripe(env, method, path, params, idem) {
   const headers = { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'stripe-version': STRIPE_VERSION };
   if (method !== 'GET') headers['content-type'] = 'application/x-www-form-urlencoded';
   if (idem) headers['idempotency-key'] = idem;
-  const r = await fetch(url, { method, headers, body: method !== 'GET' ? q : undefined });
+  const r = await out(env, url, { method, headers, body: method !== 'GET' ? q : undefined });
   const data = await r.json();
   if (!r.ok) {
     const e = new Error('stripe ' + r.status + ' ' + ((data.error && data.error.message) || ''));
@@ -570,7 +578,7 @@ async function mail(env, to, subject, text, html, replyTo) {
   if (!env.RESEND_API_KEY || !to) return false;
   const from = env.MAIL_FROM || 'Arizona Pet Waste <info@arizonapetwaste.com>';
   try {
-    const r = await fetch('https://api.resend.com/emails', {
+    const r = await out(env, 'https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
       body: JSON.stringify(Object.assign({ from, to: Array.isArray(to) ? to : [to], subject, text, reply_to: replyTo || env.NOTIFY_EMAIL || 'info@arizonapetwaste.com' }, html ? { html } : {}))
@@ -3426,7 +3434,7 @@ async function sendText(env, msg, by, force) {
   if (to.length !== 10) { code = 21211; err = twilioWhy(21211); }
   else {
     try {
-      const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + enc(env.TWILIO_ACCOUNT_SID) + '/Messages.json', {
+      const r = await out(env, 'https://api.twilio.com/2010-04-01/Accounts/' + enc(env.TWILIO_ACCOUNT_SID) + '/Messages.json', {
         method: 'POST',
         headers: { authorization: 'Basic ' + btoa(env.TWILIO_ACCOUNT_SID + ':' + env.TWILIO_AUTH_TOKEN), 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ To: '+1' + to, MessagingServiceSid: env.TWILIO_MESSAGING_SERVICE_SID, Body: msg.body, StatusCallback: 'https://' + siteHost(env) + '/api/twilio/status' }).toString()
@@ -3541,7 +3549,7 @@ async function dayTexts(env, list) {
   }
   let made = [], sent = 0;
   for (let i = 0; i < rows.length; i += 200) made = made.concat(await db(env, 'POST', 'messages', rows.slice(i, i + 200), 'return=representation') || []);
-  for (const msg of made.slice(0, DAY_TEXTS_NOW)) { try { if (await sendText(env, msg) === 'sent') sent++; } catch (e) { console.error('day text', e); } }
+  for (const msg of made.slice(0, DAY_TEXTS_NOW)) { if (!room(env, 5 + NIGHT_TAIL)) break; try { if (await sendText(env, msg) === 'sent') sent++; } catch (e) { console.error('day text', e); } }
   return { queued: made.length, sent, night: covered.size };
 }
 // A day text was left to the night before text, and tonight's evening run has already started: run it now, so the
@@ -5251,7 +5259,7 @@ async function roadLegs(env, pts, why) {
       if (used + n * n > cap) { if (why) why.cap = true; return null; }
       await db(env, 'POST', 'settings?on_conflict=key', [{ key: month, value: String(used + n * n), updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal');
       const way = pts.map((p) => ({ waypoint: { location: { latLng: { latitude: p.lat, longitude: p.lng } } } }));
-      const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+      const r = await out(env, 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GOOGLE_MAPS_SERVER_KEY, 'x-goog-fieldmask': 'originIndex,destinationIndex,duration,distanceMeters,condition' },
         body: JSON.stringify({ origins: way, destinations: way, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE' })
@@ -5746,6 +5754,8 @@ async function officeTexts(env) {
 // with no time set gets no text. The evening run also sends any day or change text that was held overnight. Also clears GPS points older than 30 days.
 // `cron` is true when the scheduler called it. Safe to run twice: a visit only ever gets one night before text.
 const NIGHT_BATCH = 10;
+// What the evening run keeps back for the end of a call: two looks for the texts that wait and three small cleanups.
+const NIGHT_TAIL = 5;
 // The evening run starts at 5:30 PM Arizona time. A plan confirmed after that for tomorrow sends its own reminders.
 // NIGHT_RUN_AT (optional, "17:30") moves that, if the evening run in .github/workflows/night-before.yml is ever moved.
 const nightRunMin = (env) => (isTime(env && env.NIGHT_RUN_AT) ? toMin(env.NIGHT_RUN_AT) : 17 * 60 + 30);
@@ -5762,20 +5772,25 @@ function nightMail(env, c, st, time, exact) {
       'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n') };
 }
 async function nightMails(env, stops, times) {
-  if (!env.RESEND_API_KEY || !stops.length) return 0;
+  const none = { sent: 0, left: 0 };
+  if (!env.RESEND_API_KEY || !stops.length) return none;
   const want = stops.filter((st) => times[st.id] && st.customer && st.customer.email && !tellGate(env, st.customer));
-  if (!want.length) return 0;
-  const hadRows = await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.email&stop_id=in.(' + want.map((x) => x.id).join(',') + ')&select=stop_id,status,provider_id');
-  const had = new Set((hadRows || []).filter((m) => noticeOk(m) || noticeBusy(m)).map((x) => x.stop_id));
+  if (!want.length) return none;
+  const hadRows = await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.email&stop_id=in.(' + want.map((x) => x.id).join(',') + ')&select=stop_id,status,provider_id,created_at');
+  // One that failed a moment ago is not tried again in the same evening run. The 6:30 PM run tries it once more.
+  const justFailed = (m) => m.status === 'failed' && Date.now() - Date.parse(m.created_at) < 30 * 60e3;
+  const had = new Set((hadRows || []).filter((m) => noticeOk(m) || noticeBusy(m) || justFailed(m)).map((x) => x.stop_id));
   const fresh = want.filter((st) => !had.has(st.id));
-  let sent = 0;
+  let sent = 0, tried = 0;
   for (const st of fresh) {
+    if (!room(env, 2 + NIGHT_TAIL)) break;
+    tried++;
     const m = nightMail(env, st.customer, st, times[st.id], isExact(times, st.id));
     const id = await mail(env, st.customer.email, m.subject, m.text);
     await logMail(env, st.customer, 'night_before', m.subject, m.text, id, st.id);
     if (id) sent++;
   }
-  return sent;
+  return { sent, left: fresh.length - tried };
 }
 // The scheduler's run also does the steps for unpaid bills (lateRun). They go first and on their own, so a day whose
 // routes cannot be built does not hold them up, and they cannot hold up the texts.
@@ -5801,12 +5816,14 @@ async function nightRun(env, date, cron) {
   const fresh = stops.filter((st) => !had.has(st.id) && times[st.id] && st.customer && st.customer.texts_visit && st.customer.phone)
     .map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: st.customer.phone, body: textBody(env, 'night_before', st.code, null, { day, time: times[st.id], exact: isExact(times, st.id) }) }));
   if (fresh.length) await db(env, 'POST', 'messages', fresh, 'return=minimal');
-  let sent = 0, left = 0, emailed = 0;
-  try { emailed = await nightMails(env, stops, times); } catch (e) { console.error('night mails', e); }
+  let sent = 0, left = 0, emailed = 0, mailsLeft = 0;
+  try { const nm = await nightMails(env, stops, times); emailed = nm.sent; mailsLeft = nm.left; } catch (e) { console.error('night mails', e); }
   if (smsOn(env)) {
     try {
       // What can go now: the night before texts for this day, and day texts from the last day and a half that were held overnight.
-      const wait = (ids.length ? await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=eq.night_before&stop_id=in.(' + ids.join(',') + ')&select=*&order=id') : [])
+      // A text that a stopped call left at "sending" is picked up again: sendText only takes one older than two minutes.
+      const old = (m) => m.status !== 'sending' || Date.now() - Date.parse(m.sent_at || 0) > 120000;
+      const wait = (ids.length ? (await db(env, 'GET', 'messages?status=in.(queued,sending)&channel=eq.sms&kind=eq.night_before&stop_id=in.(' + ids.join(',') + ')&select=*&order=id')).filter(old) : [])
         .concat(await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(day_set,visit_change)&created_at=gte.' + enc(new Date(Date.now() - 36 * 3600e3).toISOString()) + '&select=*&order=id&limit=200'))
         .filter((m) => smsMay(env, m.to_addr) && !quietNow(env));
       // One text, not two (Joe, Nov 24, 2026): a day text or a change text that waited overnight is not sent when the
@@ -5821,8 +5838,14 @@ async function nightRun(env, date, cron) {
         for (let i = wait.length - 1; i >= 0; i--) if (gone.has(wait[i].id)) wait.splice(i, 1);
       }
       const batch = Math.min(40, Math.max(1, parseInt(env.SMS_BATCH, 10) || NIGHT_BATCH));
-      for (const msg of wait.slice(0, batch)) if (await sendText(env, msg) === 'sent') sent++;
-      left = Math.max(0, wait.length - batch);
+      let done = 0;
+      for (const msg of wait.slice(0, batch)) {
+        // A text is three requests, two more when Twilio refuses it. With no room for one, stop here and say how many are left.
+        if (!room(env, 5 + 3)) break;
+        done++;
+        if (await sendText(env, msg) === 'sent') sent++;
+      }
+      left = wait.length - done;
     } catch (e) { console.error('night texts', e); }
   }
   if (cron) {
@@ -5833,6 +5856,7 @@ async function nightRun(env, date, cron) {
     await db(env, 'DELETE', 'positions?at=lt.' + enc(new Date(Date.now() - 30 * 86400e3).toISOString()), null, 'return=minimal');
     try { await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal'); } catch (e) { }
   }
+  left += mailsLeft; // the scheduler calls again while this is not 0
   return { ok: true, day, stops: stops.length, queued: fresh.length, sent, left, emailed, timed: stops.filter((st) => times[st.id]).length, added: plan.added };
 }
 async function officeMoney(env) {
