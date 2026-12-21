@@ -50,9 +50,6 @@
 </div></header>
 
 <main class="accm" style="flex: 1;">
-  <sc-if value="{{ cardOld }}" hint-placeholder-val="{{ false }}">
-    <div class="note" role="status" style="margin: 0 0 22px;"><p style="margin: 0;"><strong>That link is too old to use.</strong> {{ cardOldLine }}</p></div>
-  </sc-if>
   <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
     <h1 class="h1" style="font-size: 48px;">My Yard</h1>
     <p class="note" aria-live="polite">Loading your yard…</p>
@@ -101,8 +98,8 @@
     <sc-if value="{{ cardBad }}" hint-placeholder-val="{{ false }}">
       <div class="note" role="alert" style="flex-direction: column; gap: 10px;">
 [[self:        <p style="margin: 0;"><strong>Your card did not work.</strong> Your visits are on hold until your bill is paid. Add a new card and make it your default card. We try it right away. Or pay the bill under Bills and card.</p>
-        <button type="button" class="btn btn-dot" style="width: 100%;" onClick="{{ portal }}" disabled="{{ busy }}">Change my card</button>||        <p style="margin: 0;"><strong>Your card did not work.</strong> Your visits are on hold until your bill is paid. We sent you an email. Tap the button in it to put in a new card. Or call us and we help.</p>
-        <a href="tel:+16233096104" class="btn btn-dot" style="width: 100%;">Call 623.309.6104</a>]]
+        <button type="button" class="btn btn-dot" style="width: 100%;" onClick="{{ portal }}" disabled="{{ busy }}">Change my card</button>||        <p style="margin: 0;"><strong>Your card did not work.</strong> Your visits are on hold until your bill is paid. Put in a new card and we charge it right away. Need help? Call 623.309.6104.</p>
+        <a href="{{ cardHref }}" class="btn btn-dot" style="width: 100%;">Put in a new card</a>]]
       </div>
     </sc-if>
     <sc-if value="{{ needsFinish }}" hint-placeholder-val="{{ false }}">
@@ -210,7 +207,7 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { dark: this._themeFromProps(), phase: 'loading', email: '', code: '', err: '', busy: false, me: null, form: {}, saved: false, saveErr: '', portalErr: '', plan: null, visits: [], today: null, bills: [], until: '', actErr: '', actBusy: false, cardOld: false };
+    this.state = { dark: this._themeFromProps(), phase: 'loading', email: '', code: '', err: '', busy: false, me: null, form: {}, saved: false, saveErr: '', portalErr: '', plan: null, visits: [], today: null, bills: [], until: '', actErr: '', actBusy: false };
   }
   componentDidMount() { this._themeInit(); this._load(); }
   componentWillUnmount() { this._themeStop(); }
@@ -223,14 +220,6 @@ class Component extends DCLogic {
   }
   async _load() {
     const a = this._apw();
-    // The link in a "your card did not go through" email is good for 30 days. An older one, or one that was changed,
-    // lands here with ?card=old. Say so, and take it out of the address.
-    try {
-      if (new URLSearchParams(location.search).get('card') === 'old') {
-        this.setState({ cardOld: true });
-        history.replaceState(null, '', location.pathname + location.hash);
-      }
-    } catch (e) { }
     if (this._demo()) {
       let signed = false;
       try { signed = sessionStorage.getItem('apw.demoIn') === '1'; } catch (e) { }
@@ -395,6 +384,8 @@ class Component extends DCLogic {
       skipHref: this._sms('Hi! Please skip my next visit. My address is ' + (me.address || '') + '.'),
       pauseHref: this._sms('Hi! Please pause my visits. My address is ' + (me.address || '') + '. Start again on: '),
       cardBad: me.status === 'past_due' || me.status === 'unpaid',
+      // Their own card page (payLink in worker.js). It comes with the customer only while a card problem is open.
+      cardHref: me.card_link || '/pay/',
       // Visit day: the same truck link the "on the way" text carries, as one big button.
       hasToday: !!(s.today && s.today.code),
       todayHead: s.today && s.today.status === 'done' ? 'Your yard is done.' : (s.today && (s.today.status === 'on_the_way' || s.today.status === 'here') ? 'We are on the way.' : 'We come today.'),
@@ -410,8 +401,6 @@ class Component extends DCLogic {
       hasPast: s.visits.length > 0,
       pastList: s.visits.map((v) => ({ label: nice(v.day, true), sub: (pastNames[v.status] || 'Done') + (v.reason ? ': ' + v.reason : ''), photo: v.photo || '' })),
       isPaused: !!(pl && pl.paused),
-      cardOld: !!s.cardOld,
-      cardOldLine: s.phase === 'in' ? '[[self:Tap Change card or cancel below to add a new card.||Call or text 623.309.6104 and we help you put in a new card.]]' : '[[self:Sign in below. Then tap Change card or cancel to add a new card.||Call or text 623.309.6104 and we help you put in a new card.]]',
       // What a pause does to the bill, said before it happens. Back before the bill day: nothing changes. Still paused
       // on the bill day: that bill is skipped, and the full month is charged the day visits start again (the new bill day).
       pauseBillLine: 'Back before your bill day' + (pl && pl.billDay ? ', ' + pl.billDay : '') + '? Your bill day stays the same. Still paused on that day? We skip that bill. The day we start again, we charge '

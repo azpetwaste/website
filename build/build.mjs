@@ -1070,6 +1070,9 @@ fs.writeFileSync(path.join(DIST, '_headers'), `/*
   X-Robots-Tag: noindex
 /account/*
   X-Robots-Tag: noindex
+/pay/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
 /crew/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-cache

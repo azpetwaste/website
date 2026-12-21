@@ -52,8 +52,9 @@ const CALL_US = 'Call or text 623.309.6104 and we will help.';
 // Joe, Nov 17, 2026: customers do not change their card, see bills or cancel by themselves yet. They call or text the
 // office and the office does it in Stripe. My Yard shows that line in place of the bills list and the "Change card or
 // cancel" button, and the two routes behind them are closed (portal, meInvoices). Skips and pauses stay in My Yard.
-// The card link in a "your card did not go through" email (/api/card) stays: it opens Stripe's card page only, with
-// no way to cancel, and it is how a failed bill gets paid.
+// Joe, Dec 21, 2026: a card can be changed by the customer again, on one page of its own: /pay/, opened by a personal
+// link (cardLink). It puts in a new card and pays what is due. It cannot cancel, change the plan or show old bills, so
+// those three still go through the office.
 // To give it back: set SELF_SERVE to true here and "selfServe" to true in src/site.config.json in the same commit
 // (worker.test.mjs holds the two together). The site copy flips with it ([[self:..||..]] in build.mjs).
 const SELF_SERVE = false;
@@ -142,7 +143,10 @@ async function route(path, request, env, ctx) {
   if (path === '/api/address' && m === 'GET') return addressFind(request, env);
   if (path === '/api/address/pick' && m === 'GET') return addressPick(request, env);
   if (path === '/api/me/link' && m === 'POST') return meLink(request, env);
-  if (path === '/api/card' && m === 'GET') return cardGo(request, env, ctx);
+  if (path === '/api/card' && m === 'GET') return cardGo(request, env);
+  if (path === '/api/pay' && m === 'POST') return payOpen(request, env, ctx);
+  if (path === '/api/pay/done' && m === 'POST') return payDone(request, env, ctx);
+  if (path === '/api/pay/link' && m === 'POST') return payLinkSend(request, env, ctx);
   if (path === '/api/me' && m === 'GET') return meGet(request, env);
   if (path === '/api/me' && m === 'POST') return meSave(request, env);
   if (path === '/api/portal' && m === 'POST') return portal(request, env);
@@ -345,38 +349,40 @@ async function yardLink(env, uid) {
   const exp = Math.floor(Date.now() / 1000) + LINK_DAYS * 86400;
   return 'https://' + siteHost(env) + '/account/?k=' + uid + '.' + exp + '.' + (await hmac(env, uid + '.' + exp));
 }
-// The link in a "your card did not go through" email. It opens Stripe's own card page for that one customer, with no
-// sign in: a person whose card just failed should not have to find a code first. It is signed like the My Yard link
-// but with its own word in the signature, so one kind of link can never be used as the other. It only ever opens the
-// card page: it signs nobody in to My Yard. It lasts as long as Stripe keeps trying a card, and then some.
+// The card link (Joe, Dec 21, 2026: "so we can just drop a link to the customer"). It opens /pay/ for that one customer,
+// with no sign in: a person whose card just failed should not have to find a code first. It is signed like the My Yard
+// link but with its own word in the signature, so one kind of link can never be used as the other. It only ever opens
+// the card page: it signs nobody in to My Yard. It lasts as long as Stripe keeps trying a card, and then some.
+// It rides in texts, so it is short: the customer id and the last day it works (18 bytes, 24 letters), then 20 letters
+// of the signature. It always ends in a plain letter or number, because a phone can leave a dash off the end of a link.
 const CARD_LINK_DAYS = 30;
-async function cardLink(env, uid) {
-  const exp = Math.floor(Date.now() / 1000) + CARD_LINK_DAYS * 86400;
-  return 'https://' + siteHost(env) + '/api/card?k=' + uid + '.' + exp + '.' + (await hmac(env, 'card|' + uid + '.' + exp));
+const today0 = () => Math.floor(Date.now() / 86400e3);
+async function paySign(env, uid, day) {
+  const raw = atob((await hmac(env, 'pay|' + uid + '.' + day)).replace(/-/g, '+').replace(/_/g, '/'));
+  return [...raw.slice(0, 10)].map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 }
-// Someone tapped that link. Make a fresh Stripe billing page for the customer (Stripe's pages last minutes, which is
-// why the email cannot carry Stripe's address itself) and send them there. The page shows one thing: put in a new
-// card. Stripe makes it the card on file (invoice_settings.default_payment_method), Stripe tells us (customer.updated),
-// and newCard tries the open bill on it right away. A link that is old or made up lands on My Yard's sign in.
-async function cardGo(request, env, ctx) {
+async function cardLink(env, uid, lastDay) {
+  const day = lastDay || today0() + CARD_LINK_DAYS;
+  const bytes = (uid.replace(/-/g, '') + day.toString(16).padStart(4, '0')).match(/../g).map((x) => parseInt(x, 16));
+  const id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_');
+  return 'https://' + siteHost(env) + '/pay/?k=' + id + (await paySign(env, uid, day));
+}
+// Whose link is it? The customer id, or null for one that is old, changed or made up.
+async function readPay(env, k) {
+  const m = /^([A-Za-z0-9_-]{24})([0-9a-f]{20})$/.exec(String(k || ''));
+  if (!m) return null;
+  const hex = [...atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))].map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  const uid = uuid(hex.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')), day = parseInt(hex.slice(32), 16);
+  return uid && day >= today0() && sameSecret(await paySign(env, uid, day), m[2]) ? uid : null;
+}
+// The card link from emails sent before Dec 21, 2026 (/api/card?k=...). It opened Stripe's own card page. It opens ours
+// now, and works for as long as it always did. One that is old or made up lands on /pay/, which emails a new one.
+async function cardGo(request, env) {
   const site = String(env.SITE_URL || 'https://' + siteHost(env)).replace(/\/$/, '');
   const go = (to) => new Response(null, { status: 302, headers: { location: to } });
   const m = /^([0-9a-f-]{36})\.(\d{10})\.([A-Za-z0-9_-]{20,})$/.exec(new URL(request.url).searchParams.get('k') || '');
-  if (!live(env) || !m || !uuid(m[1]) || Number(m[2]) < Date.now() / 1000 || !sameSecret(await hmac(env, 'card|' + m[1] + '.' + m[2]), m[3])) return go(site + '/account/?card=old');
-  if (hitLimit('cardlink|' + m[1], 30, 3600e3)) return go(site + '/account/?card=old');
-  try {
-    const c = (await db(env, 'GET', 'customers?id=eq.' + m[1] + '&select=stripe_customer_id'))[0];
-    if (!c || !c.stripe_customer_id) return go(site + '/account/?card=old');
-    const s = await stripe(env, 'POST', 'billing_portal/sessions', {
-      customer: c.stripe_customer_id, return_url: site + '/account/',
-      flow_data: { type: 'payment_method_update', after_completion: { type: 'hosted_confirmation', hosted_confirmation: { custom_message: 'Thank you. Your new card is saved. If a bill was waiting, we are trying it now and will email you when it goes through.' } } }
-    });
-    if (!/^https:\/\//.test(s.url || '')) throw new Error('Stripe sent no page');
-    return go(s.url);
-  } catch (e) {
-    if (ctx && ctx.waitUntil) ctx.waitUntil(logError(env, 'server', '/api/card', 'The card link from a "card did not go through" email could not open Stripe\'s card page', clean(e && e.message, 300)));
-    return go(site + '/account/?card=old');
-  }
+  if (!live(env) || !m || !uuid(m[1]) || Number(m[2]) < Date.now() / 1000 || !sameSecret(await hmac(env, 'card|' + m[1] + '.' + m[2]), m[3])) return go(site + '/pay/?old=1');
+  return go(site + '/pay/' + new URL(await cardLink(env, m[1], Math.floor(Number(m[2]) / 86400))).search);
 }
 async function meLink(request, env) {
   if (!sbLive(env)) return fail(503, 'Sign in is not turned on yet.');
@@ -691,14 +697,8 @@ async function checkout(request, env, ctx) {
   const b = await body(request);
   if (!b) return fail(400, 'Something was missing. Please try again.');
   if (!u && !emailOk(clean(b.email, 200).toLowerCase())) return fail(400, 'Type your email, like you@email.com.');
-  const zip = String(b.zip || '');
-  const z = ZIPS[zip];
-  if (!z) return fail(400, 'We do not scoop in that ZIP code yet.');
-  if (!own(PLANS, b.plan)) return fail(400, 'Please pick how often we come.');
-  const dogs = Math.round(Number(b.dogs));
-  if (!(dogs >= 1 && dogs <= 6)) return fail(400, 'Please pick 1 to 6 dogs.');
-  const name = clean(b.name, 120), phone = digits(b.phone), address = clean(b.address, 200);
-  if (name.length < 2 || phone.length !== 10 || address.length < 5) return fail(400, 'Please fill in your name, mobile number and street address.');
+  const want = signUpWant(b);
+  if (want.error) return fail(400, want.error);
   // No sign in: a new customer. The account is made here with no email code, and the page gets no session.
   if (!u) {
     const email = clean(b.email, 200).toLowerCase();
@@ -707,7 +707,24 @@ async function checkout(request, env, ctx) {
     if (!id) return fail(409, 'You already have an account with us. We sent a 6 digit code to your email.', 'use_code');
     u = { id, email };
   }
-
+  return signUpForm(request, env, ctx, u, b, want);
+}
+// What a sign up asks for, checked. `error` is what to tell the customer when something is missing.
+function signUpWant(b) {
+  const zip = String(b.zip || '');
+  const z = ZIPS[zip];
+  if (!z) return { error: 'We do not scoop in that ZIP code yet.' };
+  if (!own(PLANS, b.plan)) return { error: 'Please pick how often we come.' };
+  const dogs = Math.round(Number(b.dogs));
+  if (!(dogs >= 1 && dogs <= 6)) return { error: 'Please pick 1 to 6 dogs.' };
+  const name = clean(b.name, 120), phone = digits(b.phone), address = clean(b.address, 200);
+  if (name.length < 2 || phone.length !== 10 || address.length < 5) return { error: 'Please fill in your name, mobile number and street address.' };
+  return { zip, z, dogs, name, phone, address };
+}
+// The card form of a sign up. Book now asks for it (checkout), and so does the card link of a sign up that stopped at
+// the card (payOpen, `again`), with what they typed the first time.
+async function signUpForm(request, env, ctx, u, b, want, again) {
+  const { zip, z, dogs, name, phone, address } = want;
   const rows = await db(env, 'GET', 'customers?id=eq.' + u.id + '&select=*');
   const row = rows && rows[0];
   if (row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok({ already: true });
@@ -783,7 +800,8 @@ async function checkout(request, env, ctx) {
   const ip = request.headers.get('cf-connecting-ip') || '';
   const ua = clean(request.headers.get('user-agent'), 300);
   const page = clean(b.page, 120);
-  await db(env, 'POST', 'consent_log', [
+  // The card link shows no text box, so there is no new yes or no to write down: the one from the sign up stands.
+  if (!again) await db(env, 'POST', 'consent_log', [
     { user_id: u.id, email: u.email, phone, kind: 'texts_visit', granted: !!b.textsVisit, text_shown: CONSENT.visit + ' ' + CONSENT.fine, page, ip, user_agent: ua },
     { user_id: u.id, email: u.email, phone, kind: 'texts_deals', granted: false, text_shown: 'Not asked at sign up.', page, ip, user_agent: ua }
   ], 'return=minimal');
@@ -861,25 +879,11 @@ async function checkout(request, env, ctx) {
       custom_text: { submit: { message: note } }
     };
   }
-  // Cards only. Apple Pay and Google Pay ride on cards, so they still show. Link is off: no "save my info" box, no
-  // extra phone field and no Bank tab. Nothing else shows either, even if it is switched on in the Stripe Dashboard.
-  const cardsOnly = { allowed_payment_method_types: ['card'] }, linkOff = { wallet_options: { link: { display: 'never' } } };
-  // If Stripe will not take the card form the way we want it, sign up must still work. So the form is asked for in
-  // this order, best first, and the first one Stripe takes is used. A form further down the list may show more ways
-  // to pay, and the Health tab then says which one was used and why.
-  const noCurrency = Object.assign({}, form); delete noCurrency.currency;
   // No prepaid cards (Joe, Nov 23, 2026): Stripe's card form is asked to refuse one itself, so the customer is told
   // in the form and, with no free month, nothing is charged. If Stripe will not take that setting, the form is made
   // without it and the check after the form (prepaidOut) is still there. It is the check that counts either way.
   const noPrepaid = PREPAID_OK.includes(customer) ? null : { payment_method_options: { card: { restrictions: { funding_types_blocked: ['prepaid'] } } } };
-  const plain = [
-    ['cards only, Link off', Object.assign({}, form, cardsOnly, linkOff)],
-    // Stripe's guide for a card form that only saves a card says to leave the currency out when a list is sent.
-    form.currency ? ['cards only, Link off, no currency', Object.assign({}, noCurrency, cardsOnly, linkOff)] : null,
-    ['cards only (Link may show)', Object.assign({}, form, cardsOnly)],
-    ['Link off (other ways to pay that are on in the Stripe Dashboard may show)', Object.assign({}, form, linkOff)],
-    ['every way to pay that is on in the Stripe Dashboard', form]
-  ].filter(Boolean);
+  const plain = formWays(form);
   // Each of them is first asked for with prepaid cards refused, then the list again without that.
   const ways = noPrepaid ? plain.map((w) => [w[0], Object.assign({}, w[1], noPrepaid)]).concat(plain) : plain;
   let ck, refused = null;
@@ -911,6 +915,24 @@ async function checkout(request, env, ctx) {
       { value: monthly(b.plan, dogs) / 100, currency: 'USD', content_name: b.plan, num_items: dogs }));
   }
   return ok({ clientSecret: ck.client_secret, session: ck.id, free, line: billText(bill) });
+}
+
+// Cards only. Apple Pay and Google Pay ride on cards, so they still show. Link is off: no "save my info" box, no
+// extra phone field and no Bank tab. Nothing else shows either, even if it is switched on in the Stripe Dashboard.
+// If Stripe will not take the card form the way we want it, the customer must still get one. So the form is asked for
+// in this order, best first, and the first one Stripe takes is used. A form further down the list may show more ways to
+// pay, and the Health tab then says which one was used and why.
+function formWays(form) {
+  const cardsOnly = { allowed_payment_method_types: ['card'] }, linkOff = { wallet_options: { link: { display: 'never' } } };
+  const noCurrency = Object.assign({}, form); delete noCurrency.currency;
+  return [
+    ['cards only, Link off', Object.assign({}, form, cardsOnly, linkOff)],
+    // Stripe's guide for a card form that only saves a card says to leave the currency out when a list is sent.
+    form.currency ? ['cards only, Link off, no currency', Object.assign({}, noCurrency, cardsOnly, linkOff)] : null,
+    ['cards only (Link may show)', Object.assign({}, form, cardsOnly)],
+    ['Link off (other ways to pay that are on in the Stripe Dashboard may show)', Object.assign({}, form, linkOff)],
+    ['every way to pay that is on in the Stripe Dashboard', form]
+  ].filter(Boolean);
 }
 
 // The sign up page calls this the moment Stripe says the card form is done. The Stripe webhook does the same job, so
@@ -1414,7 +1436,11 @@ async function webhook(request, env, ctx) {
     // Sign up: the card form is done. With a free month it saved a card (setup mode), so start the plan. With no
     // free month it charged the first month and Stripe made the plan (subscription mode), so book it. Other kinds of
     // checkout are not ours.
-    if ((o.mode === 'setup' || o.mode === 'subscription') && o.status !== 'expired') {
+    // A new card put in on /pay/ (kind: card). The page asks for the same thing (payDone), so it is done even when the
+    // customer closed the page too soon.
+    if (o.mode === 'setup' && (o.metadata || {}).kind === 'card') {
+      if (o.status !== 'expired') await cardSaved(env, ctx, o);
+    } else if ((o.mode === 'setup' || o.mode === 'subscription') && o.status !== 'expired') {
       try { await (o.mode === 'setup' ? startPlan(env, ctx, o) : paidPlan(env, ctx, o)); } catch (e) {
         // Stripe sends this event again for up to three days, and each time the plan is tried again. Tell the office
         // on the first tries only.
@@ -1503,7 +1529,7 @@ async function webhook(request, env, ctx) {
 // Joe, Nov 16, 2026 (late). Stripe keeps trying a failed bill on its own (Smart Retries). Every failed try comes here.
 //  - The row goes on hold once (`past_due`): off new routes until the bill is paid (planDay skips `past_due`). A visit
 //    already on today's route still happens.
-//  - The customer gets a clear email with one button that opens Stripe's own card page (cardLink): on the first
+//  - The customer gets a clear email with one button that opens our card page, /pay/ (cardLink): on the first
 //    failed try, a reminder when a later try fails five or more days after their last email, and a last notice when
 //    Stripe stops trying. One text waits in the office Texts tab on the first try (staff send texts by hand).
 //  - The office gets an alert on EVERY failed try, with the name, address, amount and try number, and one that starts
@@ -1540,12 +1566,13 @@ function planStatus(sub) {
 }
 const longDay = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Phoenix' });
 
+const CARD_SAFE = 'The button opens our card page. Stripe keeps your card safe, and we never see the number.';
 // The email to the customer. `kind`: first (the first failed try), again (a reminder), last (Stripe stopped trying,
 // the plan is still there) or ended (Stripe canceled the plan). Third grade words, one button.
 function cardMail(env, kind, c, amount, tries, next, link) {
   const hi = 'Hi ' + (first(c.name) || 'there') + ',';
   const btn = { label: 'Update my card', url: link };
-  const safe = 'The button opens our secure card page. Stripe runs it, and we never see your card number.';
+  const safe = CARD_SAFE;
   const help = 'Questions? Call or text 623.309.6104.';
   if (kind === 'ended') {
     return Object.assign({ subject: 'Your plan has ended' }, brandMail(env, 'Your plan has ended', [hi,
@@ -1636,9 +1663,10 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   }
   const amount = bill ? money(bill.amount_remaining || bill.amount_due || 0) : '';
   const next = bill && bill.next_payment_attempt && !last ? new Date(bill.next_payment_attempt * 1000) : null;
+  const link = await cardLink(env, c.id);
   let emailed = null;
   if (kind) {
-    const m = cardMail(env, kind, c, amount, tries, next, kind === 'ended' ? '' : await cardLink(env, c.id));
+    const m = cardMail(env, kind, c, amount, tries, next, kind === 'ended' ? '' : link);
     emailed = await mail(env, c.email, m.subject, m.text, m.html);
   }
   // The text waits in the office Texts tab like every other text, and staff send it by hand (Twilio is not approved).
@@ -1648,7 +1676,7 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
     if (c.texts_visit && c.phone) {
       try {
         const had = await db(env, 'GET', 'messages?customer_id=eq.' + c.id + '&kind=eq.card_failed&status=eq.queued&select=id');
-        if (!(had && had.length)) await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: null, kind: 'card_failed', channel: 'sms', to_addr: c.phone, body: CARD_TEXT(env) }], 'return=minimal');
+        if (!(had && had.length)) await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: null, kind: 'card_failed', channel: 'sms', to_addr: c.phone, body: CARD_TEXT(link) }], 'return=minimal');
         texted = 'yes';
       } catch (e) { texted = 'failed'; console.error('card text', e); }
     }
@@ -1666,7 +1694,7 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
       'What to do:',
       '1. Keep them off the route. The site took them off new routes at the first failed try, so only check a route that is already built.',
       gone ? '2. Call them. To come back they sign up again, or you start them again in Stripe.'
-        : '2. Call them. If they change their card, the site tries the open bill on it, puts them back on the schedule and emails you "Paid".',
+        : '2. Call them. Text or email them their card link: ' + link + ' They put in a new card there. The site charges the open bill on it, puts them back on the schedule and emails you "Paid".',
       gone ? '3. Stripe canceled the plan because it is still set to cancel after the last try. To stop that: Stripe, Billing, Revenue recovery, Retries, "If all retries for a payment fail", pick "Mark the subscription as unpaid".'
         : '3. Their plan is not canceled. Canceling is your call. Do it in Stripe when you decide to.', '',
       toldThem
@@ -1681,12 +1709,13 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
       texted === 'yes' ? 'A text to them is waiting in the Texts tab. Send it today.'
         : texted === 'failed' ? 'The text to them could not be saved to the Texts tab. Text or call them today.'
           : texted === 'no' ? 'They did not agree to texts, so no text is waiting. Call them today.' : null,
+      'Their card link, if you want to send it yourself: ' + link + ' It works for ' + CARD_LINK_DAYS + ' days.',
       'When Stripe stops trying, you get one more email that starts with PAUSE SERVICE.'
     ].filter((x) => x !== null).join('\n')));
   }
   return true;
 }
-const CARD_TEXT = (env) => 'Arizona Pet Waste: Your card did not work, so your visits are on hold. Fix it at ' + siteHost(env) + '/account or call 623.309.6104. Reply STOP to opt out.';
+const CARD_TEXT = (link) => 'Arizona Pet Waste: Your card did not go through, so your visits are on hold. Put in a new card here: ' + link + ' Questions? Call 623.309.6104. Reply STOP to opt out.';
 
 // "We come on your next Thursday." for an email.
 const dayLine = (c) => (c.service_day != null ? 'We come on your next ' + DAYS[c.service_day] + (c.service_day2 != null ? ' or ' + DAYS[c.service_day2] : '') + '.' : 'We will reach out with your day.');
@@ -1771,22 +1800,192 @@ async function pauseTidy(env, sub) {
   try { await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { metadata: { pause_until: '', paid_until: '' } }); } catch (e) { console.error('pause notes', e && e.message); }
 }
 
-// The customer put a new card on file (My Yard opens Stripe's billing page for that). If they are on hold, try the
-// open bills on the new card right now, so they do not wait days for Stripe's next retry.
+// A new card became the card on file: the customer put it in on /pay/, or the office did it in Stripe. If they are on
+// hold, try the open bills on the new card right now, so they do not wait days for Stripe's next retry.
 const NEW_CARD_DAYS = 45;
 async function newCard(env, cu, was) {
   const card = idOf(cu.invoice_settings && cu.invoice_settings.default_payment_method);
   if (!card || !cu.id || !was || !was.invoice_settings) return;
   const rows = await db(env, 'GET', 'customers?stripe_customer_id=eq.' + encodeURIComponent(cu.id) + '&status=eq.past_due&select=id');
   if (!(rows && rows[0])) return;
-  const open = await stripe(env, 'GET', 'invoices', { customer: cu.id, status: 'open', limit: 10 });
-  for (const i of open.data || []) {
-    if (!(i.amount_remaining > 0) || i.collection_method !== 'charge_automatically') continue;
-    // Only fresh bills. An old open bill is for a time with no visits, so the office decides what to do with it.
-    if (i.created && Date.now() / 1000 - i.created > NEW_CARD_DAYS * 86400) continue;
-    // A decline here is fine: Stripe reports it as one more failed try and keeps its own retries going.
-    try { await stripe(env, 'POST', 'invoices/' + i.id + '/pay', {}, 'apw-newcard-' + i.id + '-' + card); } catch (e) { console.error('pay with new card', e && e.message); }
+  // A decline here is fine: Stripe reports it as one more failed try and keeps its own retries going.
+  for (const i of await openBills(env, cu.id)) await payBill(env, i.id, card);
+}
+// The bills a new card pays. Only fresh ones: an old open bill is for a time with no visits, so the office decides what
+// to do with it.
+async function openBills(env, customer) {
+  const open = await stripe(env, 'GET', 'invoices', { customer, status: 'open', limit: 10 });
+  return (open.data || []).filter((i) => i.amount_remaining > 0 && i.collection_method === 'charge_automatically' && !(i.created && Date.now() / 1000 - i.created > NEW_CARD_DAYS * 86400));
+}
+// Pay one bill with one card, once. The page, the card form event and Stripe's "customer changed" event can all ask for
+// this at the same moment. They all send the same key, so Stripe makes one charge and gives them all the same answer.
+// The card is named: a card left on the plan itself would be tried first if it were not.
+// Answers { cents, paid }, and when it did not go through also `why` (the bank's answer in plain words), `check` (the
+// bank wants to see it is them: Stripe's page for that) or `later` (Stripe did not say: it is tried again).
+async function payBill(env, id, card) {
+  const path = 'invoices/' + enc(id);
+  for (let tries = 0; ; tries++) {
+    let err = null, bill;
+    try { bill = await stripe(env, 'POST', path + '/pay', { payment_method: card }, 'apw-pay-' + id + '-' + card); }
+    catch (e) {
+      err = e;
+      // Somebody else is paying this same bill right now. Ask again in a moment and get their answer.
+      if ((e.status === 409 || e.status === 429) && tries < 4) { await wait(PLAN_WAIT * (tries + 1)); continue; }
+      try { bill = await stripe(env, 'GET', path); } catch (x) { bill = {}; }
+    }
+    if (bill.status === 'paid') return { paid: true, cents: bill.amount_paid || 0 };
+    if (bill.status && bill.status !== 'open') return { paid: false, cents: 0 }; // the office took the bill back
+    const out = { paid: false, cents: bill.amount_remaining || 0 }, x = (err && err.stripe) || {}, code = x.decline_code || x.code || '';
+    if (code === 'authentication_required' || code === 'invoice_payment_intent_requires_action') out.check = /^https:\/\/invoice\.stripe\.com\//.test(bill.hosted_invoice_url || '') ? bill.hosted_invoice_url : '';
+    if (!out.check && (x.type === 'card_error' || (err && err.status === 402))) out.why = own(DECLINED, code) || 'Your bank said no to this card.';
+    if (!out.check && !out.why) { out.later = true; console.error('pay with new card', id, err && err.message); }
+    return out;
   }
+}
+// The bank's answer in plain words. Only the ones a person can fix. A card the bank calls lost, stolen or fraud gets the
+// plain "said no" line, the way Stripe asks for it.
+const DECLINED = {
+  insufficient_funds: 'There was not enough money on that card.',
+  card_velocity_exceeded: 'That card is over its limit.',
+  withdrawal_count_limit_exceeded: 'That card is over its limit.',
+  expired_card: 'That card is too old.',
+  incorrect_cvc: 'The 3 numbers on the back did not match.',
+  invalid_cvc: 'The 3 numbers on the back did not match.',
+  incorrect_zip: 'The ZIP code did not match that card.'
+};
+
+/* ---------- the card page, /pay/: one link to put in a new card and pay what is due (Joe, Dec 21, 2026) ---------- */
+// Joe: "Can we please figure out a way to do that, so we can just drop a link to the customer and be like, 'Hey, put your
+// information here. It will update on Stripe for you and all this stuff'? I want it to be crystal clear and easy to do."
+// One link for one customer (cardLink). The page asks payOpen what it is for:
+//  - due: a bill did not go through. The new card is saved and the bill is charged on it right away.
+//  - card: nothing is due. The new card is saved for the next bill.
+//  - signup: they stopped at the card when they signed up. The same card form as Book now, with what they typed.
+//  - booked: the sign up is done already. call: no plan to put a card on (canceled, or Stripe lost them).
+// The page can only add a card and pay a bill. It cannot cancel, change the plan or show anything but a first name, the
+// plan and what is due. The card is typed into Stripe's own form, so it never reaches this server.
+async function payOpen(request, env, ctx) {
+  if (!live(env)) return fail(503, 'This page is not turned on yet. ' + CALL_US);
+  const b = await body(request);
+  const uid = await readPay(env, b && b.k);
+  const ended = () => fail(410, 'This link has ended. Type your email and we send you a new one.', 'link_ended');
+  if (!uid) return ended();
+  if (hitLimit('pay|' + uid, 30, 3600e3)) return fail(429, 'That is a lot of tries. Please wait an hour. ' + CALL_US);
+  const c = (await db(env, 'GET', 'customers?id=eq.' + uid + '&select=*'))[0];
+  if (!c) return ended();
+  const name = first(c.name);
+  if (c.status === 'checkout') {
+    const typed = { zip: c.zip, plan: c.plan, dogs: c.dogs, name: c.name, phone: c.phone, address: c.address, last: c.last_cleanup, textsVisit: c.texts_visit };
+    const want = signUpWant(typed);
+    if (want.error) return ok({ state: 'call', name });
+    const r = await signUpForm(request, env, ctx, { id: c.id, email: c.email }, typed, want, true);
+    const d = await r.json();
+    if (r.status !== 200) return ok(d, r.status);
+    if (d.already) return ok({ state: 'booked', name });
+    return ok({ state: 'signup', name, plan: PLANS[c.plan].name + ', ' + want.dogs + (want.dogs === 1 ? ' dog' : ' dogs'), line: d.line, clientSecret: d.clientSecret, session: d.session });
+  }
+  const customer = c.stripe_customer_id;
+  if (!customer || !(PAYING.includes(c.status) || c.status === 'paused')) return ok({ state: 'call', name });
+  let bills;
+  try { bills = await openBills(env, customer); } catch (e) { if (stripeGone(e, 'customer')) return ok({ state: 'call', name }); throw e; }
+  const due = bills.reduce((n, i) => n + i.amount_remaining, 0);
+  const form = {
+    mode: 'setup', ui_mode: 'embedded_page', redirect_on_completion: 'never', currency: 'usd', customer, client_reference_id: c.id,
+    setup_intent_data: { description: 'New card for dog poop pickup', metadata: { user_id: c.id } },
+    // The bills this page showed. These are paid when the card is saved, and no others.
+    metadata: { kind: 'card', user_id: c.id, bills: bills.map((i) => i.id).join(',') },
+    custom_text: { submit: { message: due ? 'We charge ' + money(due) + ' to this card now. Your plan uses this card from now on.' : 'Nothing is charged today. Your plan uses this card from now on.' } }
+  };
+  const ways = formWays(form);
+  let ck, refused = null;
+  for (let i = 0; !ck; i++) {
+    try { ck = await stripe(env, 'POST', 'checkout/sessions', ways[i][1]); }
+    catch (e) { if (e.status !== 400 || i + 1 >= ways.length) throw e; refused = refused || e; }
+    if (ck && refused) ctx.waitUntil(logError(env, 'server', '/api/pay', 'Stripe refused the list of ways to pay, so the card form was made another way', 'Used: ' + ways[i][0] + '. Stripe said: ' + clean(refused.message, 300)));
+  }
+  return ok({ state: due ? 'due' : 'card', name, due: due ? money(due) : '', hold: c.status === 'past_due', clientSecret: ck.client_secret, session: ck.id });
+}
+// The page calls this the moment Stripe says the card form is done, and shows the answer.
+async function payDone(request, env, ctx) {
+  if (!live(env)) return fail(503, 'This page is not turned on yet. ' + CALL_US);
+  const b = await body(request);
+  const uid = await readPay(env, b && b.k), id = String((b && b.session) || '');
+  if (!uid) return fail(410, 'This link has ended. Type your email and we send you a new one.', 'link_ended');
+  if (!/^cs_[A-Za-z0-9_]{4,250}$/.test(id)) return fail(400, 'Something was missing. Please try again.');
+  if (hitLimit('paydone|' + uid, 60, 3600e3)) return fail(429, 'That is a lot of tries. Please wait an hour. ' + CALL_US);
+  let s;
+  try { s = await stripe(env, 'GET', 'checkout/sessions/' + id, { expand: ['setup_intent.payment_method'] }); }
+  catch (e) { if (stripeGone(e)) return fail(400, 'Something was missing. Please try again.'); throw e; }
+  if (s.client_reference_id !== uid || (s.metadata || {}).kind !== 'card') return fail(403, 'That card form belongs to someone else.');
+  if (s.status !== 'complete') return ok({ saved: false });
+  const r = await cardSaved(env, ctx, s);
+  return ok({ saved: true, paid: r.paid ? money(r.paid) : '', left: r.left ? money(r.left) : '', why: r.why, check: r.check, hold: r.hold });
+}
+// The card form on /pay/ is done. The new card becomes the card on file, the bills the page showed are charged on it, and
+// a customer on hold comes off hold. The page and Stripe's event both run this, at the same moment or days apart. That
+// is safe: a bill is paid once (payBill), and the note on the card (apw_saved) keeps the office emails to one and stops
+// an event that comes late from putting an older card back over a newer one.
+async function cardSaved(env, ctx, s) {
+  const uid = uuid(s.client_reference_id), customer = idOf(s.customer);
+  let si = s.setup_intent;
+  if (typeof si === 'string') si = await stripe(env, 'GET', 'setup_intents/' + si, { expand: ['payment_method'] });
+  let card = si && si.payment_method;
+  if (typeof card === 'string') card = await stripe(env, 'GET', 'payment_methods/' + enc(card));
+  if (!uid || !customer || !card || !card.id) throw new Error('card form ' + s.id + ' has no saved card');
+  const out = { paid: 0, left: 0, why: '', check: '', hold: false };
+  let mine = false;
+  if (card.metadata && card.metadata.apw_saved) {
+    const cu = await stripe(env, 'GET', 'customers/' + customer);
+    if (idOf(cu.invoice_settings && cu.invoice_settings.default_payment_method) !== card.id) return out; // a newer card is on file
+  } else {
+    await stripe(env, 'POST', 'customers/' + customer, { invoice_settings: { default_payment_method: card.id } });
+    try { mine = !(await stripe(env, 'POST', 'payment_methods/' + enc(card.id), { metadata: { apw_saved: '1' } }, 'apw-saved-' + card.id))._replayed; }
+    catch (e) { mine = e.status !== 409; }
+  }
+  const row = async () => (await db(env, 'GET', 'customers?id=eq.' + uid + '&select=id,name,phone,email,address,zip,status,stripe_subscription_id'))[0];
+  const c = await row();
+  if (!c) return out;
+  // A plan can still carry a card of its own (cardToCustomer could not move it). Stripe would use that one first, so it
+  // comes off. If that fails the bill is still paid below, and the office is told.
+  if (c.stripe_subscription_id) {
+    try {
+      const sub = await stripe(env, 'GET', 'subscriptions/' + enc(c.stripe_subscription_id));
+      if (sub.default_payment_method && idOf(sub.default_payment_method) !== card.id) await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { default_payment_method: '' });
+    } catch (e) {
+      ctx.waitUntil(logError(env, 'server', '/api/pay', 'A new card was saved, but the old card could not be taken off the plan', c.stripe_subscription_id + '. Check in Stripe that the plan uses the new card. ' + clean(e && e.message, 300)));
+    }
+  }
+  for (const id of String((s.metadata || {}).bills || '').split(',').filter((x) => /^in_[A-Za-z0-9_]+$/.test(x))) {
+    const r = await payBill(env, id, card.id);
+    if (r.paid) out.paid += r.cents; else { out.left += r.cents; out.why = out.why || r.why || ''; out.check = out.check || r.check || ''; }
+  }
+  // Off hold now. Stripe's "paid" event does the same, once, so whichever comes first sends the thank you.
+  if (out.paid) { try { await billPaid(env, ctx, customer, { amount_paid: out.paid }); } catch (e) { console.error('off hold', e && e.message); } }
+  out.hold = ((await row()) || c).status === 'past_due';
+  if (mine && !out.paid) {
+    const who = ['Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip].join('\n');
+    if (out.left) ctx.waitUntil(mail(env, owner(env), 'New card did not work: ' + c.name + ' (' + money(out.left) + ')', c.name + ' put in a new card on our card page, and ' + money(out.left) + ' did not go through on it.' +
+      (out.why ? ' What they saw: ' + out.why : out.check ? ' Their bank wants to check that it is them, and the page sent them there.' : ' Stripe did not say why. It will be tried again.') + '\n\nThey can try another card with the same link: ' + (await cardLink(env, c.id)) + '\n\n' + who));
+    else ctx.waitUntil(mail(env, owner(env), 'New card saved: ' + c.name, c.name + ' put in a new card on our card page. Stripe has it, and their plan uses it from now on. Nothing was due, so nothing was charged.\n\n' + who));
+  }
+  return out;
+}
+// Somebody opened /pay/ with no link, or with one that ended, and typed their email. The link goes to that inbox and the
+// page says the same thing every time, so typing an email never shows who our customers are.
+async function payLinkSend(request, env, ctx) {
+  if (!live(env)) return fail(503, 'This page is not turned on yet. ' + CALL_US);
+  const b = await body(request), email = clean(b && b.email, 200).toLowerCase();
+  if (!emailOk(email)) return fail(400, 'Type your email, like you@email.com.');
+  if (hitLimit('paylink|' + (request.headers.get('cf-connecting-ip') || ''), 10, 3600e3)) return fail(429, 'That is a lot of tries. Please wait an hour. ' + CALL_US);
+  ctx.waitUntil((async () => {
+    if (hitLimit('paylinkto|' + email, 3, 3600e3)) return;
+    const c = (await db(env, 'GET', 'customers?email=eq.' + enc(email) + '&status=in.(checkout,paused,' + PAYING.join(',') + ')&stripe_customer_id=not.is.null&select=id,name,email'))[0];
+    if (!c) return;
+    const m = brandMail(env, 'Here is your card link', [hi(c.name), 'You asked for a link to put in your card. Tap the button. It takes about one minute.'],
+      { label: 'Put in my card', url: await cardLink(env, c.id) }, [CARD_SAFE, 'Did you not ask for this? Then you do not need to do anything.', 'Questions? Call or text 623.309.6104.']);
+    await mail(env, c.email, 'Your card link', m.text, m.html);
+  })().catch((e) => logError(env, 'server', '/api/pay/link', 'A card link could not be emailed', clean(e && e.message, 300))));
+  return ok({ ok: true });
 }
 
 // Has this one time charge been billed before? The bill carries a tag, and the customer's bills are looked through for it.
@@ -2039,7 +2238,10 @@ async function meGet(request, env) {
   const u = await signedIn(request, env);
   if (!u) return fail(401, 'Please sign in again.');
   const rows = await db(env, 'GET', 'customers?id=eq.' + u.id + '&select=' + ME_FIELDS);
-  return ok({ customer: (rows && rows[0]) || { email: u.email, status: 'new' } });
+  const c = (rows && rows[0]) || { email: u.email, status: 'new' };
+  // On hold for a card that did not work: the button in My Yard opens their card page.
+  if (c.status === 'past_due') c.card_link = await cardLink(env, u.id);
+  return ok({ customer: c });
 }
 
 async function meSave(request, env) {
@@ -4687,7 +4889,9 @@ async function officeCustomer(env, id, told) {
   let texts;
   try { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,error,sent_at,delivered_at,created_at&order=created_at.desc&limit=30'); }
   catch (e) { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,sent_at,created_at&order=created_at.desc&limit=30'); }
-  return ok(Object.assign({ customer: c, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
+  // The link the office copies or texts, for anyone who can use it: a plan, or a sign up that stopped at the card.
+  const cardUrl = live(env) && c.stripe_customer_id && (PAYING.includes(c.status) || c.status === 'paused' || c.status === 'checkout') ? await cardLink(env, c.id) : '';
+  return ok(Object.assign({ customer: c, cardLink: cardUrl, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
 }
 // The office fixes the dog count when the yard has more or fewer dogs than the plan says. The Stripe plan changes
 // to match, with no charge today: the new price starts on the next bill. The customer gets an email.
@@ -5654,10 +5858,10 @@ async function logError(env, source, path, message, detail) {
 }
 async function clientLog(request, env) {
   const b = (await body(request)) || {};
-  const source = ['crew', 'truck'].includes(b.source) ? b.source : null;
+  const source = ['crew', 'truck', 'pay'].includes(b.source) ? b.source : null;
   if (!source || !sbLive(env) || !clean(b.message, 300)) return ok({ ok: true });
   // A cap so a broken phone or a stranger cannot fill the table.
-  const recent = await db(env, 'GET', 'errors?at=gte.' + enc(new Date(Date.now() - 3600e3).toISOString()) + '&source=in.(crew,truck)&select=id&limit=60');
+  const recent = await db(env, 'GET', 'errors?at=gte.' + enc(new Date(Date.now() - 3600e3).toISOString()) + '&source=in.(crew,truck,pay)&select=id&limit=60');
   if (recent.length < 60) await logError(env, source, b.path, b.message, b.detail);
   return ok({ ok: true });
 }

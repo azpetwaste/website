@@ -475,7 +475,7 @@ await hook({ type: 'customer.subscription.updated', data: { object: subObj(12, {
 ok('a plan change that is not a payment does not lift the hold', (await db.query('select status from customers where id = $1', [ids[12].uid])).rows[0].status === 'past_due');
 invoiceList = [failedInv]; payCalls.length = 0;
 await hook({ type: 'customer.updated', data: { previous_attributes: { invoice_settings: { default_payment_method: 'pm_old' } }, object: { id: 'cus_' + ids[12].n, invoice_settings: { default_payment_method: 'pm_new' } } } });
-ok('a new card while on hold: the open bill is tried on it right away', payCalls.length === 1 && payCalls[0] === 'invoices/in_open1/pay apw-newcard-in_open1-pm_new', payCalls);
+ok('a new card while on hold: the open bill is tried on it right away', payCalls.length === 1 && payCalls[0] === 'invoices/in_open1/pay apw-pay-in_open1-pm_new', payCalls);
 invoiceList = []; mails.length = 0; pay.status['sub_' + ids[12].n] = 'active';
 await hook({ type: 'invoice.paid', data: { object: Object.assign({}, failedInv, { status: 'paid', amount_paid: 4200, amount_remaining: 0 }) } });
 await hook({ type: 'customer.subscription.updated', data: { previous_attributes: { status: 'past_due' }, object: subObj(12, { status: 'active' }) } });

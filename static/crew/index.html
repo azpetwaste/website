@@ -749,7 +749,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
   function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
-  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
+  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, cardLink: c.status === 'canceled' ? '' : location.origin + '/pay/?demo=' + (c.status === 'past_due' ? 'due' : c.status === 'checkout' ? 'signup' : 'card'), monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
     await new Promise(function (r) { setTimeout(r, 120); });
@@ -2015,7 +2015,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     return out;
   }
   // The Health list in plain words. The server saves what happened. This says where, what it means and who fixes it.
-  var WHERE = { '/api/checkout': 'Sign up, card step', '/api/checkout/done': 'Sign up, last step', '/api/address': 'Sign up, address box', '/api/address/pick': 'Sign up, address box', '/api/stripe-webhook': 'Stripe to the site', '/api/meta/leadgen': 'Facebook and Instagram leads', '/api/card': 'Fix my card link', '/api/crew/photo': 'Gate photo' };
+  var WHERE = { '/api/checkout': 'Sign up, card step', '/api/checkout/done': 'Sign up, last step', '/api/address': 'Sign up, address box', '/api/address/pick': 'Sign up, address box', '/api/stripe-webhook': 'Stripe to the site', '/api/meta/leadgen': 'Facebook and Instagram leads', '/api/card': 'Card page', '/api/pay': 'Card page', '/api/pay/done': 'Card page', '/api/pay/link': 'Card page', '/pay/': 'Card page', '/api/crew/photo': 'Gate photo' };
   function plainErr(e) {
     var m = e.message || '';
     if (/A text did not send/i.test(m)) return ['look', 'A text to a customer did not go through.', 'Open the Texts tab. The text is in the list with the reason. If it was a gate photo text, the photo went by email.'];
@@ -2077,6 +2077,16 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     return 'Saved. ' + (how ? who + ' was told ' + (t.say || 'their day and time') + ' by ' + how + '.' : who + ' was not told: no email went out.') + (t.text === 'queued' ? ' The text is waiting in the Texts tab.' : t.text === 'night' ? ' Their visit is tomorrow, so they get one text: the night before text.' : '');
   }
   function isoPlus(n) { var d = new Date(Date.now() - 7 * 3600e3 + n * 864e5); return d.toISOString().slice(0, 10); }
+  // The card link (Joe, Dec 21, 2026): one page where the customer puts in a new card. What it does depends on where they are.
+  function cardLinkLine(c) {
+    return c.status === 'past_due' ? 'Their card did not work. Send this link. They put in a new card, Stripe saves it, and the unpaid bill is charged right away.'
+      : c.status === 'checkout' ? 'They stopped at the card step. This link opens it again with their plan filled in. They pay and they are booked.'
+        : 'For a new card. Stripe saves it for their next bill. Nothing is charged today.';
+  }
+  function cardLinkText(c, link) {
+    var n = String(c.name || '').trim().split(/\s+/)[0];
+    return (n ? 'Hi ' + n + ', this' : 'Hi, this') + ' is Arizona Pet Waste. ' + (c.status === 'past_due' ? 'Your card did not go through. Put in a new card here and you are all set: ' : c.status === 'checkout' ? 'You can finish your sign up here: ' : 'Put in your new card here: ') + link;
+  }
   function pauseLine(c) {
     var today = isoPlus(0);
     if (c.pause_from && c.pause_from > today) return 'Pause starts ' + dayLabel(c.pause_from) + (c.pause_until ? ' and runs through ' + dayLabel(c.pause_until) : '') + '.';
@@ -2117,6 +2127,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       '<br><span style="color:var(--mute);font-size:15.5px">My Yard: ' + h(yardLine(S.sel.yard)) + '</span>' +
       (c.stripe_customer_id ? '<br><a href="https://dashboard.stripe.com/customers/' + h(c.stripe_customer_id) + '" target="_blank" rel="noopener" style="font-size:15.5px">Open in Stripe ›</a>' : '') + '</p>' +
       (S.sel.yard && S.sel.yard.invited ? '<div style="margin-top:14px;max-width:440px"><button class="btn ghost sm" style="width:100%" id="rewel">Resend welcome email</button></div>' : '') +
+      (S.sel.cardLink ? '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Card link</span><p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 10px">' + h(cardLinkLine(c)) + ' No sign in. The link works for 30 days.</p>' +
+        '<div class="grid2"><button class="btn' + (c.status === 'past_due' ? '' : ' ghost') + '" id="cl_copy">Copy card link</button>' + (c.phone ? '<a class="btn ghost" id="cl_text" href="' + h(sms(c.phone, cardLinkText(c, S.sel.cardLink))) + '">Text it to them</a>' : '') + '</div>' : '') +
       '<div class="hr" style="margin:20px 0 4px"></div><span class="lbl">Schedule</span>' +
       '<p style="color:var(--mute);font-size:15px;line-height:1.45;margin:6px 0 0">' + (!S.sel.timesOn ? 'Visit times are not switched on yet.' : 'Pick the day, then Morning or Afternoon, then Save. The customer is told that window, not a clock time. An exact time is told with 30 minutes each side. The Schedule moves on its own, and the customer is told by email' + (c.texts_visit ? ' and text' : '') + '. Nothing is sent until both are set.' + (!S.sel.twilio ? ' Texts are not on yet, so nobody is told for now.' : S.sel.textsTest ? ' Test mode is on: only a customer on the test list is told.' : '')) + '</p>' +
       '<div class="grid2"><label class="fl"><span class="lbl">Service day</span>' + daySel('f_sd', c.service_day) + '</label>' +
@@ -2183,6 +2195,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
         try { var r = await api('POST', '/api/office/customer/night', { id: c.id }); S.sel = r; drawCustomer(); toast(r.night.state === 'sent' ? 'Sent for ' + r.night.dayName + (r.night.linkOpens ? '' : '. The truck link opens the day before the visit') : 'Not sent. Look at the Texts tab.'); } catch (e) { toast(e.message); }
       });
     };
+    var cc = el.querySelector('#cl_copy');
+    if (cc) cc.onclick = async function () { try { await navigator.clipboard.writeText(S.sel.cardLink); toast('Link copied'); } catch (e) { sheetForm('Copy this link', [{ id: 'l', label: 'Link', value: S.sel.cardLink, readonly: true }]); } };
     var rw = el.querySelector('#rewel');
     if (rw) rw.onclick = function () { sure('Send the welcome email again?', 'It goes to ' + c.email + ' with a new My Yard link that works for 7 days.', 'Send email', async function () { try { S.sel = await api('POST', '/api/office/customer/welcome', { id: c.id }); toast('Welcome email sent'); drawCustomer(); } catch (e) { toast(e.message); } }); };
     el.querySelectorAll('[data-again]').forEach(function (bt) { bt.onclick = function () { sure('Send this text to ' + (c.name || 'the customer') + '?', 'It goes to ' + phone(c.phone) + ' right away.', 'Send text', async function () { try { await api('POST', '/api/office/text/send', { id: bt.dataset.again }); toast('Text sent'); } catch (e) { toast(e.message); } openCustomer(c.id); }); }; });

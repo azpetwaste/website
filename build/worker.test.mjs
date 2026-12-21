@@ -117,7 +117,7 @@ function seedPrices() {
     { id: 'price_old_wb', lookup_key: 'apw_week_base', unit_amount: 10800 }, { id: 'price_old_wx', lookup_key: 'apw_week_extra', unit_amount: 1300 }];
 }
 const S = { n: 0, customers: {}, prices: seedPrices(), sessions: {}, intents: {}, cards: {}, subs: {}, keys: {}, invoices: {}, calls: [], posts: [],
-  funding: 'credit', failPlan: null, paidSoFar: [], subMeta: null, subPosts: [], items: [], payCalls: [],
+  funding: 'credit', failPlan: null, paidSoFar: [], subMeta: null, subPosts: [], items: [], payCalls: [], declines: {}, taken: [], payBusy: 0, payErr: false, onPaid: null,
   busy: 0, preview: null, keepDay: false, made: [], lines: [], failBill: false, all: [], refuse: [], expired: [], notes: [], blind: false, failNote: false,
   // Things Stripe no longer has.
   //  lost[customer id]: 'r400' is what the real Stripe answered on Nov 17, 2026 for a customer that had been deleted in
@@ -218,6 +218,14 @@ function stripeApi(m, url, init) {
     pm.detached = true; S.detached.push(pm.id);
     return reply(Object.assign({}, pm, { customer: null }));
   }
+  // A note on a saved card, kept to one writer by its key.
+  if (p.startsWith('payment_methods/') && m === 'POST') {
+    const pm = S.cards[p.slice(16)];
+    if (key && S.keys[key]) return reply(S.keys[key], 200, { 'idempotent-replayed': 'true' });
+    pm.metadata = Object.assign({}, pm.metadata, metaOf(f, 'metadata'));
+    if (key) S.keys[key] = Object.assign({}, pm);
+    return reply(pm);
+  }
   if (p.startsWith('payment_methods/')) return reply(S.cards[p.slice(16)]);
   if (p === 'charges' && m === 'GET') return reply({ data: S.charges.filter((c) => c.customer === q.get('customer')).map((c) => Object.assign({}, c)) });
   if (p === 'refunds' && m === 'POST') {
@@ -297,7 +305,21 @@ function stripeApi(m, url, init) {
     return reply({ object: 'invoice', status: 'draft', amount_due: S.preview != null ? S.preview : firstBill(sub.form), subscription: sub.id });
   }
   if (/^invoices\/[^/]+\/finalize$/.test(p)) return reply({ id: 'in_new', status: 'open' });
-  if (/^invoices\/[^/]+\/pay$/.test(p)) { const i = S.invoices[p.split('/')[1]]; S.payCalls.push({ id: p.split('/')[1], key }); if (i) i.status = 'paid'; return reply({ id: p.split('/')[1], status: 'paid' }); }
+  // Paying a bill with a named card. S.declines[card id] is the bank's no ({ code, decline_code }). The same key gets the
+  // first answer again, a no too, and a bill that is paid cannot be paid twice. S.payBusy: that many callers are told
+  // that somebody else is paying it right now.
+  if (/^invoices\/[^/]+\/pay$/.test(p)) {
+    const iid = p.split('/')[1], i = S.invoices[iid], pm = f.get('payment_method');
+    if (S.payBusy > 0) { S.payBusy--; return reply({ error: { type: 'idempotency_error', message: 'There is currently another in-progress request using this Idempotent Key' } }, 409); }
+    S.payCalls.push({ id: iid, key, card: pm });
+    if (key && S.keys[key]) return reply(S.keys[key].d, S.keys[key].st, { 'idempotent-replayed': 'true' });
+    const keep = (d, st) => { if (key) S.keys[key] = { d, st }; return reply(d, st); };
+    if (S.payErr) return reply({ error: { type: 'api_error', message: 'Stripe had a problem' } }, 500);
+    if (i && i.status === 'paid') return keep({ error: { type: 'invalid_request_error', message: 'Invoice is already paid' } }, 400);
+    if (S.declines[pm]) return keep({ error: Object.assign({ type: 'card_error', message: 'Your card was declined.' }, S.declines[pm]) }, 402);
+    if (i) { i.amount_paid = i.amount_remaining; i.amount_remaining = 0; i.status = 'paid'; S.taken.push({ bill: iid, card: pm, cents: i.amount_paid }); if (S.onPaid) S.onPaid(i); }
+    return keep({ id: iid, status: 'paid', amount_paid: i ? i.amount_paid : 0 }, 200);
+  }
   if (p.startsWith('invoices/') && m === 'POST') {
     // A note on a bill (metadata), or its words on the card statement. Stripe keeps a keyed request to one writer:
     // the same key again gets the first answer back, marked as a replay, and nothing is written twice.
@@ -970,7 +992,7 @@ let cardUrl = '';
 { ok('the customer is on hold', row(U1).status === 'past_due');
   ok('visits after today come off the routes', deleted.some((d) => d.startsWith('stops?customer_id=eq.' + U1 + '&status=in.(scheduled,skipped)&day=gt.')), deleted);
   const m = sent(/^Your card did not go through$/)[0];
-  cardUrl = (m && (/Update my card: (https:\/\/arizonapetwaste\.com\/api\/card\?k=[^\s]+)/.exec(m.text) || [])[1]) || '';
+  cardUrl = (m && (/Update my card: (https:\/\/arizonapetwaste\.com\/pay\/\?k=[^\s]+)/.exec(m.text) || [])[1]) || '';
   ok('the customer is emailed the same day in plain, friendly words: what failed, one link to fix the card, when we try again, and the hold', !!m && m.to[0] === 'test@example.com' && /^Hi Test,/.test(m.text)
     && /We tried to charge your card \$115 for your dog poop pickup\. It did not go through\./.test(m.text) && /This is easy to fix\./.test(m.text) && !!cardUrl && /We will try it again on \w+day, \w+ \d+\./.test(m.text)
     && /Your visits are on hold until the payment goes through\. They start again as soon as it does\./.test(m.text) && /623\.309\.6104/.test(m.text) && !/[–—]| - /.test(m.text), m && m.text);
@@ -979,28 +1001,36 @@ let cardUrl = '';
     && (m.html.match(/>Update my card</g) || []).length === 1 && !/<script|javascript:/i.test(m.html), m && m.html.slice(0, 400));
   const t = cardTexts();
   ok('a text waits for staff to send (they said yes to visit texts)', t.length === 1 && t[0].status === 'queued' && t[0].channel === 'sms' && t[0].to_addr === '6235550100' && t[0].stop_id === null && t[0].customer_id === U1, t);
-  ok('the text is one text long, names us, and says how to stop', t[0].body.length <= 160 && /^Arizona Pet Waste: /.test(t[0].body) && /Reply STOP to opt out\.$/.test(t[0].body) && t[0].body.includes('arizonapetwaste.com/account') && t[0].body.includes('623.309.6104'), t[0].body + ' (' + t[0].body.length + ')');
+  ok('the text names us, has the same card link as the email with a space after it, says how to stop, and is no longer than two texts', t[0].body.length <= 306 && /^Arizona Pet Waste: Your card did not go through/.test(t[0].body) && /Reply STOP to opt out\.$/.test(t[0].body) && t[0].body.includes(': ' + cardUrl + ' ') && t[0].body.includes('623.309.6104') && !/\/account/.test(t[0].body), t[0].body + ' (' + t[0].body.length + ')');
   const o = sent(/^Card failed: /)[0];
   ok('the office gets an alert with the name, address, amount and try number', !!o && o.subject === 'Card failed: Test Person, 123 W Test St ($115, try 1)' && o.to[0] === 'info@arizonapetwaste.com' && !o.html
     && /A payment of \$115 failed\. This was try 1\./.test(o.text) && /Stripe will try the card again on \w+day, \w+ \d+\./.test(o.text) && o.text.includes('Name: Test Person\nAddress: 123 W Test St, 85396\nAmount: $115\nTry: 1\nMobile: 6235550100\nEmail: test@example.com')
-    && /Their visits are on hold\. They stay off new routes until the bill is paid\./.test(o.text) && /We emailed them how to fix it/.test(o.text) && /A text to them is waiting in the Texts tab\. Send it today\./.test(o.text) && /PAUSE SERVICE/.test(o.text), o && [o.subject, o.text]);
+    && /Their visits are on hold\. They stay off new routes until the bill is paid\./.test(o.text) && /We emailed them how to fix it/.test(o.text) && /A text to them is waiting in the Texts tab\. Send it today\./.test(o.text) && /PAUSE SERVICE/.test(o.text)
+    && o.text.includes('Their card link, if you want to send it yourself: ' + cardUrl + ' It works for 30 days.'), o && [o.subject, o.text]);
   ok('the bill itself remembers that try 1 was told, and Stripe is asked to keep that note to one writer', inv.metadata.apw_try === '1' && Number(inv.metadata.apw_mail) > 0 && !inv.metadata.apw_final && S.notes.slice(-1)[0].key === 'apw-try-in_fail-1', [inv.metadata, S.notes.slice(-1)[0] && S.notes.slice(-1)[0].key]);
   ok('this server cancels nothing in Stripe over a failed card', !S.calls.some((c) => c.m === 'DELETE') && !S.calls.some((c) => c.m === 'POST' && /^subscriptions/.test(c.p)));
 
-  // The link in the email opens Stripe's own card page, with no sign in.
-  const tap = async (u) => { S.calls.length = 0; const r = await worker.fetch(new Request(u), env, ctx); await settle(); return { status: r.status, to: r.headers.get('location'), stripe: S.calls.filter((c) => c.p === 'billing_portal/sessions') }; };
-  const old = (r) => r.status === 302 && r.to === 'https://arizonapetwaste.com/account/?card=old' && r.stripe.length === 0;
-  const g = await tap(cardUrl), pf = g.stripe[0] && g.stripe[0].f;
-  ok('the link opens Stripe\'s card page for that one customer, with no sign in and nothing else to tap', g.status === 302 && /^https:\/\/billing\.stripe\.com\//.test(g.to) && !!pf && pf.get('customer') === cus
-    && pf.get('flow_data[type]') === 'payment_method_update' && pf.get('flow_data[after_completion][type]') === 'hosted_confirmation' && /new card is saved/.test(pf.get('flow_data[after_completion][hosted_confirmation][custom_message]'))
-    && pf.get('return_url') === 'https://arizonapetwaste.com/account/', [g.status, g.to, pf && String(pf)]);
-  const [uid, exp, sig] = cardUrl.split('k=')[1].split('.');
-  ok('a changed link opens nothing', old(await tap(cardUrl.slice(0, -2) + (cardUrl.slice(-2) === 'AA' ? 'BB' : 'AA'))) && old(await tap('https://arizonapetwaste.com/api/card')) && old(await tap('https://arizonapetwaste.com/api/card?k=../../x')));
-  ok('a link cannot be moved to another customer or given a later end date', old(await tap('https://arizonapetwaste.com/api/card?k=' + U2 + '.' + exp + '.' + sig)) && old(await tap('https://arizonapetwaste.com/api/card?k=' + uid + '.' + (Number(exp) + 999) + '.' + sig)));
-  const yardSig = crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update(uid + '.' + exp).digest('base64url');
-  ok('a My Yard link cannot be used as a card link, and a card link does not sign anyone in', old(await tap('https://arizonapetwaste.com/api/card?k=' + uid + '.' + exp + '.' + yardSig))
-    && (await call('/api/me/link', 'POST', { k: uid + '.' + exp + '.' + sig })).status === 410);
-  ok('the link lasts 30 days', Number(exp) - nowS() > 29 * DAY && Number(exp) - nowS() <= 30 * DAY && old(await at(later(31), () => tap(cardUrl))));
+  // The link in the email opens our card page for that one customer, with no sign in.
+  const k = cardUrl.split('k=')[1];
+  const tap = (x) => call('/api/pay', 'POST', { k: x });
+  const g = await tap(k);
+  ok('the link is short and ends in a plain letter or number (a phone can leave a dash off the end)', /^[A-Za-z0-9_-]{24}[0-9a-f]{20}$/.test(k) && cardUrl.length < 90, cardUrl);
+  ok('the link opens the card page for that one customer, with no sign in', g.status === 200 && g.d.state === 'due' && g.d.name === 'Test' && g.d.due === '$115', g);
+  const old = (r) => r.status === 410 && r.d.code === 'link_ended' && !r.d.clientSecret;
+  const flip = (x, i) => x.slice(0, i) + (x[i] === 'a' ? 'b' : 'a') + x.slice(i + 1);
+  const mark = (uid, day, word) => { const id = Buffer.from(uid.replace(/-/g, '') + day.toString(16).padStart(4, '0'), 'hex').toString('base64url'); return id + crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update(word + uid + '.' + day).digest('hex').slice(0, 20); };
+  const lastDay = Math.floor(nowS() / DAY) + 30;
+  ok('a changed link opens nothing', old(await tap(flip(k, 43))) && old(await tap(flip(k, 3))) && old(await tap('')) && old(await tap('../../x')) && old(await call('/api/pay', 'POST')));
+  ok('the test makes the same link the server makes', mark(U1, lastDay, 'pay|') === k, [mark(U1, lastDay, 'pay|'), k]);
+  ok('a link cannot be moved to another customer or given a later end date', old(await tap(mark(U2, lastDay, 'pay|').slice(0, 24) + k.slice(24))) && old(await tap(mark(U1, lastDay + 9, 'pay|').slice(0, 24) + k.slice(24))));
+  ok('a link signed for something else is not a card link, and a card link does not sign anyone in', old(await tap(mark(U1, lastDay, ''))) && old(await tap(mark(U1, lastDay, 'card|'))) && (await call('/api/me/link', 'POST', { k })).status === 410);
+  ok('the link lasts 30 days', (await at(later(29), () => tap(k))).status === 200 && old(await at(later(31), () => tap(k))));
+  // The link in emails from before Dec 21, 2026.
+  const before21 = async (q) => { const r = await worker.fetch(new Request('https://arizonapetwaste.com/api/card' + q), env, ctx); await settle(); return { status: r.status, to: r.headers.get('location') }; };
+  const oldK = (uid, exp) => '?k=' + uid + '.' + exp + '.' + crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update('card|' + uid + '.' + exp).digest('base64url');
+  const was = await before21(oldK(U1, nowS() + 5 * DAY));
+  ok('a card link from an email sent before this page was made opens it too, and does not last longer than it did', was.status === 302 && was.to === 'https://arizonapetwaste.com/pay/?k=' + mark(U1, Math.floor((nowS() + 5 * DAY) / DAY), 'pay|') && (await tap(was.to.split('k=')[1])).d.state === 'due', was);
+  ok('one that is too old or made up lands on the page that sends a new link', (await before21(oldK(U1, nowS() - 60))).to === 'https://arizonapetwaste.com/pay/?old=1' && (await before21('?k=' + U1 + '.' + (nowS() + DAY) + '.aaaaaaaaaaaaaaaaaaaaaaaa')).to === 'https://arizonapetwaste.com/pay/?old=1' && (await before21('')).to === 'https://arizonapetwaste.com/pay/?old=1');
   T.errors.length = 0;
 
   const before = mails.length;
@@ -1022,7 +1052,7 @@ let cardUrl = '';
   await at(later(6), () => hook(failedEvt()));
   const again = sent(/^Reminder: your card still did not go through$/)[0], o3 = sent(/^Card failed again: .*try 3\)$/)[0];
   ok('try 3 fails six days after their last email: the customer gets one reminder with the same button', !!again && again.to[0] === 'test@example.com' && /We tried your card again for \$115\. It still did not go through\./.test(again.text)
-    && /Update my card: https:\/\/arizonapetwaste\.com\/api\/card\?k=/.test(again.text) && />Update my card<\/a>/.test(again.html) && /Your visits are still on hold/.test(again.text), again && again.text);
+    && /Update my card: https:\/\/arizonapetwaste\.com\/pay\/\?k=/.test(again.text) && />Update my card<\/a>/.test(again.html) && /Your visits are still on hold/.test(again.text), again && again.text);
   ok('and the office alert for try 3 says a reminder went out', !!o3 && /This was try 3\./.test(o3.text) && /We emailed them a reminder with the same button\./.test(o3.text) && cardTexts().length === 1, o3 && o3.text);
   const p = await call('/api/me/plan', 'GET', null, 'good');
   ok('My Yard shows the hold and no next visits', p.d.plan.hold === true && p.d.plan.next.length === 0 && p.d.plan.canPause === false, p.d);
@@ -1056,7 +1086,7 @@ head('The other order, and a customer with no texts');
   row(U1).texts_visit = false; liveSub.status = 'past_due'; liveSub.latest_invoice = 'in_fail';
   await hook(subEvt('updated', liveSub, {}, { status: 'active' }));
   ok('Stripe’s plan event lands first: on hold, emailed with the card link, no text queued', row(U1).status === 'past_due' && sent(/^Your card did not go through$/).length === 1
-    && /Update my card: https:\/\/arizonapetwaste\.com\/api\/card\?k=/.test(sent(/^Your card did not go through$/)[0].text) && /charge your card \$115/.test(sent(/^Your card did not go through$/)[0].text) && T.messages.length === 0);
+    && /Update my card: https:\/\/arizonapetwaste\.com\/pay\/\?k=/.test(sent(/^Your card did not go through$/)[0].text) && /charge your card \$115/.test(sent(/^Your card did not go through$/)[0].text) && T.messages.length === 0);
   ok('the office is told to call (no text consent)', /They did not agree to texts, so no text is waiting\. Call them today\./.test(sent(/^Card failed: /)[0].text));
   await hook(failedEvt());
   ok('then the bill event lands: nothing more', sent(/^Your card did not go through$/).length === 1 && sent(/^Card failed/).length === 1);
@@ -1092,8 +1122,8 @@ head('A new card while on hold is tried right away');
   await hook({ type: 'customer.updated', data: { object: cu, previous_attributes: { name: 'Old Name' } } });
   ok('a change that is not the card tries nothing', S.payCalls.length === 0);
   await hook({ type: 'customer.updated', data: { object: cu, previous_attributes: { invoice_settings: { default_payment_method: 'pm_old' } } } });
-  ok('a new card on file (the card link in the email does this): the open bill is tried on it, once for that card', S.payCalls.length === 1 && S.payCalls[0].id === 'in_fail' && S.payCalls[0].key === 'apw-newcard-in_fail-pm_new', S.payCalls);
-  S.invoices.in_old = Object.assign({}, inv, { id: 'in_old', created: nowS() - 90 * DAY }); S.payCalls.length = 0; inv.status = 'open'; inv.created = nowS() - 3 * DAY;
+  ok('a new card on file (the card link in the email does this): the open bill is tried on it, once for that card', S.payCalls.length === 1 && S.payCalls[0].id === 'in_fail' && S.payCalls[0].key === 'apw-pay-in_fail-pm_new' && S.payCalls[0].card === 'pm_new', S.payCalls);
+  S.invoices.in_old = Object.assign({}, inv, { id: 'in_old', created: nowS() - 90 * DAY }); S.payCalls.length = 0; inv.status = 'open'; inv.amount_remaining = 11500; inv.amount_paid = 0; inv.created = nowS() - 3 * DAY;
   await hook({ type: 'customer.updated', data: { object: Object.assign({}, cu, { invoice_settings: { default_payment_method: 'pm_newer' } }), previous_attributes: { invoice_settings: { default_payment_method: 'pm_new' } } } });
   ok('a bill left open for three months is not charged to the new card on its own', S.payCalls.length === 1 && S.payCalls[0].id === 'in_fail', S.payCalls);
   delete S.invoices.in_old;
@@ -1124,7 +1154,7 @@ head('The last try fails: PAUSE SERVICE for the office, a last notice for the cu
   ok('it says what to do, and that the plan is not canceled', /1\. Keep them off the route\./.test(ps[0].text) && /2\. Call them\./.test(ps[0].text) && /3\. Their plan is not canceled\. Canceling is your call\./.test(ps[0].text) && /We emailed them a last notice/.test(ps[0].text), ps[0].text);
   const l = sent(/^Last notice: your visits are on hold$/)[0];
   ok('the customer gets a last notice with the button to change their card', !!l && /We tried your card 4 times for \$115\. It did not go through, so we have stopped trying\./.test(l.text) && /Your visits stay on hold until the bill is paid\. To start again, tap the button/.test(l.text)
-    && /Update my card: https:\/\/arizonapetwaste\.com\/api\/card\?k=/.test(l.text) && />Update my card<\/a>/.test(l.html), l && l.text);
+    && /Update my card: https:\/\/arizonapetwaste\.com\/pay\/\?k=/.test(l.text) && />Update my card<\/a>/.test(l.html), l && l.text);
   ok('that is all: no second alert for the same try', mails.length === 2 && sent(/^Card failed/).length === 0, mails.map((x) => x.subject));
   ok('the server looked at the bill three times before calling it the last try, and asked Stripe if the plan was canceled', S.calls.filter((c) => c.m === 'GET' && c.p === 'invoices/in_fail').length === 3 && S.calls.some((c) => c.m === 'GET' && c.p === 'subscriptions/' + liveSub.id));
   ok('nothing is canceled by this server', !S.calls.some((c) => c.m === 'DELETE') && !S.calls.some((c) => c.m === 'POST' && /^subscriptions/.test(c.p)) && row(U1).status === 'past_due');
@@ -2087,7 +2117,8 @@ head('A saved Stripe customer that Stripe no longer has (live, Nov 17, 2026: "Ch
   ok('My Yard still loads', r.status === 200 && !!r.d.plan, r);
   { const exp = Math.floor(Date.now() / 1000) + 86400, sig = crypto.createHmac('sha256', 'apw-yard-link|' + env.SUPABASE_SERVICE_ROLE_KEY).update('card|' + U1 + '.' + exp).digest('base64url');
     const g = await worker.fetch(new Request('https://arizonapetwaste.com/api/card?k=' + U1 + '.' + exp + '.' + sig), env, ctx); await settle();
-    ok('the card link from an email lands on My Yard, not on an error page', g.status === 302 && g.headers.get('location') === 'https://arizonapetwaste.com/account/?card=old', [g.status, g.headers.get('location')]); }
+    const p = await call('/api/pay', 'POST', { k: String(g.headers.get('location')).split('k=')[1] });
+    ok('the card link from an email opens the card page, which says to call us, not an error', g.status === 302 && p.status === 200 && p.d.state === 'call' && !p.d.clientSecret, [g.status, g.headers.get('location'), p]); }
   S.subPosts.length = 0;
   r = await call('/api/me/pause', 'POST', { until: az(30) }, 'good');
   ok('pause when Stripe no longer has the plan (400): a plain message, and the row is not touched', r.status === 400 && /could not pause/.test(r.d.error) && /623\.309\.6104/.test(r.d.error) && row(U1).status === 'active' && S.subPosts.length === 0, r);
