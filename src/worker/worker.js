@@ -441,7 +441,7 @@ async function stripe(env, method, path, params, idem) {
   const headers = { authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'stripe-version': STRIPE_VERSION };
   if (method !== 'GET') headers['content-type'] = 'application/x-www-form-urlencoded';
   if (idem) headers['idempotency-key'] = idem;
-  const r = await fetch(url, { method, headers, body: method !== 'GET' ? q : undefined });
+  const r = await out(env, url, { method, headers, body: method !== 'GET' ? q : undefined });
   const data = await r.json();
   if (!r.ok) {
     const e = new Error('stripe ' + r.status + ' ' + ((data.error && data.error.message) || ''));
