@@ -498,7 +498,7 @@ def _header(home, links):
             '  <a href="tel:+16233096104" class="hcall" aria-label="Call 623.309.6104">623.309.6104</a>\n'
             # Customer login (Joe, Nov 19, 2026: "add a customer login button... That should lead to my yard. Let's put that
             # button on top too, easy to look at"). It opens My Yard. On a phone the words are "Log in", so it fits by Book now.
-            '  <a href="MyYard.dc.html" class="hlog" aria-label="Customer login">' + ICON_USER + '<span class="hlog-l">Customer login</span><span class="hlog-s">Log in</span></a>\n'
+            '  <a href="MyYard.dc.html" class="hlog">' + ICON_USER + '<span class="hlog-l">Customer login</span><span class="hlog-s">Log in</span></a>\n'
             '  <a href="Booking.dc.html" class="btn btn-dot hbook">Book now</a>\n'
             '  <button type="button" class="ibtn mbtn" aria-label="Open menu" onClick="{{ openMenu }}">' + ICON_MENU + '</button>\n'
             '</div></header>')
@@ -556,8 +556,8 @@ def _footer(pre):
             '    <div class="fcol">\n'
             '      <img class="flogo" src="' + BLOB_LOGO_DARK + '" alt="Arizona Pet Waste" width="240" height="73">\n'
             '      <ul class="fcon">\n'
-            '        <li><a href="tel:+16233096104" aria-label="Call us at 623.309.6104">' + _F_PHONE + '<span>Call 623.309.6104</span></a></li>\n'
-            '        <li><a href="sms:+16233096104" aria-label="Text us at 623.309.6104">' + _F_SMS + '<span>Text 623.309.6104</span></a></li>\n'
+            '        <li><a href="tel:+16233096104">' + _F_PHONE + '<span>Call 623.309.6104</span></a></li>\n'
+            '        <li><a href="sms:+16233096104">' + _F_SMS + '<span>Text 623.309.6104</span></a></li>\n'
             '        <li><a href="mailto:info@arizonapetwaste.com">' + _F_MAIL + '<span>info@arizonapetwaste.com</span></a></li>\n'
             '        <li><span class="fcon-t">' + F_CLOCK + '<span>Open 8 am to 5 pm, every day</span></span></li>\n'
             '        <li><a href="Main.dc.html">' + F_GLOBE + '<span>arizonapetwaste.com</span></a></li>\n'

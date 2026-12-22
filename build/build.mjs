@@ -265,10 +265,12 @@ function ratingHtml() {
   const star = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#FBBC04" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.500L12 17.500 6.100 20.600l1.200-6.500L2.500 9.500l6.600-.900z"></path></svg>';
   const mark = brandFile('Google');
   const num = stars.toFixed(1);
-  return '<a class="grs" href="' + esc(GOOGLE) + '" target="_blank" rel="noopener noreferrer" aria-label="' + num + ' out of 5 stars on Google. Read our reviews.">' +
+  const more = count >= 5 ? ', ' + count + ' reviews' : '';
+  // the name starts with the words on the screen, so voice control finds it
+  return '<a class="grs" href="' + esc(GOOGLE) + '" target="_blank" rel="noopener noreferrer" aria-label="' + num + ' on Google' + more + '. ' + num + ' out of 5 stars. Read our reviews.">' +
     (mark ? '<img class="grs-g" src="' + mark + '" alt="" width="22" height="22">' : '') +
     '<span class="grs-s" aria-hidden="true">' + star.repeat(Math.round(stars)) + '</span>' +
-    '<span class="grs-t"><b>' + num + '</b> on Google' + (count >= 5 ? ', ' + count + ' reviews' : '') + '</span></a>';
+    '<span class="grs-t"><b>' + num + '</b> on Google' + more + '</span></a>';
 }
 function reviewsHtml() {
   const rs = (cfg.reviews || []).filter((r) => r && r.name && r.text && r.url && r.stars);
