@@ -103,24 +103,46 @@
       return (e.clientX - r.left - p - k / 2) / Math.max(1, r.width - 2 * p - k) * 100;
     }
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
-    box.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
+    // A finger that lands here may only want to scroll the page. So a touch waits until it moves sideways (a drag) or lifts
+    // without moving (a tap). A scroll up or down never moves the slider: the browser takes it over and sends pointercancel.
+    // A mouse grabs right away.
+    var wait = null;
+    function grab(e) {
       stop();
-      held = true; id = e.pointerId;
+      held = true; wait = null;
       box.classList.add('is-drag');
       box.classList.remove('is-nudge');
-      // A grab on a track moves the handle from where it is. A tap on the yard picture jumps to the finger.
+      // A grab on a track moves the handle from where it is. On the yard picture the line comes to the finger.
       off = o.jump ? 0 : v - at(e);
       if (o.jump) set(at(e));
       if (o.touched) o.touched();
       try { box.setPointerCapture(id); } catch (err) { }
+    }
+    box.addEventListener('pointerdown', function (e) {
+      if (e.button || (id !== null && (held || wait))) return;
+      id = e.pointerId;
+      wait = { x: e.clientX, y: e.clientY };
+      if (e.pointerType === 'mouse' && o.jump) grab(e);
     });
-    box.addEventListener('pointermove', function (e) { if (held && e.pointerId === id) set(at(e) + off); });
+    box.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id) return;
+      if (wait) {
+        var dx = Math.abs(e.clientX - wait.x), dy = Math.abs(e.clientY - wait.y);
+        if (dx < 5 || dx < dy) return;
+        grab(e);
+      }
+      if (held) set(at(e) + off);
+    });
     function up(e) {
-      if (!held || e.pointerId !== id) return;
-      held = false;
+      if (e.pointerId !== id) return;
+      var tap = wait && e.type === 'pointerup', was = held;
+      id = null; wait = null; held = false;
       box.classList.remove('is-drag');
-      if (o.done) o.done(v);
+      if (tap) {
+        box.classList.remove('is-nudge');
+        if (o.touched) o.touched();
+        if (o.tap) o.tap(Math.max(0, Math.min(100, at(e))), v);
+      } else if (was && o.done) o.done(v);
     }
     box.addEventListener('pointerup', up);
     box.addEventListener('pointercancel', up);
@@ -178,7 +200,9 @@
         put(out.mi, (2.4 * (1 - p)).toFixed(1));
         box.querySelector('.hm-rng').setAttribute('aria-valuetext', here ? 'Juan is here' : min + (min === 1 ? ' minute away' : ' minutes away'));
       },
-      touched: function () { mine(); }
+      touched: function () { mine(); },
+      // A tap on the line sends the truck there. A tap on the truck button sends it all the way home (or starts over).
+      tap: function (n, v) { var to = Math.abs(n - v) < 9 ? (v > 98 ? 0 : 100) : n; tk.to(to, 500 + 22 * Math.abs(to - v)); }
     });
     // You can grab the truck on the map too. It goes to the spot on the road that is closest to the finger.
     if (truck && len) {
@@ -228,12 +252,32 @@
     // The visitor took over: stop moving things around under their finger.
     function mine() { if (!auto) return; auto = false; paint(); run(); }
 
+    // After a tap on a step, the buttons and the whole phone are on the screen together. The page moves only if they are not.
+    function fit() {
+      var tabs = el.querySelector('.hm-tabs').getBoundingClientRect(), end = el.querySelector('.hm-stage').getBoundingClientRect().bottom;
+      var bar = doc.querySelector('.hdr'), top = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+      if (tabs.top >= top - 2 && end <= window.innerHeight) return;
+      window.scrollBy({ top: tabs.top - top, behavior: still() ? 'auto' : 'smooth' });
+    }
+
     el.classList.add('is-js');
     left = DUR[1];
-    all(el, '.hm-tabs [data-go]').forEach(function (b) { b.addEventListener('click', function () { go(parseInt(b.getAttribute('data-go'), 10), true); }); });
+    all(el, '.hm-tabs [data-go]').forEach(function (b) { b.addEventListener('click', function () { go(parseInt(b.getAttribute('data-go'), 10), true); fit(); }); });
     all(el, '.hm-steps li').forEach(function (li) {
       li.addEventListener('click', function (e) { if (!e.target.closest('a')) go(parseInt(li.getAttribute('data-go'), 10), true); });
     });
+    // A swipe on the phone goes to the next or the last step, like any phone.
+    var stage = el.querySelector('.hm-stage'), sw = null;
+    stage.addEventListener('pointerdown', function (e) {
+      sw = e.pointerType === 'mouse' || e.target.closest('[data-drag], [data-tk-truck], button, a') ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    stage.addEventListener('pointerup', function (e) {
+      if (!sw || sw.id !== e.pointerId) return;
+      var dx = e.clientX - sw.x, dy = Math.abs(e.clientY - sw.y);
+      sw = null;
+      if (Math.abs(dx) > 36 && Math.abs(dx) > dy * 1.4) go(dx < 0 ? s % 4 + 1 : (s + 2) % 4 + 1, true);
+    });
+    stage.addEventListener('pointercancel', function () { sw = null; });
     if (pp) pp.addEventListener('click', function () { auto = !auto; if (auto) { left = DUR[s]; if (s === 2) tk.set(0); } paint(); run(); });
     watch(el.querySelector('.hm-stage'), 0.5, function (on) {
       if (on === seen) return;
@@ -245,13 +289,14 @@
 
   /* ---------- 3. you try it: the yard ---------- */
   function yard(box) {
-    slider(box, {
+    var sl = slider(box, {
       jump: true,
       draw: function (v) {
         box.classList.toggle('no-a', v < 20);
         box.classList.toggle('no-b', v > 78);
         box.querySelector('.hm-rng').setAttribute('aria-valuetext', Math.round(v) + ' percent clean');
-      }
+      },
+      tap: function (n) { sl.to(n, 380); }
     });
     wave(box, 0.7);
   }
@@ -272,6 +317,8 @@
       },
       // Let go most of the way and it swings shut by itself. Let go early and it swings back open.
       touched: function () { opening = false; },
+      // Many people tap a slider like a button. That shuts the gate too.
+      tap: function () { if (!el.classList.contains('is-shut')) sl.to(100, 900); },
       done: function (v) { if (!el.classList.contains('is-shut')) sl.to(v > 55 ? 100 : 0, 420); }
     });
     if (re) re.addEventListener('click', function () {

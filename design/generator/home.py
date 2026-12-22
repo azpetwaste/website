@@ -127,7 +127,7 @@ _SCR2 = ('<div class="ph-s ph-s2">' + _status('10:03') +
          '<path d="' + _ROAD + '" fill="none" stroke="#FF4A1C" stroke-opacity=".22" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"></path>'
          '<path data-tk-road d="' + _ROAD + '" fill="none" stroke="#FF4A1C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>'
          '<g transform="translate(62 230)"><path d="M-13 14V-3L0-15 13-3V14Z" fill="#F6E9D8" stroke="#0B1230" stroke-width="2.500" stroke-linejoin="round"></path><rect x="-3.500" y="4" width="7" height="10" fill="#0B1230"></rect></g>'
-         '<g class="tk-t" data-tk-truck transform="translate(222 92)"><circle class="tk-p" r="22" fill="#FF4A1C" opacity=".25"></circle><circle r="15.500" fill="#FF4A1C" stroke="#FFFFFF" stroke-width="2.400"></circle>'
+         '<g class="tk-t" data-tk-truck transform="translate(222 92)"><circle r="32" fill="#FF4A1C" opacity="0"></circle><circle class="tk-p" r="22" fill="#FF4A1C" opacity=".25"></circle><circle r="15.500" fill="#FF4A1C" stroke="#FFFFFF" stroke-width="2.400"></circle>'
          '<g transform="translate(-9.500 -7) scale(.8)"><path d="M0 2.500h13v11H0zM14.500 5.500h5l3.500 4.500v3.500h-8.500z" fill="#FFFFFF"></path><circle cx="5" cy="14.500" r="2.600" fill="#0E1430" stroke="#FFFFFF" stroke-width="1.200"></circle><circle cx="18" cy="14.500" r="2.600" fill="#0E1430" stroke="#FFFFFF" stroke-width="1.200"></circle></g></g></svg>'
          '<img class="ph-logo" src="' + BLOB_LOGO_DARK + '" alt="" width="120" height="36" loading="lazy"><span class="tk-chip" aria-hidden="true">Sample</span>'
          '<div class="tk-c"><p class="tk-w"><i aria-hidden="true">J</i><b data-tk-who>Juan is on the way</b></p>'
@@ -337,7 +337,7 @@ def _day_map():
 HOME_CSS = _min(r"""
 /* light sections on the dark page: the light colors of .apw, set again */
 .apw .hm-day{--bg:#F6F4EF;--bg2:#FFFFFF;--bg3:#E4EEF8;--card:#FFFFFF;--ink:#0E1430;--ink2:#3E4668;--mute:#4A5272;--line:#DAD3C4;--line2:#A9AEC4;--field:#8A91B0;--accent-text:#B02A08;--accent-soft:#FFE1D6;--shadow:0 14px 34px rgba(10,15,36,.14)}
-.apw .hm-sec{padding-top:50px;padding-bottom:50px}
+.apw .hm-sec{padding-top:44px;padding-bottom:44px}
 .apw .hm-day+.hm-day{padding-top:0}
 .apw .hm-sec .btn{text-decoration:none}
 /* Christmas pieces: hidden here, shown by the build until December 31, 2026 */
@@ -355,14 +355,13 @@ HOME_CSS = _min(r"""
 .apw .hm-u .grv{width:100%;margin:6px 0 4px}
 .apw .hm-lic{margin:8px 0 0;font-size:16px;font-weight:600;line-height:1.45;color:#F6F4EF}
 .apw .hm-lic span{display:block;font-weight:400;color:#D5DAF0}
-.apw .hm-film{position:relative;height:min(104vw,480px);overflow:hidden;background:#141D3D}
+.apw .hm-film{position:relative;height:min(94vw,440px);overflow:hidden;background:#141D3D}
 .apw .hm-film picture{display:contents}
 .apw .hm-film .hv-po,.apw .hm-film video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .apw .hm-film video{opacity:0}
 .apw .hm-film.is-live video{opacity:1}
 .apw .hm-film::after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(7,11,27,.92) 8%,rgba(7,11,27,.66) 46%,rgba(7,11,27,0));pointer-events:none}
-.apw .hm-say{position:absolute;z-index:2;left:20px;right:76px;bottom:20px;margin:0;font-size:17px;line-height:1.45;color:#F6F4EF}
-.apw .hm-say b{margin-bottom:8px;font-family:var(--f-head);font-stretch:70%;font-weight:850;font-size:34px;letter-spacing:-.004em;line-height:.96;text-wrap:balance}
+.apw .hm-say{position:absolute;z-index:2;left:20px;right:78px;bottom:18px;margin:0;font-size:18px;font-weight:500;line-height:1.4;color:#F6F4EF}
 .apw .hm-pp,.apw .hv-pp{position:absolute;z-index:3;right:16px;bottom:18px;display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:rgba(7,11,27,.72);color:#F6F4EF;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .apw .hv-pp[hidden]{display:none}
 .apw .hm-pp svg{width:22px;height:22px}
@@ -453,7 +452,7 @@ HOME_CSS = _min(r"""
 .apw .hm-tabs b{font-stretch:66%;font-weight:900;font-size:22px;color:#B02A08}
 .apw .hm-tabs button[aria-pressed="true"]{border-color:#0E1430;background:#0E1430;color:#F6F4EF}
 .apw .hm-tabs button[aria-pressed="true"] b{color:#FF6B42}
-.apw .hm-stage{position:relative;display:grid;place-items:center;margin-top:10px;padding:20px 0 24px;border-radius:20px;overflow:hidden;background:#FCE6CC;isolation:isolate}
+.apw .hm-stage{position:relative;display:grid;place-items:center;margin-top:8px;padding:12px 0 14px;border-radius:20px;overflow:hidden;background:#FCE6CC;isolation:isolate;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .apw .hm-des{position:absolute;inset:0;z-index:-1;display:block;width:100%;height:100%}
 .apw .hm-stage .hm-pp{right:12px;bottom:12px;background:#0E1430}
 .apw .hm-steps{position:relative;margin:18px 0 0;padding:0;list-style:none}
@@ -472,7 +471,9 @@ HOME_CSS = _min(r"""
 .apw .hm-go .tl{justify-content:center}
 
 /* the phone. Every size in it is in em, so font-size on .phn makes the whole phone bigger or smaller */
-.apw .phn{position:relative;width:27.4em;height:57.4em;font-size:clamp(8.200px,2.400vw,10.200px);border-radius:4.900em;background:linear-gradient(100deg,#8E3413 0,#FFA176 3%,#F0713A 9%,#D9531F 30%,#E8622C 70%,#C9471A 91%,#FFB28C 97%,#8E3413 100%);box-shadow:inset 0 0 0 .100em rgba(255,214,190,.5),inset 0 0 .350em .150em rgba(90,28,6,.45),0 3.600em 5em -2.200em rgba(60,28,10,.6),0 .8em 1.600em -.4em rgba(60,28,10,.3)}
+.apw .phn{position:relative;width:27.4em;height:57.4em;font-size:clamp(7.800px,2.400vw,10.200px);border-radius:4.900em;background:linear-gradient(100deg,#8E3413 0,#FFA176 3%,#F0713A 9%,#D9531F 30%,#E8622C 70%,#C9471A 91%,#FFB28C 97%,#8E3413 100%);box-shadow:inset 0 0 0 .100em rgba(255,214,190,.5),inset 0 0 .350em .150em rgba(90,28,6,.45),0 3.600em 5em -2.200em rgba(60,28,10,.6),0 .8em 1.600em -.4em rgba(60,28,10,.3)}
+/* on a phone the four step buttons and the whole phone fit on the screen together, under the top bar and over the browser bars (svh) */
+@supports (height:1svh){.apw .phn{font-size:clamp(7.800px,min(2.400vw,calc((100svh - 164px)/57.400)),10.200px)}}
 .apw .phn::before{content:"";position:absolute;inset:.440em;border-radius:4.500em;background:#05060C;box-shadow:inset 0 0 0 .120em #2A2D38}
 .apw .phn::after{content:"";position:absolute;left:0;right:0;top:9.400em;height:.300em;background:rgba(80,26,6,.35);-webkit-mask:linear-gradient(90deg,#000 .440em,transparent .440em calc(100% - .440em),#000 calc(100% - .440em));mask:linear-gradient(90deg,#000 .440em,transparent .440em calc(100% - .440em),#000 calc(100% - .440em));box-shadow:0 38em 0 rgba(80,26,6,.35)}
 .apw .ph-b{position:absolute;width:.340em;background:linear-gradient(90deg,#A23C15,#E8622C 60%,#8E3413)}
@@ -550,7 +551,7 @@ HOME_CSS = _min(r"""
 .apw .hm-ba-a{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--v)*1%) 0 0)}
 .apw .hm-ba-l{position:absolute;z-index:2;top:0;bottom:0;left:calc(var(--v)*1%);width:4px;margin-left:-2px;background:#F6F4EF;pointer-events:none}
 .apw .hm-ba-k{position:absolute;z-index:3;left:calc(var(--v)*1%);top:62%;width:64px;height:64px;margin:-32px 0 0 -32px;border:4px solid #F6F4EF}
-.apw .hm-tag{position:absolute;z-index:1;top:14px;padding:7px 12px 6px;border-radius:8px;font-family:var(--f-head);font-stretch:84%;font-weight:800;font-size:18px;line-height:1.1;pointer-events:none;transition:opacity .2s ease}
+.apw .hm-tag{position:absolute;z-index:1;bottom:14px;padding:7px 12px 6px;border-radius:8px;font-family:var(--f-head);font-stretch:84%;font-weight:800;font-size:18px;line-height:1.1;pointer-events:none;transition:opacity .2s ease}
 .apw .hm-tag-a{left:14px;background:#FF4A1C;color:#0E1430}
 .apw .hm-tag-b{right:14px;background:#0A0F24;color:#F6F4EF}
 .apw .hm-ba.no-a .hm-tag-a,.apw .hm-ba.no-b .hm-tag-b{opacity:0}
@@ -610,7 +611,7 @@ HOME_CSS = _min(r"""
 .apw .hm-yes b{color:var(--ink)}
 .apw .hm-day .wh-t{margin-top:10px}
 /* 9. the last call, on our street at night */
-.apw .hm-last{position:relative;overflow:hidden;padding:54px 20px 0;background:#070B1B;color:#F6F4EF}
+.apw .hm-last{position:relative;overflow:hidden;padding:48px 20px 0;background:#070B1B;color:#F6F4EF}
 .apw .hm-last-g{display:grid;grid-template-columns:minmax(0,1fr);gap:30px}
 .apw .hm-last h2{font-size:clamp(52px,15.500vw,72px);line-height:.92}
 .apw .hm-last .btn{margin-top:20px}
@@ -709,7 +710,6 @@ HOME_CSS = _min(r"""
 .apw .hm-lic{margin-top:6px}
 .apw .hm-lic span{display:inline}
 .apw .hm-say{left:36px;right:100px;bottom:32px;max-width:26em;font-size:19px}
-.apw .hm-say b{font-size:46px}
 .apw .hv-pp{right:32px;bottom:32px}
 .apw .hm-trust .seals-m{padding-left:40px;padding-right:40px}
 .apw .hm-trust .fmem-top{max-width:1200px;gap:26px 72px}

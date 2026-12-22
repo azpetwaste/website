@@ -1,4 +1,4 @@
-"""The home page in a real browser: the instant quote, the phone, the truck, the yard slider, the gate, the videos and the Christmas pieces.
+"""The home page in a real browser: the instant quote, the phone, the truck, the yard slider, the gate, the videos, the Christmas pieces, and all of it by thumb.
 
     npm run build && python3 build/home.test.py
 
@@ -148,6 +148,55 @@ try:
         ok('the Christmas pieces are there while the lights are up, and gone when they are not', (on > 5) if lights else on == 0, [lights, on])
         page.evaluate("() => document.documentElement.classList.add('xl-over')")
         ok('they all go away with the lights', page.evaluate(XM) == 0, page.evaluate(XM))
+        ctx.close()
+
+        print('A thumb on a phone, 390 by 664 (an iPhone with the browser bars up)')
+        ctx, page = open_home(browser, 390, 664, has_touch=True, is_mobile=True)
+        cd = ctx.new_cdp_session(page)
+
+        def thumb(x1, y1, x2, y2, n=10):
+            """A real touch, so the browser may take it over to scroll the page, the way a phone does."""
+            cd.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x1, 'y': y1}]})
+            for i in range(1, n + 1):
+                cd.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x1 + (x2 - x1) * i / n, 'y': y1 + (y2 - y1) * i / n}]})
+                page.wait_for_timeout(16)
+            cd.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            page.wait_for_timeout(400)
+
+        where = lambda sel: page.query_selector(sel).bounding_box()
+        at = lambda name: int(page.input_value('[data-drag="%s"] .hm-rng' % name))
+        top = lambda: page.evaluate('() => scrollY')
+        ok('the first screen has no greeting on it', 'Merry Christmas' not in page.inner_text('.hm-hero'))
+        for name in ('yard', 'gate'):
+            show(page, '[data-drag="%s"]' % name)
+            r, v, y = where('[data-drag="%s"]' % name), at(name), top()
+            thumb(r['x'] + r['width'] * .6, r['y'] + r['height'] * .6, r['x'] + r['width'] * .62, r['y'] + r['height'] * .6 - 160)
+            ok('a scroll that starts on the %s slider scrolls the page and leaves the slider alone' % name, at(name) == v and top() > y + 60, [v, at(name), top() - y])
+        show(page, '[data-drag="yard"]')
+        r = where('[data-drag="yard"]')
+        page.touchscreen.tap(r['x'] + r['width'] * .8, r['y'] + r['height'] / 2)
+        page.wait_for_timeout(700)
+        ok('a tap on the yard brings the line to the finger', abs(at('yard') - 80) < 8, at('yard'))
+        show(page, '[data-drag="gate"]')
+        r = where('[data-drag="gate"]')
+        page.touchscreen.tap(r['x'] + r['width'] * .6, r['y'] + r['height'] / 2)
+        page.wait_for_timeout(1500)
+        ok('a tap on "Slide to shut the gate" shuts it too', page.evaluate(shut))
+        show(page, '.hm-tabs')
+        page.tap('.hm-tabs [data-go="2"]')
+        page.wait_for_timeout(900)
+        fits = page.evaluate("() => [document.querySelector('.hm-tabs').getBoundingClientRect().top - document.querySelector('.hdr').getBoundingClientRect().bottom, innerHeight - document.querySelector('.hm-stage').getBoundingClientRect().bottom]")
+        ok('after a tap on a step, the four buttons and the whole phone are on the screen', min(fits) >= -1, fits)
+        r = where('[data-drag="truck"]')
+        page.touchscreen.tap(r['x'] + 22, r['y'] + r['height'] / 2)
+        page.wait_for_timeout(3200)
+        ok('a tap on the truck button drives it to the house', text(page, '[data-tk-who]') == 'Juan is here', text(page, '[data-tk-who]'))
+        r = where('.hm-stage')
+        steps = []
+        for a, b in ((.7, .3), (.7, .3), (.3, .7)):
+            thumb(r['x'] + r['width'] * a, r['y'] + r['height'] * .25, r['x'] + r['width'] * b, r['y'] + r['height'] * .26)
+            steps.append(page.get_attribute('[data-visit]', 'data-s'))
+        ok('a swipe on the phone goes to the next step and back', steps == ['3', '4', '3'], steps)
         ctx.close()
 
         print('Less motion')
