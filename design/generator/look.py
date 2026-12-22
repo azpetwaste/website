@@ -154,100 +154,6 @@ SCENE_FIX_CSS = _min(r"""
 .apw .vs .stampv{font-family:var(--f-head);font-stretch:72%;font-weight:800;letter-spacing:.05em}
 """)
 
-# The phone with our videos (home page, How it works). One flat orange phone, like a work phone in a bright case.
-# Under 500 px of room the clip names are chips under the phone. With more room they are a list beside it.
-# src/runtime/reel.js runs it and adds .is-js. Until then the video keeps the browser's own controls, so it works with no script.
-REEL_CSS = _min(r"""
-.apw .how-v{container-type:inline-size}
-.apw .rl{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;row-gap:18px}
-.apw .rl-ph{position:relative;width:min(100%,276px);padding:9px;border-radius:40px;background:#FF4A1C}
-.apw .rl-ph::before,.apw .rl-ph::after{content:"";position:absolute;width:4px;background:#FF4A1C}
-.apw .rl-ph::before{right:-4px;top:24%;height:13%;border-radius:0 3px 3px 0}
-.apw .rl-ph::after{left:-4px;top:19%;height:8%;border-radius:3px 0 0 3px}
-.apw .rl-scr{position:relative;overflow:hidden;aspect-ratio:9/16;border:3px solid #0A0F24;border-radius:31px;background:#070B1B;isolation:isolate;scroll-margin:84px 0 16px}
-.apw .rl-po,.apw .rl-v{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
-.apw .rl.is-js .rl-scr{cursor:pointer}
-.apw .rl.is-js .rl-v{opacity:0}
-.apw .rl.is-js.is-live .rl-v{opacity:1}
-.apw .rl-bars{position:absolute;z-index:2;left:16px;right:16px;top:13px;display:none;gap:4px;pointer-events:none}
-.apw .rl.is-js .rl-bars{display:flex}
-.apw .rl-bars i{flex:1;height:4px;overflow:hidden;border-radius:2px;background:rgba(7,11,27,.5);box-shadow:0 0 0 1px rgba(7,11,27,.3)}
-.apw .rl-bars b{display:block;height:100%;background:#F6F4EF;transform:scaleX(0);transform-origin:0 50%}
-.apw .rl-pp{position:absolute;z-index:3;left:11px;bottom:11px;display:none;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:#0A0F24;color:#F6F4EF;cursor:pointer}
-.apw .rl.is-js .rl-pp{display:grid}
-.apw .rl-pp svg{display:block;width:22px;height:22px}
-.apw .rl-pp .rl-pl,.apw .rl.is-play .rl-pp .rl-pa{display:block}
-.apw .rl-pp .rl-pa,.apw .rl.is-play .rl-pp .rl-pl{display:none}
-.apw .rl:not(.is-play) .rl-pp{left:50%;top:50%;bottom:auto;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:18px;background:#FF4A1C;color:#0E1430}
-.apw .rl:not(.is-play) .rl-pp svg{width:38px;height:38px}
-.apw .rl-pp:focus-visible{outline-color:#F6F4EF}
-.apw .rl-l{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
-.apw .rl-i{display:inline-flex;align-items:center;min-height:46px;padding:0 14px;border:2px solid var(--line2);border-radius:12px;color:var(--ink);font-family:var(--f-head);font-stretch:88%;font-size:17px;font-weight:750;line-height:1.1;text-decoration:none;white-space:nowrap}
-.apw .rl-i:hover{border-color:var(--ink)}
-.apw .rl-i[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:#0E1430}
-.apw .rl-ic,.apw .rl-s,.apw .rl-d{display:none}
-@container (min-width:500px){
-.apw .rl{grid-template-columns:auto minmax(0,1fr);column-gap:30px;align-items:center;justify-items:stretch}
-.apw .rl-ph{width:clamp(200px,calc((100vh - 120px) * .5625),276px)}
-.apw .rl-l{display:block;border-top:1px solid var(--line)}
-.apw .rl-i,.apw .rl-i:hover,.apw .rl-i[aria-current="true"]{display:grid;grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:"i t d" "i s s";column-gap:12px;row-gap:4px;align-items:baseline;min-height:0;padding:15px 0 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-stretch:86%;font-size:21px;font-weight:800;white-space:normal}
-.apw .rl-ic{grid-area:i;align-self:start;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;color:var(--mute)}
-.apw .rl-ic svg{display:block;width:16px;height:16px}
-.apw .rl-i[aria-current="true"] .rl-ic{background:var(--accent);color:#0E1430}
-.apw .rl-t{grid-area:t}
-.apw .rl-i:hover .rl-t{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent)}
-.apw .rl-s{grid-area:s;display:block;font-family:var(--f-text);font-stretch:104%;font-size:16px;font-weight:400;line-height:1.4;color:var(--ink2)}
-.apw .rl-d{grid-area:d;display:block;font-family:var(--f-text);font-stretch:104%;font-size:15px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--mute)}
-}
-/* on a computer the phone stays on screen while the steps scroll by, so the phone and what sits with it must fit the height of the window */
-@media (min-width:1024px) and (max-width:1167px){.apw .rl-ph{width:clamp(190px,calc((100vh - 400px) * .5625),276px)}}
-@media (min-width:1168px){.apw .rl-ph{width:clamp(200px,calc((100vh - 250px) * .5625),276px)}}
-""")
-
-# The header video (home page). One film of a real visit plays behind the H1, under a flat navy layer so the words stay easy to read.
-# The film also sits behind the top bar while the page is at the very top (html.hv-top, set in the page head and kept by src/runtime/hv.js).
-# Everything that sits on the film is see through: the Book buttons are an orange outline, not a filled box. Joe, Nov 15, 2026.
-HV_CSS = _min(r"""
-.apw .hero-hv{isolation:isolate;overflow:visible;padding-bottom:76px;background:#0A0F24}
-.apw .hv{position:absolute;z-index:-1;left:0;right:0;bottom:0;top:-69px;overflow:hidden;background:#0A0F24}
-.apw .hv picture{display:contents}
-.apw .hv-po,.apw .hv video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
-.apw .hv video{opacity:0}
-.apw .hv.is-live video{opacity:1}
-.apw .hv::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(10,15,36,.58)}
-.apw .hero-hv .hero-h1,.apw .hero-hv .hero-p,.apw .hero-hv .hero-call,.apw .hero-hv .hero-call a,.apw .hero-hv .hero-call b{color:#F6F4EF}
-.apw .hero-hv .h1-b{color:#F6F4EF}
-.apw .hero-hv .hero-sm,.apw .hero-hv .hero-pr span{color:#E3E7F6}
-.apw .hero-hv .hero-pr,.apw .hero-hv .hero-pr b{color:#F6F4EF}
-.apw .hero-hv .hero-p{margin-bottom:0}
-.apw .hero-hv .btn-dot{background:transparent;border-color:#FF4A1C;border-width:3px;color:#F6F4EF}
-.apw .hero-hv .btn-dot:not(:disabled):hover{background:#FF4A1C;color:#0E1430}
-.apw .hv-pp{position:absolute;z-index:2;right:16px;bottom:16px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:2px solid rgba(246,244,239,.7);border-radius:50%;background:transparent;color:#F6F4EF;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.apw .hv-pp[hidden]{display:none}
-.apw .hv-pp:hover{border-color:#F6F4EF}
-.apw .hv-pp:focus-visible{outline:3px solid #F6F4EF;outline-offset:3px}
-.apw .hv-pp .hv-i2,.apw .hv-pp.is-paused .hv-i1{display:none}
-.apw .hv-pp.is-paused .hv-i2{display:block}
-html.hv-top .apw .hdr:has(+ .hero-hv){background:transparent;border-bottom-color:transparent}
-html.hv-top .apw .hdr:has(+ .hero-hv) .hbook{background:transparent;border-color:#FF4A1C;color:#F6F4EF}
-html.hv-top .apw .hdr:has(+ .hero-hv) .hbook:hover{background:#FF4A1C;color:#0E1430}
-@media (min-width:1024px){
-.apw .hv{top:-89px}
-.apw .hero-hv{padding-top:clamp(56px,9vh,104px);padding-bottom:clamp(84px,13vh,140px)}
-.apw .hero-hv .hero-g{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "p" "q" "c" "s" "r";grid-template-rows:auto}
-.apw .hero-hv .hero-pr{grid-area:q;margin-top:24px;font-size:21px}
-.apw .hero-hv .hero-pr b{font-size:48px}
-.apw .hero-hv .hero-pr span{font-size:17px}
-.apw .hero-hv .hero-p{max-width:30em}
-.apw .hero-hv .h1-a{max-width:6.7em}
-.apw .hero-hv{min-height:min(74vh,740px)}
-.apw .hero-hv .hero-g{align-content:center}
-.apw .hv-pp{right:40px;bottom:28px}
-.apw .hv-po,.apw .hv video{object-position:50% 30%}
-}
-@media print{.apw .hv video,.apw .hv-pp{display:none}}
-""")
-
 HDR_CSS = _min(r"""
 .apw .hdr{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .apw .hin{display:flex;align-items:center;gap:8px;max-width:1280px;height:68px;margin:0 auto;padding:0 12px 0 14px}
@@ -331,226 +237,6 @@ DZ_CSS = _min(r"""
 }
 """)
 
-# The home page as rebuilt on December 15, 2026 (Joe: "It just needs to be super simple: they land on mobile, and all of a
-# sudden, it's there... a form probably at the top", "the front page is just super long. If we can try and condense it").
-# The first screen is the instant free quote: one cream paper card, like the price card, on the header film. It is the one
-# solid thing on the film, because a form has to be easy to read. Under it the page has four pieces: how it works with the
-# proof (truck link, before and after, gate photo), Juan, the areas map and the questions, then the last call.
-# The markup is QUOTE, PF_TRUCK and PF_BA in parts.py and main.tpl.html. src/runtime/apw.js (drawQuote) shows the price.
-HOME2_CSS = _min(r"""
-/* the first screen: a small H1, then the quote */
-.apw .hero-q{padding-top:16px;padding-bottom:34px}
-.apw .hero-q .hero-h1{font-size:clamp(31px,9.3vw,44px);line-height:.95}
-.apw .hero-q .h1-b{margin-top:.5em;font-size:16px;line-height:1.25}
-.apw .hero-q .hero-cta{margin-top:10px}
-.apw .hero-q .hero-p{margin-top:14px;font-size:17px}
-.apw .qz{order:1;margin-top:14px;padding:16px 16px 16px;border-radius:16px;background:#F6F4EF;color:#0E1430;box-shadow:0 24px 44px -20px rgba(0,0,0,.7);scroll-margin-top:84px}
-.apw .qz [hidden]{display:none!important}
-.apw .qz-t{margin:0;font-family:var(--f-head);font-stretch:68%;font-weight:900;font-size:36px;letter-spacing:-.006em;line-height:.95;color:#0E1430}
-.apw .qz-s{margin:6px 0 0;font-size:16px;line-height:1.4;color:#3E4668}
-.apw .qz-q{margin:14px 0 0;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:20px;line-height:1.2;color:#0E1430}
-.apw .qz-dogs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
-.apw .qz-dogs3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.apw .qz-d{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 4px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:#FFFFFF;color:#0E1430;font-family:var(--f-head);font-stretch:80%;font-weight:850;font-size:28px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.apw .qz-dw{min-height:52px;font-size:19px;font-stretch:86%;font-weight:800}
-@media (hover:hover){.apw .qz-d:hover,.apw .qz-p:hover{border-color:#0E1430}}
-.apw .qz-d[aria-pressed="true"]{border-color:#FF4A1C;background:#FF4A1C}
-.apw .qz-d:focus-visible,.apw .qz-p:focus-visible{outline:3px solid #0E1430;outline-offset:2px}
-/* How often: one choice on each row, the name on the left and its price on the right, like the plan pickers people know from their phone */
-.apw .qz-plans{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
-.apw .qz-p{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:48px;padding:4px 12px;border:2px solid rgba(14,20,48,.5);border-radius:12px;background:#FFFFFF;color:#0E1430;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.apw .qz-p::before{content:"";box-sizing:border-box;width:20px;height:20px;border:2px solid rgba(14,20,48,.5);border-radius:50%;background:#FFFFFF}
-.apw .qz-p b{font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:18px;line-height:1.1}
-.apw .qz-p span{font-size:16px;font-weight:600;line-height:1.2;color:#3E4668;white-space:nowrap}
-.apw .qz-p i{position:absolute;right:10px;top:-13px;padding:4px 8px 3px;border-radius:6px;background:#FF4A1C;color:#0E1430;font-family:var(--f-head);font-style:normal;font-stretch:84%;font-weight:800;font-size:15px;line-height:1.1}
-.apw .qz-rec{margin-top:6px}
-.apw .qz-p[aria-pressed="true"]{border-color:#FF4A1C;background:#FFF0EA;box-shadow:inset 0 0 0 1px #FF4A1C}
-.apw .qz-p[aria-pressed="true"]::before{border:6px solid #FF4A1C;background:#0E1430}
-.apw .qz-p[aria-pressed="true"] span{color:#0E1430}
-/* Your price: the one navy block on the card, with the one orange button in it */
-.apw .qz-tot{margin-top:14px;padding:14px 14px 14px;border-radius:12px;background:#0E1430;color:#F6F4EF}
-.apw .qz-yp{margin:0;font-size:16px;font-weight:700;line-height:1.2;color:#AEB5D8}
-.apw .qz-price{display:flex;align-items:baseline;gap:8px;margin:5px 0 0}
-.apw .qz-price b{font-family:var(--f-head);font-stretch:66%;font-weight:900;font-size:64px;letter-spacing:-.01em;line-height:.86;color:#F6F4EF}
-.apw .qz-price span{font-size:18px;line-height:1.1;color:#E3E7F6}
-.apw .qz-what{margin:7px 0 0;font-size:16px;line-height:1.4;color:#E3E7F6}
-.apw .hero-hv .qz .btn-dot{margin-top:12px;background:#FF4A1C;border-color:#FF4A1C;border-width:2px;color:#0E1430;text-decoration:none}
-.apw .hero-hv .qz .btn-dot:not(:disabled):hover{background:#FF6B42;border-color:#FF6B42;color:#0E1430}
-.apw .qz .btn-dot:focus-visible{outline-color:#F6F4EF}
-/* no hidden fees, no travel fees, no contract, cancel anytime: on the card from the start, two by two */
-.apw .qz-yes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin:14px 2px 0;padding:0;list-style:none}
-.apw .qz-yes li{display:flex;align-items:center;gap:6px;font-family:var(--f-head);font-stretch:86%;font-weight:750;font-size:16px;line-height:1.2;color:#0E1430;white-space:nowrap}
-.apw .qz-yes li::marker{content:none}
-.apw .qz-yes svg{flex:0 0 auto;color:#1E7A52}
-.apw .qz-fine{margin:10px 0 0;font-size:15px;line-height:1.45;color:#3E4668}
-.apw .qz-fine a{display:inline-flex;align-items:center;min-height:44px;color:#0E1430;font-weight:700}
-/* a small phone: a little tighter, so Book now is on the screen right after the tap (measured at 360 by 640) */
-@media (max-width:399px){
-.apw .qz-q{margin-top:12px}
-.apw .qz-d{min-height:54px}
-.apw .qz-plans{gap:6px}
-.apw .qz-p{min-height:46px;column-gap:8px;padding:3px 10px}
-.apw .qz-p b{font-stretch:80%}
-.apw .qz-p span{font-size:15px}
-.apw .qz-tot{margin-top:12px;padding:12px 12px 12px}
-.apw .qz-price b{font-size:58px}
-}
-@media (max-width:359px){
-.apw .qz{padding:14px 12px 14px}
-.apw .qz-t{font-size:32px}
-.apw .qz-p{padding:3px 9px}
-.apw .qz-p b{font-size:17px}
-.apw .qz-dw{font-size:17px}
-.apw .qz-yes{column-gap:6px}
-.apw .qz-yes li{gap:4px;font-size:15px;font-stretch:80%}
-}
-/* how it works, with the proof beside each step: the truck link and the gate photo sit to the right of their words, the before and after pair under its words */
-.apw .pf>li{grid-template-columns:34px minmax(0,1fr);column-gap:10px;padding:18px 0 20px}
-.apw .pf>li::before{font-size:46px}
-.apw .pf h3{font-size:22px;text-wrap:balance}
-.apw .pf p{margin-top:6px;font-size:16px}
-.apw .pf .pf-t .tl{margin-top:2px;font-size:16px}
-.apw .pf>li.pf-side{grid-template-columns:34px minmax(0,1fr) 130px}
-.apw .pf>li>.pf-ph{grid-column:3;grid-row:1;align-self:start;margin:2px 0 0}
-.apw .pf>li>.pf-ba{grid-column:2;margin:12px 0 0}
-.apw .pf-phone{padding:4px;border-radius:20px;background:#FF4A1C}
-.apw .pf-phone img{display:block;width:100%;height:auto;border-radius:16px;background:#0A0F24}
-.apw .pf-ba2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:520px}
-.apw .pf-b{position:relative}
-.apw .pf-b img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#141D3D}
-.apw .pf-b span{position:absolute;left:7px;top:7px;padding:5px 9px 4px;border-radius:6px;background:#0A0F24;color:#F6F4EF;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:15px;line-height:1.1}
-.apw .pf-b:last-child span{background:#FF4A1C;color:#0E1430}
-.apw .pf-ba figcaption,.apw .pf-gate figcaption{margin-top:8px;font-size:15px;line-height:1.35;color:var(--mute)}
-.apw .pf-gate{padding:4px 6px 0 0}
-.apw .pf-pr{padding:6px 6px 0;transform:rotate(2deg)}
-.apw .pf-pr img{aspect-ratio:1/1}
-.apw .pf-pr .stamp{right:-8px;bottom:30px;padding:2px;border-width:2px;border-radius:7px;font-size:11.5px}
-.apw .pf-pr .stamp>span{padding:4px 6px 3px;border-radius:4px}
-.apw .pf-pr p.print-c{padding:6px 1px 7px}
-.apw .pf-pr .print-c b{font-size:11.5px;white-space:nowrap}
-.apw .pf-pr .print-c span{display:none}
-.apw .pf-gate figcaption{margin-top:12px}
-.apw .pf-c{display:flex;flex-direction:column;gap:6px;margin-top:22px}
-.apw .pf-c .btn{text-decoration:none}
-.apw .pf-reel{display:none}
-.apw #how .how-g{gap:22px}
-.apw #how .how-r .tl{margin-top:0}
-.apw #how .pf .pf-t .tl{margin-top:2px}
-@media (max-width:359px){
-.apw .pf>li.pf-side{grid-template-columns:30px minmax(0,1fr) 108px}
-.apw .pf>li{grid-template-columns:30px minmax(0,1fr)}
-.apw .pf h3{font-size:20px}
-}
-/* Juan and the map, shorter on a phone */
-@media (max-width:759px){
-.apw .own-s{grid-template-columns:132px minmax(0,1fr);column-gap:16px;row-gap:0;align-items:start}
-.apw .own-s .own-t{display:contents}
-.apw .own-s .own-t .h2{grid-column:1 / -1;grid-row:1;margin-bottom:18px;font-size:clamp(34px,9.6vw,42px)}
-.apw .own-s .own-ph{grid-column:1;grid-row:2 / span 2;padding:6px 6px 0}
-.apw .own-s .own-ph.pho-pr figcaption{padding:7px 1px 8px;font-size:15px;line-height:1.15}
-.apw .own-s .own-t p{grid-column:2;grid-row:2;margin:0;font-size:17px;line-height:1.5;color:var(--ink)}
-.apw .own-s .own-t .tl{grid-column:2;grid-row:3;margin-top:6px}
-}
-.apw .wh-s2 .wh-c .tl{margin-top:4px}
-@media (min-width:600px) and (max-width:759px){
-.apw .qz-yes{grid-template-columns:repeat(4,auto);justify-content:space-between}
-}
-@media (min-width:600px){
-.apw .qz{max-width:560px;padding:22px 22px 22px}
-.apw .hero-q .hero-h1{font-size:54px}
-.apw .hero-q .h1-b{font-size:20px}
-.apw .qz-d{min-height:60px}
-.apw .qz-p{min-height:52px;padding:4px 14px}
-.apw .qz-tot{padding:16px 16px 16px}
-}
-@media (min-width:700px){
-.apw .pf>li{grid-template-columns:56px minmax(0,1fr);column-gap:14px;padding:22px 0 26px}
-.apw .pf>li::before{font-size:68px}
-.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 204px}
-.apw .pf>li>.pf-ph{margin-left:4px}
-.apw .pf h3{font-size:26px}
-.apw .pf p{font-size:17px}
-.apw .pf-pr{padding:10px 10px 0}
-.apw .pf-pr .stamp{right:-12px;bottom:44px;padding:3px;border-width:2.5px;font-size:15px}
-.apw .pf-pr p.print-c{padding:8px 2px 10px}
-.apw .pf-pr .print-c b{font-size:14px}
-.apw .pf-c{flex-direction:row;align-items:center;gap:8px 26px;flex-wrap:wrap}
-.apw .pf-c .btn{display:inline-flex;width:auto;min-width:280px}
-}
-/* A tablet held upright (760 to 1023 wide) is its own layout, not a phone page in the middle of the glass: the page uses
-   the whole width with 32 px at each side, the quote card sits beside the headline, and Juan and the last call are side by side. */
-@media (min-width:760px) and (max-width:1023px){
-.apw .in{max-width:none}
-.apw .sec,.apw .hero-q,.apw .cta2,.apw .ftr{padding-left:32px;padding-right:32px}
-.apw .seals-l{padding-left:32px;padding-right:32px}
-.apw .seals-m{padding-left:32px;padding-right:32px}
-.apw .seals-m .fmem-top{max-width:none;justify-content:flex-start;gap:22px 56px}
-.apw .hero-q{padding-top:30px;padding-bottom:52px}
-.apw .hero-q .hero-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:32px}
-.apw .hero-q .hero-h1{grid-area:t;font-size:clamp(52px,7.4vw,70px);line-height:.93}
-.apw .hero-q .h1-b{font-size:19px;line-height:1.2}
-.apw .hero-q .hero-p{grid-area:p;margin-top:18px;font-size:18px}
-.apw .hero-q .hero-cta{grid-area:c;margin-top:12px}
-.apw .hero-q .hero-call{justify-content:flex-start}
-.apw .hero-q .hero-sm{grid-area:s;text-align:left}
-.apw .hero-q .grv{grid-area:r;justify-content:start}
-.apw .hero-q .qz{grid-area:q;align-self:start;max-width:none;margin-top:4px;padding:20px 20px 20px}
-.apw .hv-pp{right:32px}
-.apw .h2{font-size:clamp(46px,6.4vw,60px)}
-.apw #how .how-g{gap:26px}
-.apw .pf>li.pf-side{grid-template-columns:56px minmax(0,1fr) 234px}
-.apw .pf>li>.pf-ph{margin-left:14px}
-.apw .pf-ba2{max-width:560px;gap:12px}
-.apw .own-s{grid-template-columns:minmax(0,260px) minmax(0,1fr);column-gap:40px;align-items:center}
-.apw .own-s .own-ph{max-width:none}
-.apw .own-s .own-t p{max-width:none;font-size:19px}
-.apw .wh-s2{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"h m" "c m";grid-template-rows:auto 1fr;column-gap:36px;row-gap:0;align-items:start}
-.apw .wh-s2 .wh-h{grid-area:h}
-.apw .wh-s2 .wh-c{grid-area:c;margin-top:18px}
-.apw .wh-s2>.map{grid-area:m;align-self:start;margin:0;border-radius:6px}
-.apw .cta2 .cta-g{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr);column-gap:40px;align-items:center}
-.apw .cta2 .cta-ph{margin:0}
-.apw .cta2 .cta-h{font-size:clamp(50px,7.2vw,68px)}
-.apw .sky{margin-left:-32px;margin-right:-32px}
-}
-@media (min-width:1024px){
-.apw .hero-q{padding-top:clamp(40px,6vh,80px);padding-bottom:clamp(56px,9vh,104px)}
-.apw .hero-q .hero-g{grid-template-columns:minmax(0,1fr) minmax(0,480px);grid-template-areas:"t q" "p q" "c q" "s q" "r q" ". q";grid-template-rows:auto auto auto auto auto 1fr;column-gap:64px;align-content:start}
-.apw .hero-q .hero-h1{font-size:clamp(64px,6.3vw,96px);line-height:.92}
-.apw .hero-q .h1-b{font-size:.3em;line-height:1.15}
-.apw .hero-q .qz{grid-area:q;align-self:start;max-width:none;margin-top:6px;padding:24px 24px 22px}
-.apw .hero-q .hero-p{margin-top:26px;font-size:20px}
-.apw .hero-q .hero-cta{margin-top:18px}
-.apw .qz-t{font-size:46px}
-.apw .qz-s{font-size:16px;white-space:nowrap}
-.apw .qz-q{font-size:21px}
-.apw .qz-d{min-height:60px;font-size:30px}
-.apw .qz-plans{gap:6px}
-.apw .qz-p{min-height:48px}
-.apw .qz-p b{font-size:19px}
-.apw .qz-p span{font-size:17px}
-.apw .qz-tot{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:end;padding:16px 18px 18px}
-.apw .hero-hv .qz .qz-go{min-width:176px;margin-top:0;padding:0 22px}
-.apw .qz-yes{grid-template-columns:repeat(4,auto);justify-content:space-between;column-gap:4px;margin-left:0;margin-right:0}
-.apw .qz-yes li{gap:4px;font-size:15px;font-stretch:77%}
-.apw .qz-yes svg{width:15px;height:15px}
-.apw .pf-reel{display:block}
-.apw #how .how-g{gap:0 72px}
-}
-/* the four trust seals and "See our coverage" touched each other between 1024 and 1239 wide */
-@media (min-width:1024px) and (max-width:1239px){
-.apw .seals-l{gap:14px;padding-left:20px;padding-right:20px}
-.apw .seals-l li{gap:8px}
-.apw .seal-i{flex-basis:40px;width:40px;height:40px}
-.apw .seals-l b{font-size:17px}
-.apw .seals-go .tl{font-size:15px}
-}
-@media (prefers-reduced-motion:no-preference){
-.apw .qz-res{animation:qz-in .22s ease-out}
-}
-@keyframes qz-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-""")
-
 PAGE_CSS = HDR_CSS + _min(r"""
 .apw .pg{position:relative;background:var(--bg);overflow-x:clip}
 .apw .in{width:100%;max-width:600px;margin-left:auto;margin-right:auto}
@@ -602,7 +288,8 @@ PAGE_CSS = HDR_CSS + _min(r"""
 .apw .seal-i{flex:0 0 42px;width:42px;height:42px;display:block}
 .apw .seals-l b{display:block;font-family:var(--f-head);font-stretch:86%;font-weight:800;font-size:18px;line-height:1.05;color:#F6F4EF}
 .apw .seals-l small{display:block;margin-top:3px;font-size:15px;line-height:1.25;color:#AEB5D8}
-.apw .seals-l .seals-go{grid-column:1 / -1}
+/* five seals and the coverage link make three even rows of two on a phone, two rows of three on a tablet (Licensed came in on Dec 22, 2026) */
+.apw .seals-l .seals-go{align-self:center}
 .apw .seals-go .tl{font-size:16px;white-space:nowrap}
 /* The member marks again, right under the trust strip on the home page (Joe, Nov 18, 2026: "having those logos at the top... shows more proof instantly? Let's see how it looks"). */
 .apw .seals-m{padding:0 20px 22px}
@@ -914,7 +601,7 @@ PAGE_CSS = HDR_CSS + _min(r"""
 @media (min-width:760px){
 .apw .band-l{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1280px;margin:0 auto;padding:0 20px;overflow:visible}
 .apw .ck{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px}
-.apw .seals-l{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}
+.apw .seals-l{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px;max-width:none}
 .apw .fseals{grid-template-columns:repeat(4,auto);justify-content:start;gap:22px 40px}
 }
 @media (min-width:1024px){
@@ -939,8 +626,8 @@ PAGE_CSS = HDR_CSS + _min(r"""
 .apw .print-a .print-c b{font-size:13px}
 .apw .print-a .print-c span{display:block;font-size:7.5px;letter-spacing:.1em;white-space:nowrap}
 .apw .hero-v figcaption{margin-top:24px;font-size:17px}
-.apw .seals-l{max-width:1280px;padding:26px 40px;grid-template-columns:repeat(4,auto) 1fr;gap:24px;align-items:center}
-.apw .seals-l .seals-go{grid-column:auto;justify-self:end}
+.apw .seals-l{max-width:1280px;padding:26px 40px;grid-template-columns:repeat(5,auto) 1fr;gap:20px;align-items:center}
+.apw .seals-l .seals-go{justify-self:end}
 .apw .seal-i{flex-basis:46px;width:46px;height:46px}
 .apw .seals-l b{font-size:19px}
 .apw .promise{padding:96px 40px 100px}
@@ -1014,13 +701,14 @@ PAGE_CSS = HDR_CSS + _min(r"""
 .apw .nb-l{margin-top:0}
 .apw .ftr{padding:84px 40px 52px}
 .apw .fg3{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1fr);gap:64px}
-.apw .fseals{grid-template-columns:repeat(4,auto);gap:26px 40px;align-items:center}
+.apw .fseals{grid-template-columns:repeat(5,auto);gap:26px 32px;align-items:center}
 .apw .ffam{margin:10px 0 0;font-size:44px}
 .apw .fmem{--k:1.4;gap:26px 64px;margin-top:40px;padding-top:36px}
 .apw .seals-m{padding:0 40px 28px}
 .apw .seals-m .fmem-top{--k:1.3;max-width:1200px;margin:0 auto;padding-top:22px;justify-content:flex-start;gap:26px 72px}
 }
-@media (min-width:1240px){.apw .seals-l{gap:44px}.apw .seals-l b{font-size:20px}}
+@media (min-width:1024px) and (max-width:1239px){.apw .seals-l{gap:12px;padding-left:20px;padding-right:20px}.apw .seals-l li{gap:8px}.apw .seal-i{flex-basis:36px;width:36px;height:36px}.apw .seals-l b{font-size:17px}.apw .seals-go .tl{font-size:15px}}
+@media (min-width:1240px){.apw .seals-l{gap:26px}}
 @media (prefers-reduced-motion:reduce){.apw .fold>summary::after{transition:none}}
 """) + DZ_CSS
 

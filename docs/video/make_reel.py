@@ -1,4 +1,4 @@
-"""Makes the home page video files (the phone in How it works) from the ad videos Joe sends.
+"""Makes the home page video files (Watch us work) from the ad videos Joe sends.
 
     python3 docs/video/make_reel.py /path/to/folder/with/the/originals
 
@@ -15,7 +15,7 @@ was the smallest file that still looked clean next to the original at that size 
 If a file changes, give it a new name (v2), because browsers keep /assets/ files for a year.
 
 KEEP is the number of frames before the offer caption starts to fade in. Find it by stepping through the video:
-the cut must land while the caption before it is still solid. Then add the clip to _REEL in design/generator/parts.py
+the cut must land while the caption before it is still solid. Then add the clip to _CLIPS in design/generator/home.py
 and to VIDEOS in build/build.mjs."""
 import os
 import subprocess

@@ -30,13 +30,16 @@ const FLAT_ONCE = /(?:one time cleanups?|one time pickups?|same day)[^.\n]{0,90}
 // (Pausing still opens "after your first 60 days". That is a different rule and it stays.)
 const KEEP_60 = /keep(s|ing)? (your|the) plan (for |until )?(60 days)?[^.\n]{0,40}free month stays free|cancel(ing)? in (your|the) first 60 days|the 60 day rule/i;
 const INS_DATE = /insurance[^.\n]{0,30}\bstart(s|ing)\b|starts Nov(ember)? 16/i;
+// Joe, Dec 22, 2026: the business license came in. Nothing says it is still on its way.
+const LIC_WAIT = /license is in progress|license: in progress/i;
 const owner = (page, text) => {
   const words = text.replace(/<[^>]+>/g, ' ');
   if (PAID_TURF.test(words)) bad(page, 'sells a paid turf odor treatment (deodorizing is included free with every visit)');
   if (OLD_EXTRA.test(words)) bad(page, 'shows the old same day ($49) or one time ($95) price');
   if (FLAT_ONCE.test(words)) bad(page, 'shows a flat one time price (one time cleanups are $30 an hour)');
   if (KEEP_60.test(words)) bad(page, 'says the "keep your plan 60 days" rule (it is off: the offer is first month free)');
-  if (INS_DATE.test(words)) bad(page, 'says the insurance starts on a date (say "Insured and bonded")');
+  if (LIC_WAIT.test(words)) bad(page, 'says the business license is in progress (it came in, Dec 22, 2026)');
+  if (INS_DATE.test(words)) bad(page, 'says the insurance starts on a date (say "Licensed, bonded and insured")');
 };
 const indexable = new Set();
 

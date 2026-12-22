@@ -1,4 +1,5 @@
-// The picture of the truck link on the home page (How it works, step 2): static/assets/img/truck-link-sample-*.webp.
+// NOT ON THE SITE SINCE Dec 22, 2026 (the phone on the home page is drawn in design/generator/home.py). Kept to retake the picture.
+// The picture of the truck link that was on the home page (How it works, step 2): static/assets/img/truck-link-sample-*.webp.
 // It is the real page, static/t/index.html, with a made up visit (the same made up scooper as /t/DEMO01), and the map
 // drawn by maps_shim.js, because a cloud session cannot reach Google. Retake it when the truck link changes its look:
 //   npm run build && node build/serve.mjs &

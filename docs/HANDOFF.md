@@ -160,3 +160,10 @@ Joe's words and the rules are in `.claude/rules/signup-billing.md` under A faile
 - `static/crew/index.html`, Leads tab only: Set the day, Try the card, Charge it and Cancel it on a lead that has a one time cleanup (`onceBox`, `onceAct`). They call `POST /api/office/once`, which went live with pull request 38. Details in `docs/FIELD_APP.md` under the same date.
 - `sheetForm` takes `opts` (a pick list) and `min` and `max` on a date.
 - **For the field app:** no server or database change, and no scooper screen changed. Training video and training page rebuilt with two new office clips.
+
+## Dec 22, 2026: the home page redesign, and "licensed" (website, branch `claude/project-thread-tevefe`; not live until Joe says so)
+Joe: "do a complete redesign of Arizona Pet Waste... just the homepage". On the license he picked "Yes, it came in. Say licensed". The rules are in `.claude/rules/public-site.md`.
+- New: `design/generator/home.py` (every home page piece and its look), `src/runtime/home.js` (the film, the phone, the sliders, the videos). Gone: `src/runtime/hv.js`, `src/runtime/reel.js`, and `REEL_CSS`, `HV_CSS` and `HOME2_CSS` in `look.py`.
+- The seals strip and the footer on every page start with "Licensed". Home, FAQ, About, Our promise, the coverage page and `llms.txt` say "licensed, bonded and insured". Commercial pages still say bonded and insured.
+- **For the field app:** the phone on the home page shows the night before text, the truck link and the done page. If you change the words of one, change `_SCR1`, `_SCR2` or `_SCR4` in `home.py` too. The truck link (`static/t/index.html`) still says "Insured and bonded.", which is true. Say licensed there when you are next in it.
+- No change to the server, the database, the prices, the sign up form or the crew app, so the training video was not rebuilt.

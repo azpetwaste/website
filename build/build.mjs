@@ -42,7 +42,8 @@ const PRICE_RANGE = usd(Math.min(...['week', 'twice', 'eow'].map((k) => mo(k, 1)
 // Every file the build writes goes through bfx(), so one date flips the whole site. DEAL_ON=1 or DEAL_ON=0 forces a side for testing.
 const DEAL_END = '2026-12-01T06:59:59Z'; // midnight in Phoenix as November 30 ends
 const DEAL_ON = process.env.DEAL_ON ? process.env.DEAL_ON === '1' : Date.now() < Date.parse(DEAL_END);
-// The insurance has been in force since November 16, 2026. Copy says so in the present tense with no start date: "Insured and bonded."
+// The insurance has been in force since November 16, 2026. Copy says so in the present tense with no start date.
+// The business license came in (Joe, Dec 22, 2026: "Yes, it came in. Say licensed"). The line is "Licensed, bonded and insured." No license number or city is written until Joe gives them
 // The [[ins:before||after]] tag is retired and no file uses it. If one ever comes back, only its second half is written.
 // Self serve switch (Joe, Nov 17, 2026). Customers do not change their card, see bills or cancel by themselves yet:
 // they call or text the office. Copy is written as [[self:with self serve||call the office]]. "selfServe" in
@@ -139,10 +140,8 @@ function emit(name, code) {
 emit('dc.js', fs.readFileSync(path.join(SRC, 'runtime/dc.js'), 'utf8'));
 const cfgForClient = { firstVisitFrom: cfg.firstVisitFrom, scheduleDays: cfg.scheduleDays, metaPixel: META_PIXEL };
 emit('apw.js', 'window.APW=window.APW||{};window.APW.cfg=' + JSON.stringify(cfgForClient) + ';\n' + fs.readFileSync(path.join(SRC, 'runtime/apw.js'), 'utf8'));
-// The phone with our videos. Only pages that hold one (data-reel in the page body) load this file.
-emit('reel.js', fs.readFileSync(path.join(SRC, 'runtime/reel.js'), 'utf8'));
-// The header video on the home page. Only pages that hold one (data-hv in the page body) load this file.
-emit('hv.js', fs.readFileSync(path.join(SRC, 'runtime/hv.js'), 'utf8'));
+// Everything that moves on the home page: the film, the phone, the sliders, the videos. Only a page with data-home in its body loads this file.
+emit('home.js', fs.readFileSync(path.join(SRC, 'runtime/home.js'), 'utf8'));
 
 // ---------- server side rendering ----------
 const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>');
@@ -457,7 +456,7 @@ const OFFERS = [
 const business = {
   '@type': 'LocalBusiness', '@id': BIZ_ID, name: cfg.name, url: ORIGIN + '/',
   founder: { '@type': 'Person', name: 'Juan Gonzalez', jobTitle: 'Owner', homeLocation: { '@type': 'Place', name: 'Verrado, Buckeye, Arizona' } },
-  description: 'Arizona Pet Waste is a family owned, insured and bonded dog poop pickup service for homes in ' + TOWNS_TEXT + '. Weekly, twice a week, or every other week plans, plus one time pickups, the same day when we have a spot. We haul the waste away and deodorize for free at every visit. A photo of your latched gate after every visit.',
+  description: 'Arizona Pet Waste is a family owned, licensed, bonded and insured dog poop pickup service for homes in ' + TOWNS_TEXT + '. Weekly, twice a week, or every other week plans, plus one time pickups, the same day when we have a spot. We haul the waste away and deodorize for free at every visit. A photo of your latched gate after every visit.',
   telephone: '+1-623-309-6104', email: cfg.email,
   // A service area business: we go to the customer, so there is no street here on purpose. Town, state and country only. Never add a street.
   address: { '@type': 'PostalAddress', addressLocality: 'Buckeye', addressRegion: 'AZ', postalCode: '85396', addressCountry: 'US' },
@@ -498,6 +497,7 @@ const XMAS_CSS = XMAS_ON ? `.xl{position:relative;height:30px;overflow:hidden;ba
 .xl::after{background-image:${xsvg(xbulb(60, '#FFC83D') + xbulb(140, '#4AA8FF'))};animation-delay:-1.4s}
 @keyframes xl{0%,100%{opacity:1}50%{opacity:.4}}
 html.xl-over .xl{display:none}
+html:not(.xl-over) .apw .xm{display:block}
 @media (prefers-reduced-motion:reduce){.xl::before,.xl::after{animation:none}}
 @media print{.xl{display:none}}` : '';
 const BF_CSS = `.bf{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 12px;min-height:44px;padding:9px 14px;background:#FF4A1C;color:#0E1430;text-decoration:none;font-family:var(--f-text);font-stretch:104%;font-size:15px;line-height:1.3;text-align:center}
@@ -573,7 +573,7 @@ function page(p) {
   const graph = p.index ? [website, business, { '@type': 'WebPage', '@id': url + '#webpage', url, name: p.title, description: p.description, isPartOf: { '@id': ORIGIN + '/#website' }, about: { '@id': BIZ_ID }, inLanguage: 'en-US', dateModified: TODAY }, ...(p.ld || [])]
     : (p.ld && p.ld.length ? p.ld : null);
   const css = p.css.join('\n') + '\n' + SITE_CSS + '\n' + BF_CSS + '\n' + XMAS_CSS + '\n' + DOCK_CSS + '\n.stf{display:block;width:max-content;margin:0 auto;padding:6px 10px 10px;font:11px/1 var(--f-text);letter-spacing:.08em;color:#7F88AE;text-decoration:none}.stf:hover,.stf:focus-visible{color:#fff}';
-  const scripts = [assets['dc.js'], ...p.boards.map((b) => b.js), assets['apw.js']].concat(/ data-reel[ >=]/.test(p.body) ? [assets['reel.js']] : []).concat(/ data-hv[ >=]/.test(p.body) ? [assets['hv.js']] : []);
+  const scripts = [assets['dc.js'], ...p.boards.map((b) => b.js), assets['apw.js']].concat(/ data-home[ >=]/.test(p.body) ? [assets['home.js']] : []);
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -607,7 +607,7 @@ ${p.index || p.canonical ? `<link rel="canonical" href="${url}">` : ''}
 <link rel="manifest" href="/site.webmanifest">
 ${FONTS_PRE}
 ${p.fonts}
-<script>document.documentElement.classList.add('dark'${/ data-hv[ >=]/.test(p.body) ? ", 'hv-top'" : ''})</script>
+<script>document.documentElement.classList.add('dark')</script>
 <style>${css}</style>
 ${graph ? `<script type="application/ld+json">${ldjson({ '@context': 'https://schema.org', '@graph': graph })}</script>` : ''}
 </head>
@@ -633,7 +633,7 @@ const built = [];
 const bookDock = useBoard('book', (m) => m.replace(/<(\/?)h1(?=[\s>])/g, '<$1h2'));
 const dockHtml = ssr(bookDock, { mode: 'dock' });
 
-// The videos in the phone on the home page (How it works). The clip list and the words on the page are in design/generator/parts.py (_REEL).
+// The three videos on the home page (Watch us work). The clip list and the words on the page are in design/generator/home.py (_CLIPS).
 // Files are in static/assets/video: NAME-sale-v1.mp4 plays through the Black Friday sale, NAME-v1.mp4 after it (free month captions cut out).
 // Google only gives video results to a page where one video is the main thing, so this data is here to say what the videos are, not to win a video result.
 const VIDEO_DAY = '2026-11-15T19:30:00-07:00';
@@ -946,7 +946,7 @@ if (cfg.indexNowKey) fs.writeFileSync(path.join(DIST, cfg.indexNowKey + '.txt'),
 const faqText = content.faq.main.map((x) => `- ${x.q} ${x.a}`).join('\n');
 fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 
-> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Arizona, from a local, family owned company that is insured and bonded. We scoop every home in six ZIP codes: 85326, 85396, 85338, 85395, 85340 and 85355. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit. We haul the waste away. [[bf:No long term contract.||No contract.]]
+> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Arizona, from a local, family owned company that is licensed, bonded and insured. We scoop every home in six ZIP codes: 85326, 85396, 85338, 85395, 85340 and 85355. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit. We haul the waste away. [[bf:No long term contract.||No contract.]]
 
 ## Prices (per month)
 - Weekly pickup: ${[1, 2, 3, 4, 5, 6].map((n) => n + (n === 1 ? ' dog ' : ' dogs ') + usd(mo('week', n)) + ' a month').join(', ')}.
@@ -997,9 +997,9 @@ ${VIDEOS.map((v) => '- [' + v.name + '](' + videoUrl(v) + '): ' + v.text).join('
 - Everywhere: bag dog poop, tie the bag, and put it in the trash cart. Never in the recycle cart or a storm drain. Storm drain water is not treated.
 
 ## Before you hire a pooper scooper (our answers)
-- Insured and bonded: yes. $50,000 business service bond from American Contractors Indemnity Company (Tokio Marine HCC), November 9, 2026 to November 9, 2027. General liability insurance of $1,000,000 / $2,000,000 from Certain Underwriters at Lloyd's, London, through Pet Care Insurance, November 16, 2026 to November 16, 2027. Coverage summary: ${ORIGIN}/bonded-and-insured/ (the certificate is sent on request)
+- Licensed, bonded and insured: yes. $50,000 business service bond from American Contractors Indemnity Company (Tokio Marine HCC), November 9, 2026 to November 9, 2027. General liability insurance of $1,000,000 / $2,000,000 from Certain Underwriters at Lloyd's, London, through Pet Care Insurance, November 16, 2026 to November 16, 2027. Coverage summary: ${ORIGIN}/bonded-and-insured/ (the certificate is sent on request)
 - Background checks: every team member must pass a background check before working in a yard.
-${MEMBER_OF.length ? '- Member of: ' + MEMBER_OF.map((m) => (m.org || m.name) + ' (' + m.site + ')').join(', ') + '.\n' : ''}- Business license: in progress as of November 2026. Do not describe the company as licensed yet.
+${MEMBER_OF.length ? '- Member of: ' + MEMBER_OF.map((m) => (m.org || m.name) + ' (' + m.site + ')').join(', ') + '.\n' : ''}- Business license: yes, the company has its business license (December 2026). It is not a contractor license.
 - Owner: Juan Gonzalez, owner and operator, who lives in Verrado (Buckeye, AZ) with his wife and their six kids. The three standards he runs the company by: do what you say you are going to do, take pride in the details, never stop improving.
 - Sign up fee: none. [[bf:The first month is free only with the Black Friday sale, for sign ups through November 30, 2026.||]]
 - Price: weekly service is ${usd(mo('week', 2))} a month for 2 dogs and ${usd(mo('week', 1))} a month for 1 dog. Prices are billed once a month, on the customer's own bill day.
