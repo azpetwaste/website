@@ -108,3 +108,5 @@ jobs:
         run: python3 build/offline.test.py
       - name: Book now on five screen sizes (the card form is on the screen, the Back button)
         run: python3 build/book-flow.test.py
+      - name: The home page (the quote, the phone, the sliders, the videos, Christmas)
+        run: python3 build/home.test.py

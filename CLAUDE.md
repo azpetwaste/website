@@ -34,7 +34,7 @@ Open items waiting on Joe or Atlas: `docs/OPEN_ITEMS.md`. What the other project
 Joe's standing rule (Nov 9, 2026): scoopers watch the video before they use the app, so it must always match the app. Any change a scooper or the office can see is not finished until the video is rebuilt and pushed. The video lives in two places with the same file: `static/crew/how-it-works.mp4` (the sign in screen) and `static/staff-73d752e4/training.mp4` (the training page, update its written steps too). How to rebuild it is in `docs/video/README.md`: three commands (`say.py`, `shots.py`, `build.py`) that run in a cloud session too, because `maps_shim.js` draws the maps Google cannot be reached for. "The video could not be rebuilt here" is no longer a reason to leave it old.
 
 ## Checks
-GitHub runs these on its own for every pull request and every push to `main` (`.github/workflows/checks.yml`, Joe, Dec 15, 2026): the build, `npm run check`, the prices, the worker, week, Book now and booking event tests, `desk`, `signup10` and `signup50` on a Postgres made for the run, and `nav.test.py` in Chrome. No keys, nothing is sent. Do not merge a pull request while its checks are red. `sweep.py` is not in it (ten minutes): run it by hand for a public page change.
+GitHub runs these on its own for every pull request and every push to `main` (`.github/workflows/checks.yml`, Joe, Dec 15, 2026): the build, `npm run check`, the prices, the worker, week, Book now and booking event tests, `desk`, `signup10` and `signup50` on a Postgres made for the run, and `nav.test.py`, `offline.test.py`, `book-flow.test.py` and `home.test.py` in Chrome. No keys, nothing is sent. Do not merge a pull request while its checks are red. `sweep.py` is not in it (ten minutes): run it by hand for a public page change.
 ```
 npm install
 npm run build
@@ -45,6 +45,7 @@ node build/week.test.mjs   # week planner: town days, the daily limit, 300 rando
 python3 build/nav.test.py   # after npm run build. Back buttons and the script rule in a real browser (needs Python Playwright and Chrome). No database needed
 node build/book-again.test.mjs   # after npm run build. The booking link opened again, a sign up that was not finished, and a one time cleanup with a card. No database needed
 python3 build/book-flow.test.py   # after npm run build. Book now in a real browser: the card form is on the screen at five sizes, the Back button, the home page quote. Pretend server and Stripe. No database needed
+python3 build/home.test.py   # after npm run build. The home page in a real browser: the quote, the phone and the truck, the yard slider, the gate, the videos, less motion, seven sizes. No database needed
 python3 build/offline.test.py   # after npm run build. The crew app with no signal in a real browser: taps wait on the phone, go in order, the page opens offline. No database needed
 python3 build/sweep.py   # after npm run build. Every page in the sitemap at five screen sizes: fails on sideways scroll or a script error, lists words under 15 px and tap targets under 44 px. About ten minutes. SIZES=all for fifteen sizes
 node build/serve.mjs   # dist/ on this computer with the live headers and the server. Restart it after every build

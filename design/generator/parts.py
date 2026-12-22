@@ -247,7 +247,7 @@ FAQ_ITEMS = [
     ('Do you clean artificial turf?', 'Yes. We pick up every pile and deodorize for free at every visit, on rock and turf yards alike. Turf can still smell in the heat. The deodorizing is already included, at no charge.'),
     ('Where does the poop go?', 'We haul it away. We bag it, tie it shut and take it with us. It does not go in your trash can.'),
     ('Do you background check your team?', 'Yes. Every team member must pass a background check before they work in a yard. Your safety and our safety come first.'),
-    ('Are you bonded and insured?', 'Yes. We are insured and bonded. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
+    ('Are you licensed, bonded and insured?', 'Yes. We are licensed, bonded and insured. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
     ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),
     ('Can I pick my day?', 'No. We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. Then you get a text the night before each visit with your arrival window.'),
     ('Can you come today? We have a party.', 'Yes, when we have a spot. Text us as early as you can. One time cleanups are %s an hour.' % usd(PRICES['once'])),
@@ -280,7 +280,7 @@ FAQ = faq(FAQ_ITEMS)
 # The home page shows six questions and links to the rest (Joe, Nov 18, 2026: "minimalist feel, keep it short, direct, simple").
 # Every question stays on /faq/ and in llms.txt (FAQ_ITEMS). The words are picked from FAQ_ITEMS, so an answer is written once.
 _HOME_Q = ['How much does it cost?', 'When do you charge my card?', 'How do I cancel?',
-           'Can I pick my day?', 'Where does the poop go?', 'Are you bonded and insured?']
+           'Can I pick my day?', 'Where does the poop go?', 'Are you licensed, bonded and insured?']
 FAQ_HOME = [x for q in _HOME_Q for x in FAQ_ITEMS if x[0] == q]
 assert len(FAQ_HOME) == len(_HOME_Q), 'a home page question is not in FAQ_ITEMS'
 FAQ_HOME_HTML = faq(FAQ_HOME)
@@ -378,6 +378,7 @@ if not _fee:
     raise SystemExit('OVERDUE_FEE_CENTS not found in src/worker/worker.js')
 OVERDUE_FEE = int(_fee.group(1)) // 100
 OVERDUE_FEE_N = str(OVERDUE_FEE)  # for @@OVERDUE_FEE_N@@ in the sign up form
+import home as _home  # noqa: E402  the pieces of the home page (Dec 22, 2026)
 QZ_PLANS = (('twice', 'Twice weekly'), ('week', 'Weekly'), ('eow', 'Every other week'), ('once', 'Just once'))
 _QZ_CK = ICON_CHECK.replace('width="16" height="16"', 'width="18" height="18"')
 
@@ -391,6 +392,7 @@ def _qz_plan(plan, name, dogs=2):
 
 QUOTE = (
     '<div class="qz" id="quote" data-qz=\'' + _json.dumps(dict({k: PRICES['month'][k] for k in PLAN_IDS}, once=PRICES['once']), separators=(',', ':')) + '\' data-qz-n="0" data-qz-pl="week">'
+    + _home.DOGS +
     '<h2 class="qz-t">Instant free quote</h2>'
     '<p class="qz-s">Pick how many dogs you have. See your price right away.</p>'
     '<p class="qz-q" id="qz-q1">How many dogs?</p>'
@@ -423,26 +425,6 @@ QUOTE = (
     '<p class="qz-fine" data-qz-for="once" hidden>We set your day and tell you the price before we come.</p>'
     '</div>'
     '</div>') % (usd(month('week', 2)), (' Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.' % usd(OVERDUE_FEE)) if OVERDUE_FEE else '')
-
-# ---------- How it works on the home page: four steps, three of them with proof (Joe, Dec 15, 2026) ----------
-# Joe: "Maybe we show something about the truck going to their house. We have a tracker that shows that", "They get a photo
-# after every visit, or that visit's free", "We need some before-and-after pictures. I have some of those." The truck picture
-# is our real truck link with a made up visit (docs/video/truck_still.mjs makes it). The yard photos are Joe's own, one
-# rock side yard before and after one cleanup (Dec 15, 2026), cut to squares in static/assets/img/photos/yard-*.
-def _sq(name, alt, sizes):
-    return ('<img src="/assets/img/photos/%s.jpg" srcset="%s" sizes="%s" width="720" height="720" loading="lazy" decoding="async" alt="%s">' % (
-        name, ', '.join('/assets/img/photos/%s-%d.webp %dw' % (name, w, w) for w in (360, 540, 720)), sizes, alt))
-
-
-_BA_SIZES = '(min-width: 600px) 250px, 38vw'
-PF_TRUCK = ('<figure class="pf-ph pf-phone"><img src="/assets/img/truck-link-sample-520.webp" '
-            'srcset="/assets/img/truck-link-sample-260.webp 260w, /assets/img/truck-link-sample-520.webp 520w, /assets/img/truck-link-sample-780.webp 780w" '
-            'sizes="(min-width: 700px) 200px, 130px" width="780" height="1220" loading="lazy" decoding="async" '
-            'alt="A sample of our truck link on a phone: a map with our truck on the way to a home, 8 minutes away"></figure>')
-PF_BA = ('<figure class="pf-ba"><div class="pf-ba2">'
-         '<div class="pf-b">' + _sq('yard-before', 'Before: a rock side yard with dog poop all over it', _BA_SIZES) + '<span>Before</span></div>'
-         '<div class="pf-b">' + _sq('yard-after', 'After: the same rock side yard with every pile picked up', _BA_SIZES) + '<span>After</span></div>'
-         '</div><figcaption>A real yard we cleaned.</figcaption></figure>')
 
 # Every price in plain lines, for /pricing/, Terms and llms.txt. The weekly plan has its own price for each number of dogs.
 def price_lines():
@@ -516,7 +498,7 @@ def _header(home, links):
             '  <a href="tel:+16233096104" class="hcall" aria-label="Call 623.309.6104">623.309.6104</a>\n'
             # Customer login (Joe, Nov 19, 2026: "add a customer login button... That should lead to my yard. Let's put that
             # button on top too, easy to look at"). It opens My Yard. On a phone the words are "Log in", so it fits by Book now.
-            '  <a href="MyYard.dc.html" class="hlog" aria-label="Customer login">' + ICON_USER + '<span class="hlog-l">Customer login</span><span class="hlog-s">Log in</span></a>\n'
+            '  <a href="MyYard.dc.html" class="hlog">' + ICON_USER + '<span class="hlog-l">Customer login</span><span class="hlog-s">Log in</span></a>\n'
             '  <a href="Booking.dc.html" class="btn btn-dot hbook">Book now</a>\n'
             '  <button type="button" class="ibtn mbtn" aria-label="Open menu" onClick="{{ openMenu }}">' + ICON_MENU + '</button>\n'
             '</div></header>')
@@ -552,13 +534,15 @@ F_CLOCK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="c
 F_GLOBE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.6 2.8 2.6 15.2 0 18c-2.600-2.800-2.600-15.200 0-18z"></path></svg>'
 SEAL = look.seal_svg()
 SEAL_FAM = look.seal_svg(glyph='heart')
-SEALS = [('Bonded', '$50,000 bond'), ('Insured', '$1,000,000 liability'), ('Background checked', 'Every team member')]
-SEALS_ARIA = 'Bonded, insured and background checked. Family owned and operated.'
+SEALS = [('Licensed', 'Business license'), ('Bonded', '$50,000 bond'), ('Insured', '$1,000,000 liability'), ('Background checked', 'Every team member')]
+SEALS_ARIA = 'Licensed, bonded, insured and background checked. Family owned and operated.'
 # One plain line by every sign up button. Joe, Nov 16, 2026, night: the "keep your plan 60 days" rule is off the site.
 # It made the free month confusing. The offer is first month free, and that is all it says.
 NO_CONTRACT = '[[bf:No long term contract.||No contract, cancel anytime.]]'
-# Joe, Nov 16, 2026: the insurance is in force. The claim is in the present tense and has no start date: "Insured and bonded."
-COVERED = 'Insured and bonded.'
+# Joe, Nov 16, 2026: the insurance is in force. The claim is in the present tense and has no start date.
+# Joe, Dec 22, 2026: the business license came in ("Yes, it came in. Say licensed"). No license number or city is written
+# anywhere until he sends one.
+COVERED = 'Licensed, bonded and insured.'
 _F_PHONE = ICON_PHONE.replace('stroke="#FF6B42"', 'stroke="currentColor"')
 _F_SMS = ICON_CHAT
 _F_MAIL = ICON_MAIL.replace('stroke="#FF6B42"', 'stroke="currentColor"')
@@ -572,8 +556,8 @@ def _footer(pre):
             '    <div class="fcol">\n'
             '      <img class="flogo" src="' + BLOB_LOGO_DARK + '" alt="Arizona Pet Waste" width="240" height="73">\n'
             '      <ul class="fcon">\n'
-            '        <li><a href="tel:+16233096104" aria-label="Call us at 623.309.6104">' + _F_PHONE + '<span>Call 623.309.6104</span></a></li>\n'
-            '        <li><a href="sms:+16233096104" aria-label="Text us at 623.309.6104">' + _F_SMS + '<span>Text 623.309.6104</span></a></li>\n'
+            '        <li><a href="tel:+16233096104">' + _F_PHONE + '<span>Call 623.309.6104</span></a></li>\n'
+            '        <li><a href="sms:+16233096104">' + _F_SMS + '<span>Text 623.309.6104</span></a></li>\n'
             '        <li><a href="mailto:info@arizonapetwaste.com">' + _F_MAIL + '<span>info@arizonapetwaste.com</span></a></li>\n'
             '        <li><span class="fcon-t">' + F_CLOCK + '<span>Open 8 am to 5 pm, every day</span></span></li>\n'
             '        <li><a href="Main.dc.html">' + F_GLOBE + '<span>arizonapetwaste.com</span></a></li>\n'
@@ -638,7 +622,7 @@ FOOTER_MAIN = _footer('')
 FOOTER_CITY = _footer('Main.dc.html')
 
 
-# ---------- the seals strip under every hero: bonded, insured, background checked, family owned ----------
+# ---------- the seals strip under every hero: licensed, bonded, insured, background checked, family owned ----------
 TICKER = ('<div class="seals" role="region" aria-label="' + SEALS_ARIA + '">\n'
           '  <ul class="seals-l">'
           + ''.join('<li>' + SEAL + '<span><b>%s</b><small>%s</small></span></li>' % x for x in SEALS)
@@ -708,59 +692,11 @@ PHOTO_BAND = ('<section class="band" aria-label="Photos of our work">\n  <ul cla
               '  </ul>\n</section>')
 
 
-# ---------- the phone with our videos (home page, How it works). Real video from the Nov 2026 shoot ----------
-# Files: static/assets/video. NAME-sale-v1.mp4 is the ad as Joe sent it, with the Black Friday "first month free" captions.
-# NAME-v1.mp4 is the same clip with those captions and the offer line on the closing card cut out, for December on.
-# The build picks the file with the sale tag, and src/runtime/reel.js switches at the same moment even with no new build.
-# The still (NAME.jpg, NAME-360.webp, NAME-540.webp) is the first frame of the web file, so nothing jumps when the video starts.
-# How the files are made: docs/video/README.md.
-REEL_CSS = look.REEL_CSS
-HV_CSS = look.HV_CSS
-HOME2_CSS = look.HOME2_CSS  # the home page as rebuilt on Dec 15, 2026: the instant quote and the proof steps
-REEL_END = '2026-12-01T06:59:59Z'  # the sale ends. Same moment as DEAL_END in build/build.mjs and END in src/runtime/reel.js
-_RL_PLAY = '<path d="M8 5v14l11-7z" fill="currentColor"></path>'
-_RL_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"></path>'
-# file name, name on the chip, one line under it, length in the sale, length after, what the still shows, sale only
-_REEL = [
-    ('dog-poop-pickup', 'We pick it up', 'Your dog poops every day. We scoop it all up.', '0:10', '0:07',
-     'Our scooper walks up to a wood side gate to start a visit', False),
-    ('gate-photo', 'Gate photo', 'Gate photo after every visit.', '0:15', '0:10',
-     'Our scooper picks up dog poop on a turf yard with a rake and a lined bin', False),
-    ('free-spray', 'Free spray', 'Yard smells like a kennel? We spray it for free.', '0:15', '0:10',
-     'Our scooper shuts a wood side gate with a gloved hand', False),
-    ('black-friday', 'Black Friday sale', 'Sign up by November 30. Your first month is free.', '0:15', '',
-     'Our scooper sprays deodorizer on a turf yard', True),
-]
-
-
-def _reel():
-    v = '/assets/video/'
-
-    def file(name, sale_only=False):
-        return v + name + '-sale-v1.mp4' if sale_only else '[[bf:%s%s-sale-v1.mp4||%s%s-v1.mp4]]' % (v, name, v, name)
-
-    rows = ''
-    for n, (name, chip, line, d_sale, d_after, alt, sale_only) in enumerate(_REEL):
-        row = ('<a class="rl-i" href="%s"%s data-po="%s%s" data-alt="%s"%s>'
-               '<span class="rl-ic" aria-hidden="true"><svg viewBox="0 0 24 24">%s</svg></span>'
-               '<span class="rl-t">%s</span><span class="rl-s">%s</span><span class="rl-d">%s</span></a>' % (
-                   file(name, sale_only), ' data-deal-end="%s"' % REEL_END if sale_only else ' data-after="%s%s-v1.mp4"' % (v, name),
-                   v, name, alt, ' aria-current="true"' if n == 0 else '', _RL_PLAY, chip, line,
-                   d_sale if sale_only else '[[bf:%s||%s]]' % (d_sale, d_after)))
-        rows += '\n        ' + ('[[bf:' + row + '||]]' if sale_only else row)
-    name, alt = _REEL[0][0], _REEL[0][5]
-    return ('<div class="rl" data-reel>\n'
-            '      <div class="rl-ph">\n'
-            '        <div class="rl-scr">\n'
-            '          <img class="rl-po" src="%s%s.jpg" srcset="%s%s-360.webp 360w, %s%s-540.webp 540w" sizes="276px" width="540" height="960" loading="lazy" decoding="async" alt="%s">\n'
-            '          <video class="rl-v" src="%s" width="540" height="960" preload="none" muted playsinline controls disableremoteplayback aria-label="Video of our scooper at work in a real yard"></video>\n'
-            '          <div class="rl-bars" aria-hidden="true"></div>\n'
-            '          <button type="button" class="rl-pp" aria-label="Play the video"><svg class="rl-pl" viewBox="0 0 24 24" aria-hidden="true">%s</svg><svg class="rl-pa" viewBox="0 0 24 24" aria-hidden="true">%s</svg></button>\n'
-            '        </div>\n'
-            '      </div>\n'
-            '      <div class="rl-l" role="group" aria-label="Our videos. Pick one to play it.">%s\n'
-            '      </div>\n'
-            '    </div>' % (v, name, v, name, v, name, alt, file(name), _RL_PLAY, _RL_PAUSE, rows))
-
-
-REEL = _reel()
+# ---------- the home page (redesigned Dec 22, 2026). Every piece is in home.py, the taps and drags in src/runtime/home.js ----------
+HOME_CSS = _home.HOME_CSS
+VISIT = _home.VISIT
+YARD_SLIDE = _home.YARD_SLIDE
+GATE_SLIDE = _home.GATE_SLIDE
+CLIPS = _home.CLIPS
+TOWN_PICK = _home.TOWN_PICK
+NIGHT = _home.NIGHT

@@ -29,7 +29,7 @@ def ask(town, zips):
     """What to ask before you hire a pooper scooper, with our answers."""
     return [
         ('Do you come to my street?', 'We scoop every home in %s. Not sure? Call or text 623.309.6104 and we will tell you.' % zips),
-        ('Are you bonded and insured?', 'Yes. We are insured and bonded. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
+        ('Are you licensed, bonded and insured?', 'Yes. We are licensed, bonded and insured. We carry a $50,000 business service bond and $1,000,000 in general liability insurance. See the details on our bond and insurance page.'),
         ('Is there a sign up fee?', 'Not with us. [[bf:You pay $0 today. Black Friday sale: sign up by November 30 and your first month is free.||There is no sign up fee. Weekly plans start at [[price:week:1]]/mo, with no contract.]]'),
         ('How much is each visit?', PRICES),
         ('Is the spray extra?', 'No. Deodorizing is included free with every visit, on rock and turf yards alike. We spray the spots your dogs use most.'),

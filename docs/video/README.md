@@ -27,11 +27,12 @@ Rule: keep `lines.json` true to the app. Never say the app does something it doe
 
 `patch_header.py` is the old short cut from Nov 16, 2026 for a change to the top bar only. With `shots.py` the full rebuild is as fast: use that.
 
-# The home page videos (the phone in How it works)
+# The home page videos (Watch us work, and the clip in the phone)
 
 Real video from the November 2026 shoot. Joe sends ads cut for phones (1080 by 1920, 10 to 15 seconds, 30 to 55 MB each). The site never serves those files.
 
 - `python3 docs/video/make_reel.py /folder/with/the/originals` writes the web files into `static/assets/video/`: a 540 by 960 mp4 with no sound track (about 1 to 1.8 MB), a still of the first frame, and a December cut with the free month captions taken out. The notes at the top of that file say why each setting is what it is.
 - The originals are not in the repo. Four ads went from 183 MB to 6.1 MB.
-- The files have no sound. The ads carry music only, no voice, and we do not know yet if the music may be used on a website. If Joe says it may, keep the sound track (drop `-an`, add `-c:a aac -b:a 64k`) and add a sound button to `src/runtime/reel.js`.
-- The words on the page for each clip are `_REEL` in `design/generator/parts.py`. The data for Google is `VIDEOS` in `build/build.mjs`.
+- The files have no sound. The ads carry music only, no voice, and we do not know yet if the music may be used on a website. If Joe says it may, keep the sound track (drop `-an`, add `-c:a aac -b:a 64k`) and add a sound button in `src/runtime/home.js`.
+- The words on the page for each clip are `_CLIPS` in `design/generator/home.py`. The data for Google is `VIDEOS` in `build/build.mjs`.
+- `visit-loop-v1.mp4` (step 3 in the phone on the home page) is 5.2 seconds cut from `header-tall-v1.mp4` at 3.72 to 5.05, 7.30 to 8.22, 8.30 to 9.55 and 10.95 to 12.70, cropped to 404 wide, x264 at crf 25, no sound. `visit-loop.webp` is its first frame.
