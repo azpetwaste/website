@@ -5,7 +5,7 @@ export function holdStripe(reply) {
   const S = { n: 0, cus: {}, pm: {}, cs: {}, seti: {}, pi: {}, ii: [], inv: {}, keys: {}, calls: [], nextCard: 'good', nextFunding: 'credit', down: false };
   const nid = (p) => p + '_' + (++S.n);
   const meta = (f) => Object.fromEntries([...f.entries()].filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v]));
-  const newPm = (kind, funding) => { const id = nid('pm'); S.pm[id] = { id, type: 'card', kind, card: { funding: funding || 'credit' } }; return id; };
+  const newPm = (kind, funding) => { const id = nid('pm'); S.pm[id] = { id, type: 'card', kind, card: { funding: funding || 'credit', brand: 'visa', last4: String(4000 + S.n).slice(-4) } }; return id; };
   const pmOut = (id) => { const p = S.pm[id]; return p ? { id: p.id, type: 'card', card: p.card, metadata: p.metadata || {} } : null; };
   function stripe(m, url, init) {
     const u = new URL(url), p = u.pathname.slice(4), q = u.searchParams, f = new URLSearchParams(m === 'GET' ? '' : String(init.body || '')), key = (init.headers || {})['idempotency-key'];

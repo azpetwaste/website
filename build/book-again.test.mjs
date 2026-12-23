@@ -61,10 +61,12 @@ async function tab(where, phone, opts = {}) {
 }
 const shift = (phone, key, days) => { const n = JSON.parse(phone[key]); n.at -= days * DAY; return Object.assign({}, phone, { [key]: JSON.stringify(n) }); };
 
-console.log('a one time cleanup is booked, and the link never starts over');
+// With the settings row once_card = off a one time cleanup books with no card, the way it did before Dec 22, 2026.
+const NOCARD = { config: { onceCard: false } };
+console.log('a one time cleanup with the card turned off is booked, and the link never starts over');
 let phone;
 {
-  const p = await tab('book/?plan=once', {});
+  const p = await tab('book/?plan=once', {}, NOCARD);
   await p.tap(/^Goodyear$/); await p.tap(/^3$/);
   ok('one time: the first screen says step 1 of 3, since there is no card step', p.step() === 'Step 1 of 3', p.step());
   await p.tap(/^Continue$/); await p.tap(/1 to 4 weeks/);
@@ -80,7 +82,7 @@ let phone;
   ok('the phone keeps no name, number, email or address', !/Pat|6235550123|example\.com|Test St/.test(JSON.stringify(phone)), phone);
 }
 for (const [what, where] of [['the plain booking link', 'book/'], ['the one time link', 'book/?plan=once'], ['the link with ad tags', 'book/?utm_source=sms']]) {
-  const p = await tab(where, phone);
+  const p = await tab(where, phone, NOCARD);
   ok(what + ', opened again in a new tab: "You are already booked!", not the empty form', p.h1() === 'You are already booked!' && /We call or email you/.test(p.text()), p.h1());
   p.w.close();
 }
@@ -88,38 +90,39 @@ for (const [what, where] of [['the plain booking link', 'book/'], ['the one time
   const p = await tab('book/?plan=week&dogs=2', phone);
   ok('a link for a weekly plan still opens the form', p.h1() === 'Where is your yard?', p.h1());
   p.w.close();
-  const q = await tab('book/', phone);
+  const q = await tab('book/', phone, NOCARD);
   await q.tap(/Book something else/);
   ok('"Book something else" opens the form on Weekly, step 1 of 4', q.h1() === 'Where is your yard?' && /Weekly/.test(q.on('.bk-plan')) && q.step() === 'Step 1 of 4', [q.h1(), q.step()]);
   q.w.close();
-  const r = await tab('book/', shift(phone, 'apw.once', 15));
-  ok('after two weeks the link opens the form again', r.h1() === 'Who is this for?', r.h1());
+  const r = await tab('book/', shift(phone, 'apw.once', 15), NOCARD);
+  ok('after two weeks the link opens the form again', r.h1() === 'Where is your yard?', r.h1());
   r.w.close();
-  const h = await tab('', phone);
+  const h = await tab('', phone, NOCARD);
   await h.link('/book/');
   ok('home page, Book now after a one time booking: "You are already booked!"', h.h1() === 'You are already booked!', h.h1());
   await h.link('/book/?dogs=2&plan=week');
   ok('home page, the quote for a weekly plan goes on to the form with that plan', h.h1() === 'Where is your yard?' && /Weekly, 2 dogs/.test(h.text()), h.text().slice(0, 200));
   h.w.close();
-  const s = await tab('book/?plan=once', {}, { request: { ok: true, again: true } });
+  const s = await tab('book/?plan=once', {}, { request: { ok: true, again: true }, config: NOCARD.config });
   await s.tap(/^Goodyear$/); await s.tap(/^Continue$/); await s.tap(/1 to 4 weeks/); await s.about(); await s.tap(/Book my cleanup/);
   ok('another browser: the server knows them, so the page says they are already booked and counts no second lead', s.h1() === 'You are already booked!' && !s.w.dataLayer.some((e) => e && e.event === 'generate_lead'), s.h1());
   s.w.close();
 }
 
+// Joe, Dec 22, 2026: "They've got to put a card on file, and then we charge them how many hours it was."
 console.log('a one time cleanup with a card on file');
-const CARD = { session: 'cs_live_b2', clientSecret: 'x', free: false, line: '$0 today. You pay after the visit, $30 an hour.' };
+const CARD = { session: 'cs_live_b2', clientSecret: 'x', free: false, line: '$0 today. We charge your card after the visit, $30 an hour.' };
 const walk = async (p, dogs = /^3$/) => { await p.tap(/^Goodyear$/); await p.tap(dogs); await p.tap(/^Continue$/); await p.tap(/1 to 4 weeks/); await p.about(); };
 {
   const p = await tab('book/?plan=once&card=1', {}, { checkout: CARD });
-  ok('the link opens on the city, dogs and Just once, step 1 of 4', p.h1() === 'Where is your yard?' && /Just once/.test(p.on('.bk-plan')) && p.step() === 'Step 1 of 4', [p.h1(), p.step()]);
-  ok('it says a card is saved and nothing is charged today', /You save a card to book\. Nothing is charged today\. You pay after the visit\./.test(p.text()), p.text().slice(0, 900));
+  ok('the link opens on the city and dogs with Just once picked, step 1 of 4', p.h1() === 'Where is your yard?' && /Just once\$30 an hour/.test(p.d.querySelector('.bk-picked').textContent) && p.step() === 'Step 1 of 4', [p.h1(), p.step()]);
+  ok('it says a card is saved, $0 today, then the charge and the paid invoice', /Save a card\. You pay \$0 today\./.test(p.text()) && /Then we charge your card, \$30 for each hour it took\. We email you a paid invoice\./.test(p.text()), p.text().slice(0, 900));
   await walk(p); await p.tap(/^Continue$/); await wait(200);
   const c = p.posts.find((x) => x.p === '/api/checkout');
   ok('about you goes on to the card, and the server is asked for a card form', p.h1() === 'Save your card to book.' && !!c && c.body.plan === 'once' && c.body.card === true && c.body.dogs === 3, [p.h1(), c]);
-  ok('the card step: $0 today, the hold, the price an hour, and no plan words', /\$0 today\. You pay after the visit, \$30 an hour\./.test(p.text()) && /A hold is not a charge/.test(p.text()) && !/a month|Cancel anytime|Start your/.test(p.text()), p.text());
+  ok('the card step: $0 today, the hold, the price an hour, and no plan words', /\$0 today\. We charge your card after the visit, \$30 an hour\./.test(p.text()) && /A hold is not a charge/.test(p.text()) && !/a month|Cancel anytime|Start your/.test(p.text()), p.text());
   await p.w.pay(); await wait(200);
-  ok('the card is saved: "You are booked!", and nothing was charged', p.h1() === 'You are booked!' && /Your card is saved\. Nothing was charged\./.test(p.text()) && !p.posts.some((x) => x.p === '/api/request'), p.text());
+  ok('the card is saved: "You are booked!", and nothing was charged', p.h1() === 'You are booked!' && /Your card is saved\. Nothing was charged\./.test(p.text()) && /After the visit, we charge your card and email you a paid invoice\./.test(p.text()) && !p.posts.some((x) => x.p === '/api/request'), p.text());
   const lead = p.w.dataLayer.filter((e) => e && e.event === 'generate_lead');
   ok('it counts as one lead, and not as a sale', lead.length === 1 && !p.w.dataLayer.some((e) => e && e.event === 'purchase'), p.w.dataLayer.filter((e) => e && e.event).map((e) => e.event));
   const left = p.leave();
@@ -141,15 +144,15 @@ const walk = async (p, dogs = /^3$/) => { await p.tap(/^Goodyear$/); await p.tap
   await walk(q); await q.tap(/^Continue$/); await wait(300);
   ok('when the server cannot take a card, it books as a request and nobody is stuck', q.h1() === 'You are booked!' && q.posts.some((x) => x.p === '/api/request') && !/Your card is saved/.test(q.text()), [q.h1(), q.text()]);
   q.w.close();
-  const r = await tab('book/?for=home', {}, { checkout: CARD, config: { onceCard: true } });
+  const r = await tab('book/', {}, { checkout: CARD });
   await r.tap(/Just once/); await walk(r); await r.tap(/^Continue$/); await wait(200);
-  ok('with the switch on, Just once asks for the card everywhere', r.h1() === 'Save your card to book.', r.h1());
+  ok('Just once on the plain Book now form asks for the card too', r.h1() === 'Save your card to book.' && !r.posts.some((x) => x.p === '/api/request'), r.h1());
   r.w.close();
 }
 
 console.log('a sign up that was not finished picks up where it stopped');
 {
-  const p = await tab('book/?for=home', {});
+  const p = await tab('book/', {});
   await p.tap(/^Goodyear$/); await p.tap(/^3$/); await p.tap(/Every other week/); await p.tap(/^Continue$/); await p.tap(/1 to 4 weeks/);
   ok('a plan still has four steps, and about you is step 3 of 4', p.step() === 'Step 3 of 4', p.step());
   await p.about(); await p.tap(/^Continue$/); await wait(200);
@@ -176,7 +179,7 @@ console.log('a sign up that was not finished picks up where it stopped');
   ok('the community link still opens the community form', com.h1() === 'Tell us about your community.', com.h1());
   com.w.close();
   const old = await tab('book/', shift(left, 'apw.pick', 8));
-  ok('after a week the form starts fresh', old.h1() === 'Who is this for?', old.h1());
+  ok('after a week the form starts fresh', old.h1() === 'Where is your yard?' && !old.on('.bk-cc') && !/Welcome back/.test(old.text()), old.h1());
   old.w.close();
   const bad = await tab('book/', { 'apw.pick': '{"at":' + Date.now() + ',"step":2,"zip":"99999","plan":"month"}', 'apw.once': 'not json' });
   ok('a broken note never blocks the form', bad.h1() === 'Where is your yard?', bad.h1());

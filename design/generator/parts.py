@@ -119,11 +119,6 @@ PRICE_METHODS = r"""  _price(id, dogs) {
     });
   }""".replace('__PRICE_TABLE__', _json.dumps({k: PRICES['month'][k] for k in PLAN_IDS}, separators=(', ', ': '))).replace('__ONCE__', str(PRICES['once']))
 
-# Sign up asks "Who is this for?" first (Joe, Nov 19, 2026, after going through the DoodyCalls sign up: "I like residential
-# community. I actually like that option"). Two cards, each with a picture: a house, and a row of buildings.
-ICON_WHO_HOME = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5L12 3.5l9.5 8"></path><path d="M5 9.5v11h14v-11"></path><path d="M10 20.5v-6h4v6"></path></svg>'
-ICON_WHO_COMMUNITY = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 20.5h21"></path><path d="M3.5 20.5V6l7.5-2.5v17"></path><path d="M11 20.5v-8l4.75-3.5 4.75 3.5v8"></path><path d="M6.25 9h2M6.25 12.5h2M6.25 16h2M14.5 20.5v-4.25h2.5v4.25"></path></svg>'
-
 ICON_SUN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>'
 ICON_MOON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"></path></svg>'
 THEME_BTN = ''  # dark look only since Nov 2026
@@ -414,7 +409,7 @@ QUOTE = (
     '<div class="qz-out" aria-live="polite">'
     '<p class="qz-yp">Your price</p>'
     '<p class="qz-price"><b data-qz-price>%s</b> <span data-qz-per>a month</span></p>'
-    '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>We tell you the price before we come.</span></p>'
+    '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>You pay $0 today.</span></p>'
     '</div>'
     '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Book my cleanup</span></a>'
     '</div>'
@@ -422,7 +417,7 @@ QUOTE = (
     '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li><li>' + _QZ_CK + 'Cancel anytime</li></ul>'
     '<div class="qz-res2" data-qz-res hidden>'
     '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked.%s</p>'
-    '<p class="qz-fine" data-qz-for="once" hidden>We set your day and tell you the price before we come.</p>'
+    '<p class="qz-fine" data-qz-for="once" hidden>Save a card to book. After the visit, we charge it and email you a paid invoice.</p>'
     '</div>'
     '</div>') % (usd(month('week', 2)), (' Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.' % usd(OVERDUE_FEE)) if OVERDUE_FEE else '')
 

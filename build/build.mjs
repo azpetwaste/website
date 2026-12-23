@@ -433,7 +433,7 @@ const googleLink = (text) => (GOOGLE ? '<a href="' + esc(GOOGLE) + '" target="_b
 // one time pickup and the free deodorizing. Deodorizing is included free with every visit. There is no paid turf odor treatment.
 // Joe, Nov 16, 2026, night: same day ($49) and one time cleanup ($95) are one service, the one time pickup.
 // Joe, Dec 14, 2026: that service is $30 an hour, not a flat price. Same day is the same rate. A plan is booked at /book/.
-// A one time pickup is a request (no card). The office tells them the price before the visit.
+// A one time pickup saves a card and charges nothing that day (Joe, Dec 22, 2026). The office tells them the price before the visit.
 const SPRAY = 'Deodorizing is included free with every visit, on rock and turf yards alike.';
 const SALE = '[[bf:First month free through November 30||No contract, cancel anytime]].';
 const serviceOf = (name, type) => ({ '@type': 'Service', name, serviceType: type || 'Pet waste removal' });
@@ -955,7 +955,7 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 - Twice a week pickup, 1 or 2 dogs: ${usd(mo('twice', 2))} a month. Each dog after two adds ${usd(addDog('twice'))}.
 - Every other week pickup, 1 or 2 dogs: ${usd(mo('eow', 2))} a month. Each dog after two adds ${usd(addDog('eow'))}.
 - These prices were set on November 18, 2026. A customer who signed up before that day keeps the price they signed up at.
-- One time pickup: ${usd(PRICES.once)} an hour. We tell you the price before the visit. Same day when we have a spot, at the same rate. For a customer on a plan it is added to the next bill.
+- One time pickup: ${usd(PRICES.once)} an hour. Book online by saving a card. Nothing is charged that day. We tell you the price before the visit, charge the card after it for the hours it took, and email a paid invoice. Same day when we have a spot, at the same rate. For a customer on a plan it is added to the next bill.
 - Deodorizing (free every visit): included free with every visit, on rock and turf yards alike. It costs nothing on any plan or cleanup.
 - Billing: each customer is billed the full month price once a month, on their own bill day. There are no part month or prorated charges. [[bf:During the Black Friday sale (sign up by November 30, 2026) the first month is free. A card is saved at sign up and nothing is charged that day. The free month runs one month from the sign up day. The first charge is the full month price on the day the free month ends, and that day of the month is the bill day from then on.||The first charge is the full month price on the day of sign up, and that day of the month is the bill day from then on.]] If a payment fails, the customer is emailed that day and visits are on hold until the bill is paid.
 [[bf:- Black Friday sale: sign up by Monday, November 30, 2026 and the first month is free. The sale ends at midnight on November 30. There is no charge for canceling. [[self:Canceling is done online in My Yard, with no phone call.||To cancel, a customer calls or texts 623.309.6104.]]||- Offer: none. Weekly plans start at [[price:week:1]] a month. No contract, cancel anytime. The first month is charged at sign up.]]

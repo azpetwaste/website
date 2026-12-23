@@ -601,11 +601,16 @@ const quoteInbox = (env) => { const o = String(owner(env)).trim(); return o.toLo
 // Colors and the 12px corners are the site's (design/README.md). The font is the phone's own: a mail app will not
 // load ours. The logo is a small picture on the site (static/assets/img/email-logo.png).
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-function brandMail(env, heading, before, btn, after) {
+// `bill` is an invoice (oncePaidMail). `top` is [words, value] lines, `rows` is what was sold as [words, price, small words],
+// `sum` is the lines under them, the last one the biggest.
+function brandMail(env, heading, before, btn, after, bill) {
   const site = 'https://' + siteHost(env);
   const para = (list) => (list || []).filter((x) => x).map((x) => '<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#0E1430;">' + esc(x) + '</p>').join('');
   const button = btn && btn.url ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px;"><tr><td style="background:#FF4A1C;border-radius:12px;">' +
     '<a href="' + esc(btn.url) + '" style="display:inline-block;padding:15px 28px;font-size:17px;font-weight:bold;color:#0E1430;text-decoration:none;">' + esc(btn.label) + '</a></td></tr></table>' : '';
+  const cell = (r, css) => '<tr><td style="padding:9px 12px 9px 0;font-size:16px;line-height:1.45;color:#0E1430;vertical-align:top;' + (css ? css : 'white-space:nowrap;') + '">' + esc(r[0]) + (r[2] ? '<br><span style="font-weight:normal;color:#4A5070;">' + esc(r[2]) + '</span>' : '') + '</td><td align="right" style="padding:9px 0;font-size:16px;line-height:1.45;color:#0E1430;vertical-align:top;' + css + '">' + esc(r[1]) + '</td></tr>';
+  const table = (rows, below) => '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 ' + below + 'px;border-collapse:collapse;">' + rows + '</table>';
+  const invoice = bill ? table(bill.top.map((r) => cell(r, '')).join(''), 8) + table(bill.rows.map((r) => cell(r, 'border-top:1px solid #D9D5CB;')).join('') + bill.sum.map((r, i) => cell(r, 'border-top:' + (i ? '1px solid #D9D5CB' : '2px solid #0E1430') + ';font-weight:bold;' + (i === bill.sum.length - 1 ? 'font-size:19px;' : ''))).join(''), 22) : '';
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="color-scheme" content="light only"><title>' + esc(heading) + '</title></head>' +
     '<body style="margin:0;padding:0;background:#F6F4EF;font-family:Arial,Helvetica,sans-serif;">' +
@@ -613,12 +618,12 @@ function brandMail(env, heading, before, btn, after) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;">' +
     '<tr><td style="background:#0A0F24;padding:22px 28px;"><a href="' + site + '/" style="text-decoration:none;"><img src="' + site + '/assets/img/email-logo.png" width="210" alt="Arizona Pet Waste" style="display:block;border:0;width:210px;max-width:100%;height:auto;color:#F6F4EF;font-size:20px;font-weight:bold;"></a></td></tr>' +
     '<tr><td style="padding:28px 28px 14px;">' +
-    '<p style="margin:0 0 18px;font-size:25px;line-height:1.2;font-weight:bold;color:#0A0F24;">' + esc(heading) + '</p>' + para(before) + button + para(after) +
+    '<p style="margin:0 0 18px;font-size:25px;line-height:1.2;font-weight:bold;color:#0A0F24;">' + esc(heading) + '</p>' + para(before) + invoice + button + para(after) +
     '</td></tr>' +
     '<tr><td style="background:#0A0F24;padding:18px 28px;font-size:14px;line-height:1.6;color:#F6F4EF;">Arizona Pet Waste<br>Call or text <a href="tel:+16233096104" style="color:#F6F4EF;">623.309.6104</a><br>' +
     '<a href="' + site + '/" style="color:#F6F4EF;">' + esc(siteHost(env)) + '</a></td></tr>' +
     '</table></td></tr></table></body></html>';
-  const text = (before || []).concat(btn && btn.url ? [btn.label + ': ' + btn.url] : [], after || []).filter((x) => x).join('\n\n') + '\n\nArizona Pet Waste\n623.309.6104';
+  const text = (before || []).concat(bill ? [bill.top.concat(bill.rows, bill.sum).map((r) => r[0] + (r[2] ? '. ' + r[2] : '') + ': ' + r[1]).join('\n')] : [], btn && btn.url ? [btn.label + ': ' + btn.url] : [], after || []).filter((x) => x).join('\n\n') + '\n\nArizona Pet Waste\n623.309.6104';
   return { text, html };
 }
 
@@ -2445,7 +2450,7 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
   const times = before ? (Number((/ Sent (\d+) times, last /.exec(before.details || '') || [])[1]) || 1) + 1 : 1;
   const sent = await mail(env, owner(env), (before ? 'STILL WAITING, sent ' + times + ' times: ' : own(QUOTE_PLANS, b.plan) + ' request: ') + name + ', ' + z.name, [
     before ? 'They booked a one time cleanup on ' + leadWhen(before.created_at) + ' and just sent the form again. They need a day and a time. Text or call them now.'
-      : once ? 'Someone booked a one time cleanup on the website. No card was taken. Text or call them with the price and a time.'
+      : once ? 'Someone booked a one time cleanup on the website. No card was taken. Text or call them with the price and a time. Before you go, send them this link to save a card: https://' + siteHost(env) + '/book/?plan=once&card=1'
       : 'Someone asked for a monthly cleanup on the website. No card was taken. Text or call them with the price and a day.', '',
     'Name: ' + name, 'Mobile: ' + phone, 'Email: ' + email, 'Address: ' + address + ', ' + z.city + ' ' + zip,
     what
@@ -2488,11 +2493,12 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
 // 7 with the others (Stripe, "Place a hold on a payment method", read Dec 21, 2026). If it ran out before the office
 // charged, the whole price goes on a normal bill instead.
 // The link with the card step is /book/?plan=once&card=1. The office can send it to anyone (Joe, Dec 21, 2026: "Give me that
-// link when it's done because I already have a customer"). Every other Book now on the site asks for the card on Just once
-// too when the settings row once_card = on is there. Without it, Just once from a plain link books with no card, as before.
+// link when it's done because I already have a customer"). Since Dec 22, 2026 every Just once on the site asks for the card
+// (Joe: "They've got to put a card on file, and then we charge them how many hours it was"). The settings row
+// once_card = off turns that back to a request with no card. The link asks for the card either way.
 const ONCE_LIVE = ['booked', 'set', 'held', 'failed'];
-const onceLine = () => '$0 today. You pay after the visit, ' + money(PRICES.once * 100) + ' an hour.';
-const onceNote = () => 'We save your card now. We tell you the price before we come. The day before your visit, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took.';
+const onceLine = () => '$0 today. We charge your card after the visit, ' + money(PRICES.once * 100) + ' an hour.';
+const onceNote = () => 'We save your card now. We tell you the price before we come. The day before your visit, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took. Then we email you a paid invoice.';
 const hoursSay = (n) => Number(n) + (Number(n) === 1 ? ' hour' : ' hours');
 const dogsSay = (n) => n + (n === 1 ? ' dog' : ' dogs');
 const onceCents = (hours) => Math.round(Number(hours) * PRICES.once * 100);
@@ -2501,12 +2507,12 @@ const onceHours = (v) => { const n = Math.round(Number(v) * 4) / 4; return n >= 
 const nowIso = () => new Date().toISOString();
 const oncePatch = (env, id, p, more) => db(env, 'PATCH', 'once_jobs?id=eq.' + id + (more || ''), Object.assign({ updated_at: nowIso() }, p), 'return=representation').then((r) => (r && r[0]) || null);
 
-const onceMem = { at: 0, on: false };
+const onceMem = { at: 0, on: true };
 async function onceCardOn(env) {
   if (!live(env)) return false;
   if (Math.abs(Date.now() - onceMem.at) < 60e3) return onceMem.on;
-  let on = false;
-  try { const r = await db(env, 'GET', 'settings?key=eq.once_card&select=value'); on = !!(r && r[0] && r[0].value === 'on'); } catch (e) { on = false; }
+  let on = true;
+  try { const r = await db(env, 'GET', 'settings?key=eq.once_card&select=value'); on = !(r && r[0] && r[0].value === 'off'); } catch (e) { on = true; }
   onceMem.at = Date.now(); onceMem.on = on;
   return on;
 }
@@ -2564,7 +2570,7 @@ async function onceBooked(env, ctx, s) {
   const m = brandMail(env, 'You are booked', [hi(c.name),
     'Thank you for booking a one time cleanup for ' + dogsSay(dogs) + '. Your card is saved. Nothing was charged today.',
     'Next, we ' + (c.texts_visit ? 'text or call' : 'call or email') + ' you to set your day and tell you the price.',
-    'The day before we come, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took.'], null,
+    'The day before we come, we hold that price on your card. A hold is not a charge. After the visit, we charge ' + money(PRICES.once * 100) + ' for each hour it took. Then we email you a paid invoice.'], null,
   ['Need to change something? Call or text 623.309.6104.']);
   ctx.waitUntil(mail(env, c.email, 'You are booked for a one time cleanup', m.text, m.html));
   ctx.waitUntil(oncePin(env, c));
@@ -2774,7 +2780,7 @@ async function onceCharge(env, job, c, hours) {
   await oncePatch(env, job.id, { worked: hours, total_cents: onceCents(hours) }, '&total_cents=is.null');
   job = Object.assign({}, job, (await db(env, 'GET', 'once_jobs?id=eq.' + job.id + '&select=*'))[0]);
   const total = job.total_cents, cust = c.stripe_customer_id, tag = String(job.id);
-  let got = 0;
+  let got = 0, paidBy = '';
   if (job.hold_id) {
     let pi = await stripe(env, 'GET', 'payment_intents/' + enc(job.hold_id));
     if (pi.status === 'requires_capture') {
@@ -2783,6 +2789,7 @@ async function onceCharge(env, job, c, hours) {
     }
     // A hold that ran out reads "canceled": nothing came from it, and the whole price goes on the bill.
     if (pi.status === 'succeeded') got = pi.amount_received || 0;
+    if (got) paidBy = idOf(pi.payment_method);
   }
   let rest = total - got, bill = job.invoice_id || null, why = '';
   if (rest >= 50) {
@@ -2805,7 +2812,11 @@ async function onceCharge(env, job, c, hours) {
   const moved = await oncePatch(env, job.id, { status: owed ? 'owed' : 'paid', paid_cents: total - rest, paid_at: owed ? null : nowIso() }, '&status=in.(set,held,failed)');
   if (!moved) return; // another tap told them
   if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id, { status: 'won', updated_at: nowIso() }, 'return=minimal').catch(() => {});
-  if (!owed) return oncePaidMail(env, c, job, total, got && job.hold_cents > got);
+  if (!owed) {
+    // Time past the hold went on the card on file. Two different cards paid: the invoice names neither.
+    if (bill) { const now = await onFile(env, cust).catch(() => ''); paidBy = got && paidBy !== now ? '' : now; }
+    return oncePaidMail(env, c, job, total, got && job.hold_cents > got, await cardOf(env, paidBy));
+  }
   // The day the steps for an unpaid bill count from.
   await stripe(env, 'POST', 'invoices/' + enc(bill), { metadata: { apw_first: azToday() } }).catch((e) => logError(env, 'server', 'one time cleanup', 'An unpaid one time bill could not be marked, so its reminders will not run', bill + '. ' + clean(e && e.message, 200)));
   const m = brandMail(env, 'Your card did not go through', [hi(c.name),
@@ -2819,13 +2830,26 @@ async function onceCharge(env, job, c, hours) {
     told ? 'We emailed them the link to put in a new card. The bill is paid on its own when they do.' : 'The email to them did not send. Text or call them now.', '',
     'Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip].join('\n'));
 }
-async function oncePaidMail(env, c, job, total, rest) {
-  const m = brandMail(env, 'Thank you. You are all paid', [hi(c.name),
-    'We charged your card ' + money(total) + ' for your one time cleanup: ' + hoursSay(job.worked) + ' at ' + money(PRICES.once * 100) + ' an hour.',
-    rest ? 'We let go of the rest of the hold. Your bank can take a few days to show it.' : ''],
-  { label: 'See our plans', url: 'https://' + siteHost(env) + '/book/' }, ['Want us to keep it clean? Pick a plan any time.', 'Questions? Call or text 623.309.6104.']);
-  await mail(env, c.email, 'Thank you. You paid ' + money(total), m.text, m.html);
+// The card is charged, then the customer gets a paid invoice (Joe, Dec 22, 2026: "we charge card then send a paid invoice after").
+// It is our own email and not a Stripe invoice: the hold already took the money, and a second bill in Stripe for the same
+// visit could be charged again. The number is the cleanup's own, so it never changes and is never used twice.
+const onceNo = (job) => 'APW-' + (1000 + Number(job.id));
+const billDay = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const cardName = (card) => (card && /^\d{4}$/.test(card.last4 || '') ? ({ visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', discover: 'Discover' }[card.brand] || 'Card') + ' ending in ' + card.last4 : '');
+async function oncePaidMail(env, c, job, total, rest, card) {
+  const rate = money(PRICES.once * 100), z = ZIPS[c.zip] || {};
+  const m = brandMail(env, 'Paid invoice', [hi(c.name),
+    'Thank you for letting us clean your yard. We charged your card ' + money(total) + '. You are all paid.'],
+  { label: 'See our plans', url: 'https://' + siteHost(env) + '/book/' }, [rest ? 'We let go of the rest of the hold. Your bank can take a few days to show it.' : '', 'Want us to keep it clean? Pick a plan any time.', 'Questions? Call or text 623.309.6104.'], {
+    top: [['Invoice', onceNo(job)], ['Date paid', billDay(azToday())], ['For', c.name], ['Address', c.address + ', ' + (z.city ? z.city + ', AZ ' : '') + c.zip]],
+    rows: [['One time cleanup' + (job.day ? ', ' + billDay(job.day) : ''), money(total), hoursSay(job.worked) + ' at ' + rate + ' an hour']],
+    sum: [['Total', money(total)], ['Paid' + (cardName(card) ? ', ' + cardName(card) : ' by card'), money(total)], ['You owe', money(0)]]
+  });
+  await mail(env, c.email, 'Paid invoice ' + onceNo(job) + ': ' + money(total) + ' for your cleanup', m.text, m.html);
 }
+// The card that paid, for the "Paid" line. A question Stripe cannot answer never holds up the invoice: it reads "Paid by card".
+const onFile = async (env, customer) => idOf(((await stripe(env, 'GET', 'customers/' + enc(customer))).invoice_settings || {}).default_payment_method);
+const cardOf = async (env, pm) => { try { return pm ? (await stripe(env, 'GET', 'payment_methods/' + enc(pm))).card || null : null; } catch (e) { return null; } };
 // An unpaid one time bill got paid (the card page, a new card, or Stripe's own next try).
 async function oncePaid(env, inv) {
   const id = parseInt((inv.metadata || {}).once_job, 10);
@@ -2835,7 +2859,9 @@ async function oncePaid(env, inv) {
   await oncePatch(env, id, { paid_cents: job.total_cents });
   const c = await onceCustomer(env, job);
   if (!c) return;
-  await oncePaidMail(env, c, job, job.total_cents, false);
+  // Part of it was paid from the hold on an earlier card: name no card.
+  const paidBy = job.paid_cents ? '' : await onFile(env, c.stripe_customer_id).catch(() => '');
+  await oncePaidMail(env, c, job, job.total_cents, false, await cardOf(env, paidBy));
   await mail(env, owner(env), 'Paid: ' + c.name + ', one time cleanup', 'They paid the ' + money(inv.amount_paid || 0) + ' they owed. The cleanup is paid in full: ' + money(job.total_cents) + '.');
 }
 
