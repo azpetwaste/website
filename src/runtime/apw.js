@@ -117,14 +117,14 @@
       if (step === 'booked') { try { window.fbq('track', 'Subscribe', m, { eventID: id }); } catch (e) { } }
     }
   };
-  // First screen taps on /book (Joe, Dec 8, 2026): my_home, my_community, city_pick, and my_home_auto (an ad or outside visit
-  // skipped "Who is this for?"). GA4 gets them straight from gtag (the GTM container only forwards its five funnel events
-  // to GA4, so a plain dataLayer event would never arrive). Meta gets custom events (MyHome, MyCommunity, CityPick,
+  // First screen taps on /book (Joe, Dec 8, 2026): my_community, city_pick, and my_home_auto (a first visit from an ad or
+  // another site). GA4 gets them straight from gtag (the GTM container only forwards its five funnel events
+  // to GA4, so a plain dataLayer event would never arrive). Meta gets custom events (MyCommunity, CityPick,
   // MyHomeAuto). Only the city name or where the tap was: never a name, email, phone, address or gate code. The sign up
   // and booking events above are not touched.
   // The instant quote on the home page (Joe, Dec 15, 2026) adds quote_dogs (the first tap on a dog count) and quote_book
   // (Book now on the quote). They carry the dog count and the plan id, nothing about the person.
-  var UI = { my_home: 'MyHome', my_community: 'MyCommunity', city_pick: 'CityPick', my_home_auto: 'MyHomeAuto', quote_dogs: 'QuoteDogs', quote_book: 'QuoteBook' };
+  var UI = { my_community: 'MyCommunity', city_pick: 'CityPick', my_home_auto: 'MyHomeAuto', quote_dogs: 'QuoteDogs', quote_book: 'QuoteBook' };
   APW.trackUi = function (name, d) {
     if (!TRACK_ON || !UI[name]) return;
     d = d || {};
@@ -409,8 +409,8 @@
     if (u.origin === location.origin && /\/book\/(index\.html)?$/.test(u.pathname)) {
       e.preventDefault();
       // The Book now button on the price card carries its dog count (/book/?dogs=3), so sign up opens with that many
-      // dogs. A link may carry a plan the same way (/book/?plan=twice). Sign up asks "Who is this for?" first:
-      // /book/?for=community opens the community form, and /book/?for=home (or any plan or dog count) skips the question.
+      // dogs. A link may carry a plan the same way (/book/?plan=once): then sign up does not ask how often.
+      // /book/?for=community opens the community form.
       var o = intent(), pl = u.searchParams.get('plan'), dg = parseInt(u.searchParams.get('dogs'), 10), who = u.searchParams.get('for');
       if (/^(week|twice|eow|month|once)$/.test(pl || '')) o.plan = pl;
       if (dg >= 1 && dg <= 6) o.dogs = dg;

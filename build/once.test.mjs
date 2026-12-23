@@ -96,11 +96,12 @@ r = await call('/api/office/team', 'POST', { name: 'Maria Lopez', email: 'maria@
 const office = (body) => call('/api/office/once', 'POST', body, owner);
 const lead = async (jobId) => (await call('/api/office/leads', 'GET', null, owner)).d.leads.find((l) => l.job && l.job.id === jobId);
 
-head('The switch: the link always asks for a card, the rest of the site only when the office turns it on');
+head('Every one time cleanup asks for a card (Joe, Dec 22, 2026)');
 { r = await call('/api/config');
-  ok('the page is told the card step is off for a plain Just once', r.d.onceCard === false, r.d);
-  r = await call('/api/checkout', 'POST', person(1, { card: undefined }));
-  ok('a plain Just once is sent as a request with no card, as before', r.status === 200 && r.d.request === true && !Object.keys(S.cs).length, r.d);
+  ok('the page is told to ask for a card on every Just once', r.d.onceCard === true, r.d);
+  r = await call('/api/checkout', 'POST', person(30, { card: undefined }));
+  ok('a plain Just once opens the card form', r.status === 200 && !!r.d.clientSecret && Object.keys(S.cs).length === 1, r.d);
+  delete S.cs[r.d.session];
   noTable = true;
   r = await call('/api/checkout', 'POST', person(1));
   ok('without the new table the link still books, as a request, and the Health tab says why', r.status === 200 && r.d.request === true && !Object.keys(S.cs).length && (await db.query("select 1 from errors where message like 'A one time cleanup could not open its card step%'")).rows.length === 1, r.d);
@@ -116,7 +117,7 @@ let one;
   const s = S.cs[r.d.session], f = s && s.form;
   ok('the card form opens with no email code', r.status === 200 && !!r.d.clientSecret && !!s, r.d);
   ok('it saves a card and charges nothing: no price, no plan, no line to pay', f && f.get('mode') === 'setup' && !f.get('line_items[0][price]') && !S.calls.some((c) => /^(prices|products|subscriptions|invoices|payment_intents)/.test(c.p)), S.calls.map((c) => c.m + ' ' + c.p));
-  ok('the price line has the hourly price from the price file', r.d.line === '$0 today. You pay after the visit, ' + usd(RATE) + ' an hour.', r.d.line);
+  ok('the price line has the hourly price from the price file', r.d.line === '$0 today. We charge your card after the visit, ' + usd(RATE) + ' an hour.', r.d.line);
   const note = f.get('custom_text[submit][message]');
   ok('the words by the button say what we hold, when, and what we charge (the bank needs this)', /save your card/.test(note) && /day before your visit, we hold/.test(note) && /charge \$30 for each hour/.test(note) && note.length <= 1200, note);
   ok('prepaid cards are blocked in the form', f.get('payment_method_options[card][restrictions][funding_types_blocked][0]') === 'prepaid');
@@ -223,7 +224,11 @@ head('The visit, then the charge');
   const j = await jobOf(one.id), cus = await cusOf(one);
   ok('1.5 hours is charged from the hold, once, even with two taps', a.status === 200 && [200, 400].includes(b.status) && money(cus) === 1.5 * RATE && j.status === 'paid' && j.paid_cents === 1.5 * RATE, [a.status, b.status, money(cus), j]);
   ok('no bill was made for it', !Object.keys(S.inv).length);
-  ok('one thank you email with the amount, and no news for the office', got(/^Thank you\. You paid \$45$/).length === 1 && mails.length === 1, subjects());
+  const bill = got(/^Paid invoice APW-\d+: \$45 for your cleanup$/)[0];
+  ok('one paid invoice goes to the customer, and no news for the office', !!bill && mails.length === 1 && [].concat(bill.to).includes('pat1@example.com'), subjects());
+  ok('it has a number, the day it was paid, the hours at the hourly price, the total, the card and $0 left to pay',
+    ['Invoice: APW-' + (1000 + Number(one.id)), 'Date paid: December 30, 2026', 'For: Pat Test 1', 'Address: 1 N Test St, Goodyear, AZ 85338', 'One time cleanup, December 30, 2026. 1.5 hours at ' + usd(RATE) + ' an hour: $45', 'Total: $45', 'Paid, Visa ending in ' + S.pm[S.cus[cus].invoice_settings.default_payment_method].card.last4 + ': $45', 'You owe: $0'].every((x) => bill.text.includes(x)), bill && bill.text);
+  ok('and the same lines are in the email people see', ['APW-' + (1000 + Number(one.id)), 'Date paid', '1.5 hours at', 'You owe'].every((x) => bill.html.includes(x)));
   ok('the lead is won', (await lead(one.id)).status === 'won');
   r = await office({ id: one.id, action: 'charge', hours: 1.5 });
   ok('charging a paid one is refused', r.status === 400 && money(cus) === 1.5 * RATE, r.d);
@@ -259,7 +264,7 @@ head('The job ran long: the hold pays first, the rest goes on a bill');
   r = await office({ id: bad.id, action: 'charge', hours: 2.5 });
   const j = await jobOf(bad.id), cus = await cusOf(bad), inv = Object.values(S.inv);
   ok('2.5 hours on a 1 hour hold: $30 from the hold and $45 on a bill', r.status === 200 && j.status === 'paid' && money(cus) === 2.5 * RATE && inv.length === 1 && inv[0].amount_paid === 1.5 * RATE, [j, inv]);
-  ok('one thank you email for the whole price', got(/^Thank you\. You paid \$75$/).length === 1 && mails.length === 1, subjects());
+  ok('one paid invoice for the whole price, with the card that paid', got(/^Paid invoice APW-\d+: \$75 for/).length === 1 && mails.length === 1 && /Paid, Visa ending in \d{4}: \$75/.test(mails[0].text), mails.map((x) => x.text));
   await hook({ type: 'invoice.paid', data: { object: Object.assign({}, inv[0], { lines: undefined }) } });
   ok('Stripe saying the bill is paid sends no second email', mails.length === 1, subjects());
 }
@@ -281,7 +286,8 @@ head('The rest does not go through: they owe it');
   ok('a new card pays the bill right away', bill.status === 'paid' && money(cus) === 2 * RATE, bill);
   await hook({ type: 'invoice.paid', data: { object: Object.assign({}, bill, { lines: undefined }) } });
   const k = await jobOf(j0.id);
-  ok('the job is paid in full and both sides hear it once', k.status === 'paid' && k.paid_cents === 2 * RATE && got(/^Paid: Pat Test 5/).length === 1 && got(/^Thank you\. You paid \$60$/).length === 1, [k, subjects()]);
+  ok('the job is paid in full and both sides hear it once', k.status === 'paid' && k.paid_cents === 2 * RATE && got(/^Paid: Pat Test 5/).length === 1 && got(/^Paid invoice APW-\d+: \$60 for/).length === 1, [k, subjects()]);
+  ok('two cards paid it, so the invoice names neither', /Paid by card: \$60/.test(got(/^Paid invoice/)[0].text), got(/^Paid invoice/).map((x) => x.text));
   const tok = (await fetch(SB + '/auth/v1/verify', { method: 'POST', body: JSON.stringify({ email: 'pat5@example.com' }) }).then((x) => x.json())).access_token;
   r = await call('/api/checkout', 'POST', person(5));
   ok('booking again with no sign in asks for the email code, since they have an account', r.status === 409 && r.d.code === 'use_code', r);
@@ -311,7 +317,7 @@ head('The card page: what they owe, a hold that failed, and a booking that stopp
   const bill = S.inv[(await jobOf(j0.id)).invoice_id];
   await hook({ type: 'invoice.paid', data: { object: Object.assign({}, bill, { lines: undefined }) } });
   ok('a good card pays it once, with the page and Stripe both asking', d.d.paid === '$30' && !d.d.left && bill.status === 'paid' && money(cus) === 2 * RATE && (await jobOf(j0.id)).status === 'paid', [d.d, bill]);
-  ok('one thank you to the customer and one "Paid" to the office, not two', got(/^Paid: Pat Test 20/).length === 1 && got(/^Thank you\. You paid \$60$/).length === 1 && mails.length === 2, subjects());
+  ok('one paid invoice to the customer and one "Paid" to the office, not two', got(/^Paid: Pat Test 20/).length === 1 && got(/^Paid invoice APW-\d+: \$60 for/).length === 1 && mails.length === 2, subjects());
 
   const h0 = await book(21, 'no'); mails.length = 0; await office({ id: h0.id, action: 'set', day: '2027-01-07', time: '08:00', hours: 1 });
   const hk = keyIn(got(/^Your card did not go through$/)[0]), hwas = S.cus[await cusOf(h0)].invoice_settings.default_payment_method;
@@ -322,7 +328,7 @@ head('The card page: what they owe, a hold that failed, and a booking that stopp
   await call('/api/checkout', 'POST', person(22)); const id = (await db.query("select id from customers where email = 'pat22@example.com'")).rows[0].id;
   const ck = keyIn({ text: (await call('/api/office/customer?id=' + id, 'GET', null, owner)).d.cardLink, html: '' });
   p = await cardIn(ck);
-  ok('a booking that stopped at the card: the link opens the same card form, with nothing to pay', p.d.state === 'signup' && p.d.kind === 'once' && p.d.plan === 'One time cleanup, 3 dogs' && p.d.line === '$0 today. You pay after the visit, ' + usd(RATE) + ' an hour.', p.d);
+  ok('a booking that stopped at the card: the link opens the same card form, with nothing to pay', p.d.state === 'signup' && p.d.kind === 'once' && p.d.plan === 'One time cleanup, 3 dogs' && p.d.line === '$0 today. We charge your card after the visit, ' + usd(RATE) + ' an hour.', p.d);
   mails.length = 0; await finish(p.d.session);
   ok('and it books the cleanup once', (await jobs("where customer_id = '" + id + "'")).length === 1 && got(/^You are booked for a one time cleanup$/).length === 1, subjects());
 }
@@ -367,10 +373,12 @@ head('Many run the hold at the same time');
   ok('one hold and one visit', mine.length === 1 && (await stopsOf(j0.id)).length === 1, mine);
 }
 
-head('The card step for everyone');
-{ setClock('2027-02-01T17:00:00Z'); await db.query("insert into settings (key, value) values ('once_card', 'on') on conflict (key) do update set value = 'on'");
-  r = await call('/api/config'); ok('the page is told', r.d.onceCard === true, r.d);
-  r = await call('/api/checkout', 'POST', person(10, { card: undefined })); ok('a plain Just once opens the card form', !!r.d.clientSecret, r.d);
+head('The way back: once_card = off');
+{ setClock('2027-02-01T17:00:00Z'); await db.query("insert into settings (key, value) values ('once_card', 'off') on conflict (key) do update set value = 'off'");
+  r = await call('/api/config'); ok('the page is told', r.d.onceCard === false, r.d);
+  const n = Object.keys(S.cs).length;
+  r = await call('/api/checkout', 'POST', person(10, { card: undefined })); ok('a plain Just once is a request with no card again', r.d.request === true && Object.keys(S.cs).length === n, r.d);
+  r = await call('/api/checkout', 'POST', person(11)); ok('the link still asks for the card', !!r.d.clientSecret, r.d);
 }
 
 head('One time customers stay out of the plan numbers');
