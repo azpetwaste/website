@@ -677,7 +677,7 @@ ok('webhook with a good signature is taken', (await hook(sessionEvt(q.s.id))) ==
   ok('the plan has one price line: every week with 3 dogs, found in Stripe by its key and not made again', f.get('items[0][price]') === 'price_w3' && f.get('items[0][quantity]') === '1' && !f.has('items[1][price]') && !S.calls.some((c) => c.m === 'POST' && c.p === 'prices'), String(f));
   ok('the plan remembers the dates the customer saw', f.get('metadata[user_id]') === U1 && f.get('metadata[pause_from]') === q.md.pause_from && !f.get('metadata[min_end]') && f.get('metadata[free_label]') === 'April 10'
     && f.get('metadata[free_end]') === q.md.free_end && f.get('metadata[first_charge]') === '11500' && f.get('metadata[session]') === q.s.id && !f.has('metadata[anchor]') && !f.has('metadata[next_label]'), String(f));
-  ok('Stripe is told to make this plan only once for this sign up', posts[0].key === 'apw-plan3-' + q.s.id, posts[0].key);
+  ok('Stripe is told to make this plan only once for this sign up', posts[0].key === 'apw-plan4-' + q.s.id, posts[0].key);
   const cust = S.customers[row(U1).stripe_customer_id];
   ok('the saved card is the card on file for every bill (set on the customer, not on the plan)', cust.invoice_settings.default_payment_method === S.intents[q.s.setup_intent].payment_method && !f.get('default_payment_method'));
   ok('the card is set before the plan is made', S.calls.findIndex((c) => c.m === 'POST' && c.p.startsWith('customers/')) < S.calls.findIndex((c) => c.m === 'POST' && c.p === 'subscriptions'));
@@ -855,7 +855,7 @@ head('Sign up: Stripe is busy with the same request');
   const st = await hook(sessionEvt(q.s.id));
   const posts = S.calls.filter((c) => c.m === 'POST' && c.p === 'subscriptions');
   ok('Stripe says twice that the other caller is still at it: the server asks again with the same key and books them', st === 200 && row(U1).status === 'trialing' && Object.keys(S.subs).length === 1
-    && posts.length === 3 && posts.every((c) => c.key === 'apw-plan3-' + q.s.id && String(c.f) === String(posts[0].f)) && sent(/^ACTION NEEDED/).length === 0 && sent(/^You are booked/).length === 1, [st, posts.length]);
+    && posts.length === 3 && posts.every((c) => c.key === 'apw-plan4-' + q.s.id && String(c.f) === String(posts[0].f)) && sent(/^ACTION NEEDED/).length === 0 && sent(/^You are booked/).length === 1, [st, posts.length]);
   for (const k of Object.keys(S.subs)) delete S.subs[k];
   q = await quote('2027-03-10', 'week', 3); reset(); S.busy = 9;
   ok('if Stripe stays busy the webhook gives up with a 500 so Stripe sends the event again', (await hook(sessionEvt(q.s.id))) === 500 && S.calls.filter((c) => c.m === 'POST' && c.p === 'subscriptions').length === 4 && row(U1).status === 'checkout');
@@ -1322,7 +1322,7 @@ head('The card page: a new card goes in, Stripe has it, and the unpaid bill is c
   env = Object.assign({}, env0, SALE_OVER); reset(); T.consent_log.length = 0;
   const k9 = cardKey(C9);
   p = await open(k9);
-  ok('stopped at the card at sign up: the same link opens the same card form with their plan and price, and asks for nothing twice', p.status === 200 && p.d.state === 'signup' && p.d.name === 'Dana' && p.d.plan === 'Every week, 2 dogs' && /^\$99 today\./.test(p.d.line) && S.sessions[p.d.session].mode === 'subscription' && S.sessions[p.d.session].client_reference_id === C9, p.d);
+  ok('stopped at the card at sign up: the same link opens the same card form with their plan and price, and asks for nothing twice', p.status === 200 && p.d.state === 'signup' && p.d.name === 'Dana' && p.d.plan === 'Every week, 2 dogs' && /^\$0 today\. Free initial cleanup\. First bill on visit 2\./.test(p.d.line) && S.sessions[p.d.session].mode === 'setup' && S.sessions[p.d.session].client_reference_id === C9, p.d);
   ok('no new yes to texts is written down, and the old one stands', T.consent_log.length === 0 && row(C9).texts_visit === true && row(C9).last_cleanup === 'week' && row(C9).status === 'checkout', row(C9));
   env = env0; T.customers = T.customers.filter((x) => x.id !== C9);
   S.onPaid = null;
@@ -1502,17 +1502,17 @@ env = Object.assign({}, baseEnv, { FIRST_VISIT_FROM: '2027-03-10' });
     ok('a served town with no ZIP code (a page left open from before) is sent to booking too', old.d.inArea === true && old.d.zip === '' && old.d.town === 'Waddell' && old.d.book === '/book/?for=home'
       && sent(/^IN-AREA ON WAITLIST: Olive Oldpage, Waddell, ZIP not given$/).length === 1 && T.leads.length === leads1, [old, mails.map((x) => x.subject)]);
     let towns = true;
-    for (const t of ['Buckeye', 'verrado', 'Goodyear, AZ', 'LITCHFIELD PARK', 'Litchfield', 'Citrus Park', 'waddell az', 'Verrado (Buckeye)']) {
+    for (const t of ['Buckeye', 'verrado', 'Goodyear, AZ', 'LITCHFIELD PARK', 'Litchfield', 'Citrus Park', 'waddell az', 'Verrado (Buckeye)', 'Avondale', 'Tolleson']) {
       const r = await call('/api/waitlist', 'POST', { name: 'Town Check', phone: '6235550116', address: '1 W Main St, ' + t, zip: '' });
       if (!r.d.inArea) { towns = false; ok('served town ' + t, false, r); }
     }
-    ok('every town we scoop in is caught, however it is typed: Buckeye, Verrado, Goodyear, Litchfield Park, Citrus Park, Waddell', towns && T.leads.length === leads1);
+    ok('every town we scoop in is caught, however it is typed: Buckeye, Verrado, Goodyear, Litchfield Park, Citrus Park, Waddell, Avondale, Tolleson', towns && T.leads.length === leads1);
     let zipsOk = true;
-    for (const zc of ['85326', '85396', '85338', '85395', '85340', '85355']) {
+    for (const zc of ['85326', '85396', '85338', '85395', '85340', '85355', '85392', '85323', '85353']) {
       const r = await call('/api/waitlist', 'POST', { name: 'Zip Check', phone: '6235550117', address: '1 W Main St, Anytown', zip: zc });
       if (!r.d.inArea || r.d.zip !== zc) { zipsOk = false; ok('served ZIP ' + zc, false, r); }
     }
-    ok('each of the six ZIP codes is caught, whatever city was typed', zipsOk && T.leads.length === leads1);
+    ok('each ZIP code we scoop is caught, whatever city was typed', zipsOk && T.leads.length === leads1);
     const rd = await call('/api/waitlist', 'POST', { name: 'Rhoda Road', phone: '6235550118', address: '100 W Buckeye Rd, Phoenix', zip: '85009' });
     ok('a street named after one of our towns is not taken for the town: Buckeye Rd in Phoenix joins the waitlist', !rd.d.inArea && sent(/^Waitlist: Rhoda Road, Phoenix, ZIP 85009$/).length === 1, [rd, mails.map((x) => x.subject)]);
     const st = await call('/api/waitlist', 'POST', { name: 'Stan State', phone: '6235550120', address: '100 W Buckeye Rd, AZ', zip: '' });
@@ -1837,8 +1837,9 @@ head('No free month: the first month is paid in the card form, and that day is t
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
   wipe();
   ok('config tells the sign up page there is no free month', (await call('/api/config')).d.freeMonth === false);
+  ok('config tells the sign up page the first bill is on visit 2', (await call('/api/config')).d.visit2 === true);
   const before = nextDay();
-  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3 }), 'good');
+  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, noFree: true }), 'good');
   let s = S.sessions[r.d.session], f = s.form;
   ok('the card form is Stripe’s own plan checkout, so the first month is charged in the form', r.status === 200 && r.d.free === false && f.get('mode') === 'subscription' && f.get('ui_mode') === 'embedded_page' && f.get('redirect_on_completion') === 'never', r);
   ok('the plan is on it as one line at the full price for 3 dogs', f.get('line_items[0][price]') === 'price_apw_week_3_11500' && f.get('line_items[0][quantity]') === '1' && !f.has('line_items[1][price]'), String(f));
@@ -1880,17 +1881,17 @@ head('No free month: the first month is paid in the card form, and that day is t
     ok('the same event again, the page reporting in and the plan events change nothing more', (await hook(paidEvt(s.id))) === 200 && d.d.booked === true && (await hook(subEvt('created', sub))) === 200 && (await hook(subEvt('updated', sub))) === 200
       && mails.length === n && row(U1).status === 'active' && !S.calls.some((c) => c.m === 'POST' && (c.p === 'subscriptions' || c.p.startsWith('customers/'))), S.calls.filter((c) => c.m === 'POST').map((c) => c.p));
     ok('someone else cannot finish this sign up', (await call('/api/checkout/done', 'POST', { session: s.id }, 'two')).status === 403);
-    ok('a booked customer who opens sign up again is told they have a plan', (await call('/api/checkout', 'POST', good, 'good')).d.already === true); }
+    ok('a booked customer who opens sign up again is told they have a plan', (await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good')).d.already === true); }
 
   // The other orders: the page first, then the plan event first.
   wipe();
-  r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'eow', dogs: 1 }), 'two'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset();
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'eow', dogs: 1 }), 'two'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset();
   { const d = await call('/api/checkout/done', 'POST', { session: s.id }, 'two'); await settle();
     ok('the sign up page books them when the webhook is late', d.status === 200 && d.d.booked === true && row(U2).status === 'active' && row(U2).stripe_subscription_id === sub.id && sent(/^You are booked/).length === 1 && sub.default_payment_method === null, d);
     ok('one dog, every other week: one line, the full $75', s.form.get('line_items[0][price]') === 'price_apw_eow_1_7500' && !s.form.has('line_items[1][price]') && s.form.get('subscription_data[metadata][first_charge]') === '7500');
     ok('then the webhook lands: still one welcome', (await hook(paidEvt(s.id))) === 200 && sent(/^You are booked/).length === 1 && sent(/^New booking/).length === 1); }
   wipe();
-  r = await call('/api/checkout', 'POST', good, 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset();
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset();
   ok('Stripe’s plan event can book them first, and the card is moved then too', (await hook(subEvt('updated', sub, {}, { status: 'incomplete' }))) === 200 && row(U1).status === 'active' && row(U1).stripe_subscription_id === sub.id && sent(/^You are booked/).length === 1
     && S.customers[row(U1).stripe_customer_id].invoice_settings.default_payment_method === s.card && sub.default_payment_method === null, [row(U1).status, sub.default_payment_method]);
   ok('then the checkout event adds nothing', (await hook(paidEvt(s.id))) === 200 && sent(/^You are booked/).length === 1 && sent(/^New booking/).length === 1);
@@ -1898,7 +1899,7 @@ head('No free month: the first month is paid in the card form, and that day is t
 
   // A new customer has no sign in (no email code at sign up). The paid path works the same for them.
   wipe(); authCalls.length = 0;
-  r = await call('/api/checkout', 'POST', Object.assign({}, good, { email: 'paid@example.com', plan: 'twice', dogs: 2 }));
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { email: 'paid@example.com', plan: 'twice', dogs: 2 }));
   { const nid = AUTH['paid@example.com'] && AUTH['paid@example.com'].id;
     s = S.sessions[r.d.session];
     ok('a new email with no sign in gets the pay today card form, and no session', r.status === 200 && r.d.free === false && !r.d.auth && !!nid && s.form.get('mode') === 'subscription' && s.form.get('client_reference_id') === nid
@@ -1912,24 +1913,24 @@ head('No free month: the first month is paid in the card form, and that day is t
 
   // One plan for one customer.
   wipe();
-  const a1 = await call('/api/checkout', 'POST', good, 'good'), a2 = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'eow' }), 'good');
+  const a1 = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good'), a2 = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'eow' }), 'good');
   ok('a second card form closes the one before it, so two tabs cannot both be paid', a1.status === 200 && a2.status === 200 && a1.d.session !== a2.d.session && S.sessions[a1.d.session].status === 'expired' && S.sessions[a2.d.session].status === 'open' && S.expired.join() === a1.d.session, S.expired);
   S.failExpire = true; T.errors.length = 0;
-  const a3 = await call('/api/checkout', 'POST', good, 'good'); await settle(); S.failExpire = false;
+  const a3 = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good'); await settle(); S.failExpire = false;
   ok('if the older card form cannot be closed, the new one still opens and the Health tab gets a note', a3.status === 200 && !!a3.d.clientSecret && T.errors.length === 1 && /older card form/.test(T.errors[0].message), [a3, T.errors]);
   payNow(a3.d.session); S.calls.length = 0;
-  const a4 = await call('/api/checkout', 'POST', good, 'good');
+  const a4 = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good');
   ok('a plan that is paid in Stripe but not booked yet is their plan: no second card form', a4.status === 200 && a4.d.already === true && !S.calls.some((c) => c.m === 'POST' && c.p === 'checkout/sessions'), a4);
 
   // The home rule is about the free month. With no free month, a home that had a plan before can sign up and pay.
   wipe();
   T.customers.push({ id: 'other', phone: '0000000000', address: '4321 West Example Street', zip: good.zip, stripe_subscription_id: 'sub_old', status: 'canceled' });
-  r = await call('/api/checkout', 'POST', Object.assign({}, good, { address: '4321 W. Example St' }), 'good');
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { address: '4321 W. Example St' }), 'good');
   ok('a home that had a plan before can sign up again when there is no free month to give', r.status === 200 && r.d.free === false && S.sessions[r.d.session].form.get('mode') === 'subscription', r);
 
   // Our side fails after they paid: the office gets the right words, and the retry books them.
   wipe();
-  r = await call('/api/checkout', 'POST', good, 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); T.errors.length = 0;
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); T.errors.length = 0;
   blip.patch = 1;
   { const st = await hook(paidEvt(s.id)); const a = sent(/^ACTION NEEDED: paid at sign up but not booked yet: Test Person$/);
     ok('paid, then the database has a blip: Stripe is told to send the event again and the office is told they paid', st === 500 && row(U1).status === 'checkout' && a.length === 1 && /They were charged, and their plan is in Stripe/.test(a[0].text)
@@ -1939,7 +1940,7 @@ head('No free month: the first month is paid in the card form, and that day is t
     mails.length = 0;
     ok('the retry books them', (await hook(paidEvt(s.id))) === 200 && row(U1).status === 'active' && sent(/^You are booked/).length === 1 && sent(/^ACTION NEEDED/).length === 0); }
   wipe();
-  r = await call('/api/checkout', 'POST', good, 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); T.errors.length = 0;
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }), 'good'); s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); T.errors.length = 0;
   S.failCardMove = true;
   { const st = await hook(paidEvt(s.id)); await settle(); S.failCardMove = false;
     ok('if the card cannot be taken off the plan the booking still goes through, and the Health tab says what to look at', st === 200 && row(U1).status === 'active' && sent(/^You are booked/).length === 1 && sub.default_payment_method === s.card
@@ -1953,7 +1954,7 @@ head('No free month: the first month is paid in the card form, and that day is t
   wipe();
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: false, free: true, freeMonth: true }), 'good');
-  ok('after the sale nothing a page sends brings the free month back', r.status === 200 && r.d.free === false && S.sessions[r.d.session].form.get('mode') === 'subscription' && !S.sessions[r.d.session].form.has('subscription_data[trial_end]'), r);
+  ok('after the sale nothing a page sends brings the free month back: the live path is $0 today and visit 2', r.status === 200 && r.d.free === true && S.sessions[r.d.session].form.get('mode') === 'setup' && /First bill on visit 2/.test(r.d.line), r);
   { const wsrc = fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8'), bsrc = fs.readFileSync(new URL('./build.mjs', import.meta.url), 'utf8');
     const a = /const FREE_MONTH_UNTIL = '([^']+)'/.exec(wsrc), b = /const DEAL_END = '([^']+)'/.exec(bsrc);
     ok('checkout stops giving the free month at the moment the site stops offering it (DEAL_END in build.mjs)', !!a && !!b && a[1] === b[1], [a && a[1], b && b[1]]);
@@ -1968,7 +1969,7 @@ head('No free month: the first month is paid in the card form, and that day is t
   // A sign up request while checkout is closed says what they would pay.
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' }); reset();
   { const b4 = nextDay(); await call('/api/request', 'POST', Object.assign({}, good, { email: 'req2@example.com' })); const m = sent(/^New sign up request: Test Person/)[0];
-    ok('a sign up request after the sale tells the office the pay today words', !!m && [b4, nextDay()].some((d) => m.text.includes('Billing they saw: $115 today. Then $115 a month. Next bill ' + d + '.\n')), m && m.text); }
+    ok('a sign up request after the sale tells the office the $0 today visit 2 words', !!m && m.text.includes('Billing they saw: $0 today. Free initial cleanup. First bill on visit 2. Then $115 a month.\n'), m && m.text); }
   env = Object.assign({}, baseEnv); wipe();
 }
 
@@ -1980,11 +1981,11 @@ const feeWipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_l
   for (const last of ['week', '1to4w', '1to3m', '3mplus', 'unsure', undefined]) {
     feeWipe();
     const r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, overdue_fee: 6000 }, last ? { last } : {}), 'good'), s = S.sessions[r.d.session], f = s.form;
-    ok((last || 'no answer') + ': the card form has the plan line alone and reads $115 today', r.status === 200 && f.get('line_items[0][price]') === 'price_apw_week_3_11500' && !f.has('line_items[1][price]') && !f.has('subscription_data[metadata][overdue_fee]')
-      && /^\$115 today\. Then \$115 a month\. Next bill /.test(r.d.line) && !/one-time|fee/.test(f.get('custom_text[submit][message]')), [r.d.line, String(f)]);
-    payNow(s.id); reset(); await hook(paidEvt(s.id));
+    ok((last || 'no answer') + ': the card form saves a card, charges $0 today, and adds no fee', r.status === 200 && f.get('mode') === 'setup' && !f.has('line_items[1][price]')
+      && /^\$0 today\. Free initial cleanup\. First bill on visit 2\./.test(r.d.line) && !/one-time|fee/.test(f.get('custom_text[submit][message]')), [r.d.line, String(f)]);
+    s.status = 'complete'; reset(); await hook(sessionEvt(s.id));
     const o = sent(/^New booking: Test Person/)[0], hi = sent(/^You are booked/)[0];
-    ok((last || 'no answer') + ': booked, with no fee in the office email, the welcome or the yard notes', row(U1).status === 'active' && !row(U1).office_notes && !!o && !/fee/i.test(o.text) && !!hi && /Your card was charged\. \$115 today\. Then \$115 a month\./.test(hi.text) && !/one-time/.test(hi.text), [row(U1).office_notes, o && o.text, hi && hi.text]);
+    ok((last || 'no answer') + ': booked, with no fee in the office email, the welcome or the yard notes', row(U1).status === 'trialing' && !row(U1).office_notes && !!o && !/fee/i.test(o.text) && !!hi && /Your card is saved\. \$0 today\. Free initial cleanup\. First bill on visit 2\./.test(hi.text) && !/one-time/.test(hi.text), [row(U1).office_notes, o && o.text, hi && hi.text]);
   }
   ok('Stripe was never asked to make or find the $60 price', !S.calls.some((c) => /overdue/.test(JSON.stringify(c))));
   env = Object.assign({}, baseEnv); feeWipe();
@@ -1998,7 +1999,7 @@ head('Overdue yard fee, in case Joe turns it back on: "1 to 3 months", "3+ month
   const wipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; S.expired.length = 0; reset(); };
   env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
   wipe();
-  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
+  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'week', dogs: 3, last: '1to3m' }), 'good');
   let s = S.sessions[r.d.session], f = s.form;
   ok('the card form has the plan line and a second one time line for $60', r.status === 200 && f.get('line_items[0][price]') === 'price_apw_week_3_11500' && f.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && f.get('line_items[1][quantity]') === '1' && !f.has('line_items[2][price]'), String(f));
   ok('the plan keeps its own price: the monthly line and first_charge stay at the plan price', f.get('subscription_data[metadata][first_charge]') === '11500' && f.get('subscription_data[metadata][overdue_fee]') === '6000', String(f));
@@ -2014,14 +2015,14 @@ head('Overdue yard fee, in case Joe turns it back on: "1 to 3 months", "3+ month
   worker = feeOn;
 
   for (const last of ['week', '1to4w', undefined]) {
-    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3 }, last ? { last } : {}), 'good'); f = S.sessions[r.d.session].form;
+    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'week', dogs: 3 }, last ? { last } : {}), 'good'); f = S.sessions[r.d.session].form;
     ok('no fee for ' + last + ': one line, no overdue_fee, plain price line', !f.has('line_items[1][price]') && !f.has('subscription_data[metadata][overdue_fee]') && /^\$115 today\. Then \$115 a month\./.test(r.d.line), [last, r.d.line]);
   }
-  wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last: '1to3m', fee: 0, overdue_fee: 0, noFee: true }), 'good');
+  wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'week', dogs: 3, last: '1to3m', fee: 0, overdue_fee: 0, noFee: true }), 'good');
   ok('a page cannot remove the fee, and a page cannot add one with another answer', S.sessions[r.d.session].form.has('line_items[1][price]'));
   // Joe, Dec 8, 2026 5:10p: the same $60 for "3+ months" and "Never / not sure", and the crew note names the answer.
   for (const [last, label] of [['3mplus', '3+ months'], ['unsure', 'Never / not sure']]) {
-    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 3, last }), 'good'); s = S.sessions[r.d.session]; f = s.form;
+    wipe(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { noFree: true }, { plan: 'week', dogs: 3, last }), 'good'); s = S.sessions[r.d.session]; f = s.form;
     ok(last + ': the card form has the plan line and the $60 one time line, and the price line says $175 today',
       f.get('line_items[1][price]') === 'price_apw_overdue_yard_60' && f.get('subscription_data[metadata][overdue_fee]') === '6000' && /^\$175 today: \$115 first month \+ \$60 one-time fee for the extra time\./.test(r.d.line), [last, r.d.line]);
     payNow(s.id); reset();
@@ -2395,7 +2396,7 @@ head('Abandoned checkout: the same email comes back later with no sign in. One c
   const comeBack = async (kase, what, paid) => {
     n++;
     env = Object.assign({}, baseEnv, paid ? SALE_OVER : {});
-    const email = 'back' + n + '@example.com', me = Object.assign({}, good, { email: 'Back' + n + '@Example.com', dogs: 2, phone: '62355502' + String(10 + n), address: (200 + n) + ' W Return St' });
+    const email = 'back' + n + '@example.com', me = Object.assign({}, good, { email: 'Back' + n + '@Example.com', dogs: 2, phone: '62355502' + String(10 + n), address: (200 + n) + ' W Return St' }, paid ? { noFree: true } : {});
     const tag = (paid ? 'pay today, ' : 'free month, ') + '(' + kase + ') ' + what + ': ';
     const rows = () => T.customers.filter((c) => c.email === email);
     const uid = () => rows()[0] && rows()[0].id;
@@ -2605,7 +2606,7 @@ head('Book now asks how long it has been since the last cleanup, and the owner i
   env = Object.assign({}, baseEnv, SALE_OVER); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2, last: '3mplus' }), 'good'); s = S.sessions[r.d.session];
   // The one-time $60 for a heavy yard (Joe, Dec 8, 2026) is off since Dec 21, 2026.
-  ok('with no free month: a heavy yard pays the month price and nothing more (Joe, Dec 21)', s.form.get('mode') === 'subscription' && !!s.form.get('line_items[0][price]') && !s.form.has('line_items[1][price]') && /^\$99 today\. Then \$99 a month\./.test(r.d.line)
+  ok('after the sale: a heavy yard pays $0 today and nothing more (Joe, Dec 21)', s.form.get('mode') === 'setup' && !s.form.has('line_items[1][price]') && /^\$0 today\. Free initial cleanup\. First bill on visit 2\./.test(r.d.line)
     && ![...s.form.keys()].some((k) => /add_invoice_items/.test(k)), [String(s.form), r.d.line]);
   env = Object.assign({}, baseEnv); fresh();
   r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good'); s = S.sessions[r.d.session];
@@ -2636,7 +2637,7 @@ head('No prepaid cards: a new sign up with one is turned away before anything is
   ok('free month: the card form is asked to refuse prepaid cards, and is still cards only with Link off', q.s.form.get('payment_method_options[card][restrictions][funding_types_blocked][0]') === 'prepaid' && !q.s.form.has('payment_method_options[card][restrictions][funding_types_blocked][1]')
     && q.s.form.get('allowed_payment_method_types[0]') === 'card' && q.s.form.get('wallet_options[link][display]') === 'never' && q.s.form.get('mode') === 'setup' && T.errors.length === 0, String(q.s.form));
   clear(); env = Object.assign({}, baseEnv, SALE_OVER); r = await call('/api/checkout', 'POST', good, 'good'); s = S.sessions[r.d.session];
-  ok('no free month: the same', s.form.get('mode') === 'subscription' && s.form.get('payment_method_options[card][restrictions][funding_types_blocked][0]') === 'prepaid', String(s.form));
+  ok('after the sale: the same, setup mode, prepaid refused', s.form.get('mode') === 'setup' && s.form.get('payment_method_options[card][restrictions][funding_types_blocked][0]') === 'prepaid', String(s.form));
   clear(); S.refuse = ['payment_method_options']; q = await quote('2027-03-10', 'week', 2); await settle(); S.refuse = [];
   ok('if Stripe will not take that setting, the card form still loads the way it always did, and the Health tab says the check after the form is still on', q.r.status === 200 && !!q.r.d.clientSecret && ![...q.s.form.keys()].some((k) => k.startsWith('payment_method_options'))
     && q.s.form.get('allowed_payment_method_types[0]') === 'card' && q.s.form.get('wallet_options[link][display]') === 'never' && T.errors.length <= 1 && T.errors.every((e) => /would not block prepaid cards/.test(e.message)), [q.r, T.errors]);
@@ -2671,7 +2672,7 @@ head('No prepaid cards: a new sign up with one is turned away before anything is
 
   // No free month: Stripe charged the first month in the form and made the plan. The server pays nothing back and
   // cancels nothing (Joe, Nov 23, 2026): the office is told, and does it by hand.
-  const paidTry = async () => { clear(); env = Object.assign({}, baseEnv, SALE_OVER); S.funding = 'prepaid'; r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good'); S.funding = 'credit'; s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); };
+  const paidTry = async () => { clear(); env = Object.assign({}, baseEnv, SALE_OVER); S.funding = 'prepaid'; r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2, noFree: true }), 'good'); S.funding = 'credit'; s = S.sessions[r.d.session]; sub = payNow(s.id); reset(); };
   const charged = () => sent(/^PREPAID CARD, ALREADY CHARGED: Test Person$/);
   const handsOff = () => S.refunds.length === 0 && S.ended.length === 0 && sub.status === 'active' && S.charges[0].refunded === false && !S.calls.some((c) => c.m === 'DELETE' || c.p === 'refunds' || c.p === 'charges' || /\/(cancel|pay|void)$/.test(c.p));
   await paidTry();
@@ -2689,7 +2690,7 @@ head('No prepaid cards: a new sign up with one is turned away before anything is
     && T.errors.filter((e) => /ALREADY CHARGED/.test(e.message)).length === 1, [d, mails.map((m) => m.subject)]);
   ok('Stripe’s later news about that plan books nothing and changes nothing', (await hook(subEvt('updated', sub, { status: 'active' }, {}))) === 200 && row(U1).status === 'checkout' && !row(U1).stripe_subscription_id && sent(/^You are booked/).length === 0 && charged().length === 1 && handsOff(), [row(U1).status, mails.map((m) => m.subject)]);
   // The customer goes on with a credit card while the prepaid plan still waits for the office.
-  const first = sub; reset(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good'); s = S.sessions[r.d.session];
+  const first = sub; reset(); r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2, noFree: true }), 'good'); s = S.sessions[r.d.session];
   ok('then a credit card: a new card form opens (the prepaid plan does not count as their plan) and the sign up is booked on the new plan', r.status === 200 && !r.d.already && !!s && (sub = payNow(s.id)) && (await hook(paidEvt(s.id))) === 200 && row(U1).status === 'active'
     && row(U1).stripe_subscription_id === sub.id && sub.id !== first.id && sent(/^You are booked/).length === 1 && first.status === 'active' && S.refunds.length === 0 && S.ended.length === 0, [r, row(U1) && row(U1).status]);
   // The office cancels the prepaid plan by hand, later: the booked customer is not touched.
@@ -2883,6 +2884,60 @@ head('Day notices: no sent-without-SID, and a second identical save is not sent 
   });
 
   T.staff.length = 0; delete tokens.boss; T.customers.length = 0; T.messages.length = 0; env = Object.assign({}, baseEnv); reset();
+}
+
+/* ---------- free initial cleanup: $0 today, first bill on visit 2 (Joe, Dec 25, 2026) ---------- */
+head('After the sale a recurring sign up pays $0 today, and the first bill is on visit 2');
+{
+  const wipe = () => { T.customers.length = 0; T.errors.length = 0; T.consent_log.length = 0; T.stops.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; for (const k of Object.keys(S.sessions)) delete S.sessions[k]; reset(); };
+  env = Object.assign({}, baseEnv, SALE_OVER, { FIRST_VISIT_FROM: '2027-03-10' });
+  wipe();
+  ok('OVERDUE_FEE_CENTS stays 0', /const OVERDUE_FEE_CENTS = 0;/.test(fs.readFileSync(new URL('../src/worker/worker.js', import.meta.url), 'utf8')));
+  let r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'week', dogs: 2 }), 'good');
+  let s = S.sessions[r.d.session], f = s.form;
+  ok('the card form saves a card and charges nothing today', r.status === 200 && r.d.free === true && f.get('mode') === 'setup' && /^\$0 today\. Free initial cleanup\. First bill on visit 2\. Then \$99 a month\.$/.test(r.d.line), r.d);
+  ok('no billing day and no part month setting', !f.has('subscription_data[trial_end]') && ![...f.keys()].some((k) => /billing_cycle_anchor|proration/.test(k)), [...f.keys()]);
+  ok('the card form carries visit 2', s.metadata.visit2 === '1' && !!s.metadata.free_end, s.metadata);
+  wipe();
+  r = await call('/api/checkout', 'POST', Object.assign({}, good, { plan: 'eow', dogs: 2 }), 'good'); s = S.sessions[r.d.session];
+  ok('every other week is the same $0 today offer', r.d.free === true && s.form.get('mode') === 'setup' && /First bill on visit 2/.test(r.d.line), r.d.line);
+  env = Object.assign({}, env, { META_CAPI_TOKEN: 'meta_test_token' }); META.length = 0;
+  await hook(sessionEvt(s.id)); await settle();
+  const sub = Object.values(S.subs)[0];
+  ok('the plan starts free, with visit 2 on it, and no billing day sent to Stripe', row(U1).status === 'trialing' && sub && sub.metadata.visit2 === '1' && sub.trial_end > Date.now() / 1000 && !sub.form.has('billing_cycle_anchor') && !sub.form.has('proration_behavior'), sub && [sub.status, sub.metadata, sub.trial_end]);
+  ok('the welcome says the card is saved and the first bill is on visit 2', /Your card is saved\. \$0 today\. Free initial cleanup\. First bill on visit 2\./.test((sent(/^You are booked/)[0] || {}).text || ''), sent(/^You are booked/)[0] && sent(/^You are booked/)[0].text);
+  const trial = META.filter((x) => x.body.data[0].event_name === 'StartTrial');
+  const subEv = META.filter((x) => x.body.data[0].event_name === 'Subscribe');
+  ok('a $0 today visit 2 booking sends Meta one StartTrial and one Subscribe at once, same card form id, month price, and no Purchase yet', trial.length === 1 && subEv.length === 1 && trial[0].body.data[0].event_id === 'bk_' + s.id && subEv[0].body.data[0].event_id === 'bk_' + s.id && trial[0].body.data[0].custom_data.value === 75 && !META.some((x) => x.body.data[0].event_name === 'Purchase'), META.map((x) => x.body.data[0].event_name));
+  META.length = 0;
+  await hook({ type: 'invoice.paid', data: { object: { id: 'in_v2_0', customer: row(U1).stripe_customer_id, status: 'paid', currency: 'usd', amount_paid: 0, parent: { subscription_details: { subscription: sub.id } } } } }); await settle();
+  ok('a $0 bill at sign up sends no Purchase', !META.some((x) => x.body.data[0].event_name === 'Purchase'), META);
+  T.stops.push({ id: 1, customer_id: U1, status: 'done' });
+  env.CRON_SECRET = 'cron-secret-for-tests-1234';
+  Object.assign(T, { routes: T.routes || [], positions: T.positions || [] });
+  await worker.fetch(new Request('https://arizonapetwaste.com/api/office/night-before', { method: 'POST', body: '{}', headers: { 'x-cron-secret': env.CRON_SECRET, 'content-type': 'application/json' } }), env, ctx); await settle();
+  ok('one done visit does not start the first bill', S.subs[sub.id].status === 'trialing' && row(U1).status === 'trialing', [S.subs[sub.id].status, row(U1).status]);
+  T.stops.push({ id: 2, customer_id: U1, status: 'done' });
+  S.subPosts.length = 0;
+  await worker.fetch(new Request('https://arizonapetwaste.com/api/office/night-before', { method: 'POST', body: '{}', headers: { 'x-cron-secret': env.CRON_SECRET, 'content-type': 'application/json' } }), env, ctx); await settle();
+  ok('visit 2 starts the first full month bill, with no billing day and no part month', S.subs[sub.id].status === 'active' && row(U1).status === 'active' && S.subPosts.some((x) => /trial_end=now/.test(x) && /proration_behavior=none/.test(x) && !/billing_cycle_anchor/.test(x)), [S.subs[sub.id].status, row(U1).status, S.subPosts]);
+  delete env.CRON_SECRET;
+  env = Object.assign({}, baseEnv); wipe();
+}
+
+head('Avondale and Tolleson book on the Wednesday east side route');
+{
+  env = Object.assign({}, baseEnv); T.customers.length = 0; T.consent_log.length = 0; reset();
+  for (const [zip, town] of [['85392', 'Avondale'], ['85323', 'Avondale'], ['85353', 'Tolleson']]) {
+    T.customers.length = 0; for (const k of Object.keys(S.subs)) delete S.subs[k]; reset();
+    const r = await call('/api/checkout', 'POST', Object.assign({}, good, { zip, address: '10 W Test St' }), 'good');
+    const s = S.sessions[r.d && r.d.session];
+    ok(town + ' ' + zip + ' can open the card form', r.status === 200 && !!s && s.metadata.zip === zip, r);
+    if (s) await hook(sessionEvt(s.id));
+    const post = S.calls.filter((c) => c.m === 'POST' && c.p === 'subscriptions')[0];
+    ok(town + ' ' + zip + ' is booked on the Litchfield Park route area', !!post && post.f.get('metadata[zip]') === zip && row(U1).zip === zip && row(U1).area === 'litchfield' && sent(new RegExp('^New booking: Test Person, ' + town + '$')).length === 1, [row(U1), mails.map((m) => m.subject)]);
+  }
+  env = Object.assign({}, baseEnv);
 }
 
 if (process.env.MAIL_OUT) fs.writeFileSync(process.env.MAIL_OUT, JSON.stringify(MAIL.all));

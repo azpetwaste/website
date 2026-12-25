@@ -172,7 +172,7 @@ DOG_SVG = ('<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">'
 LBS_PER_DOG = '274'
 
 AREA_METHODS = r"""  _zipArea(zip) {
-    return ({ '85326': 'buckeye', '85396': 'buckeye', '85338': 'goodyear', '85395': 'goodyear', '85340': 'litchfield', '85355': 'waddell' })[zip] || '';
+    return ({ '85326': 'buckeye', '85396': 'buckeye', '85338': 'goodyear', '85395': 'goodyear', '85340': 'litchfield', '85355': 'waddell', '85392': 'litchfield', '85323': 'litchfield', '85353': 'litchfield' })[zip] || '';
   }
   _checkZip() {
     this.setState({ zipChecked: true, area: this._zipArea(this.state.zip) });
@@ -185,7 +185,7 @@ AREA_METHODS = r"""  _zipArea(zip) {
       citrus: { name: 'Citrus Park', meta: 'Citrus Park, in Waddell ZIP 85355' },
       waddell: { name: 'Waddell', meta: 'Waddell and Citrus Park, ZIP 85355' },
       goodyear: { name: 'Goodyear', meta: 'Goodyear, ZIP 85338 and 85395' },
-      litchfield: { name: 'Litchfield Park', meta: 'Litchfield Park, ZIP 85340' }
+      litchfield: { name: 'Litchfield Park', meta: 'Litchfield Park 85340, Avondale 85392 and 85323, Tolleson 85353' }
     };
     const pin = (id) => {
       const on = s.area === id;
@@ -246,7 +246,7 @@ FAQ_ITEMS = [
     ('Do you clean your tools?', 'Yes. We clean our boots and tools after every yard. That keeps germs from going from yard to yard.'),
     ('Can I pick my day?', 'No. We set your day for you. We run set routes, and that keeps our prices down. After you sign up, our team reaches out to set your day and time. If you sign up on a weekend, you will hear from us on Monday. You get a text and an email when your time is set. Then you get a text the night before each visit with your arrival window.'),
     ('Can you come today? We have a party.', 'Yes, when we have a spot. Text us as early as you can. One time cleanups are %s an hour.' % usd(PRICES['once'])),
-    ('When do you charge my card?', 'Once a month, on your bill day. [[bf:With the Black Friday sale, your first month is free. We save your card and you pay $0 that day. Your free month runs one month from the day you sign up. The day it ends is your bill day.||Your bill day is the day you sign up.]] We charge the month price that day, and on that day each month. We do not charge for part of a month.'),
+    ('When do you charge my card?', 'Once a month, on your bill day. [[bf:With the Black Friday sale, your first month is free. We save your card and you pay $0 that day. Your free month runs one month from the day you sign up. The day it ends is your bill day.||Free initial cleanup. You pay $0 today. Your first bill is on visit 2.]] We charge the month price that day, and on that day each month. We do not charge for part of a month.'),
     ('Who sees my gate code?', 'Only your scooper, and only on your day. You add it after you sign up. If you cancel, we delete it.'),
     ('What if a dog in the yard is not safe to be near?', 'We don’t go in. We text you to bring the dog inside. We can come back the same day.'),
     ('Can I skip a week?', 'Yes. You get 4 free skips a year. Sign in to My Yard and tap Skip next to the visit, up to 24 hours before. No phone call.'),
@@ -409,14 +409,14 @@ QUOTE = (
     '<div class="qz-out" aria-live="polite">'
     '<p class="qz-yp">Your price</p>'
     '<p class="qz-price"><b data-qz-price>%s</b> <span data-qz-per>a month</span></p>'
-    '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Billed once a month.</span><span data-qz-for="once" hidden>You pay $0 today.</span></p>'
+    '<p class="qz-what"><span data-qz-what>Weekly, 2 dogs.</span> <span data-qz-for="plan">Free initial cleanup. $0 today. First bill on visit 2.</span><span data-qz-for="once" hidden>You pay $0 today.</span></p>'
     '</div>'
     '<a href="Booking.dc.html?dogs=2&amp;plan=week" class="btn btn-dot qz-go" data-qz-book><span data-qz-for="plan">Book now</span><span data-qz-for="once" hidden>Book my cleanup</span></a>'
     '</div>'
     '</div>'
     '<ul class="qz-yes"><li>' + _QZ_CK + 'No hidden fees</li><li>' + _QZ_CK + 'No travel fees</li><li>' + _QZ_CK + 'No contract</li><li>' + _QZ_CK + 'Cancel anytime</li></ul>'
     '<div class="qz-res2" data-qz-res hidden>'
-    '<p class="qz-fine" data-qz-for="plan">This is your price. Pay by card and you are booked.%s</p>'
+    '<p class="qz-fine" data-qz-for="plan">This is your price. Save a card and you pay $0 today. First bill on visit 2.%s</p>'
     '<p class="qz-fine" data-qz-for="once" hidden>Save a card to book. After the visit, we charge it and email you a paid invoice.</p>'
     '</div>'
     '</div>') % (usd(month('week', 2)), (' Has your yard gone over a month with no cleanup? Then the first visit has a one time %s fee for the extra time.' % usd(OVERDUE_FEE)) if OVERDUE_FEE else '')
@@ -633,7 +633,7 @@ CK_ITEMS = [('An arrival window', 'We text it to you the night before.'),
             ('Deodorizing included free', 'With every visit, on rock and turf yards alike.'),
             ('A free return within 24 hours', 'If we miss a pile.'),
             ('4 free skips a year', 'One tap in My Yard. After your first 60 days, you can pause for up to 120 days too.'),
-            ('Every home in 6 ZIP codes', 'Buckeye, Goodyear, Litchfield Park, Citrus Park and Waddell.'),
+            ('Every home in 9 ZIP codes', 'Buckeye, Goodyear, Litchfield Park, Citrus Park, Waddell, Avondale and Tolleson.'),
             ('[[bf:No long term contract||No contract]] and no sign up fee', 'Month to month. [[self:Cancel in My Yard.||Cancel any time with one call or text.]]')]
 SPECS = ('<section id="specs" class="sec">\n  <div class="in ck-g">\n'
          '  <div class="shd">\n'

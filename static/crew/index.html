@@ -440,7 +440,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, msg.length > 60 ? 5200 : 2600); }
   var STATUS = {
     scheduled: ['To do', 'dim'], on_the_way: ['On the way', 'acc'], here: ['At the yard', 'warn'], done: ['Done', 'ok'], skipped: ['Skipped', 'dim'], cant: ['Not done', 'bad'],
-    trialing: ['Free month', 'ok'], active: ['Paying', 'ok'], past_due: ['Past due', 'bad'], paused: ['Paused', 'warn'], canceled: ['Canceled', 'dim'], checkout: ['Started', 'warn'], once: ['One time', 'ok'], new: ['New', 'dim'],
+    trialing: ['Not billed yet', 'ok'], active: ['Paying', 'ok'], past_due: ['Past due', 'bad'], paused: ['Paused', 'warn'], canceled: ['Canceled', 'dim'], checkout: ['Started', 'warn'], once: ['One time', 'ok'], new: ['New', 'dim'],
     contacted: ['Contacted', 'warn'], quoted: ['Quoted', 'warn'], won: ['Won', 'ok'], lost: ['Lost', 'dim'], planned: ['Not started', 'dim'], live: ['On the road', 'acc']
   };
   function tag(st) { var x = STATUS[st] || [st, 'dim']; return '<span class="tag ' + x[1] + '">' + h(x[0]) + '</span>'; }
@@ -627,7 +627,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var LN = ['Ruiz', 'Park', 'Morgan', 'Quinn', 'Bell', 'Cole', 'Hart', 'Lane', 'Reed', 'Stone', 'Shaw', 'Wells', 'Cruz', 'Frost', 'Boyd', 'Marsh', 'Hale', 'Rowe', 'Voss', 'Nash', 'Pike', 'Dunn', 'Kerr', 'Lowe', 'Tate'];
     var ST = ['Sample St', 'Example Ave', 'Demo Ln', 'Test Ct', 'Mock Rd', 'Placeholder Way', 'Pretend Pl', 'Trial Dr'];
     var DOGS = ['Milo', 'Bean', 'Rosie', 'Ace', 'Duke', 'Pip', 'Luna', 'Moose', 'Otis', 'Kona', 'Taz', 'Bear'];
-    var ZIP = [['85326', 'buckeye'], ['85396', 'buckeye'], ['85338', 'goodyear'], ['85395', 'goodyear'], ['85340', 'litchfield'], ['85355', 'waddell']];
+    var ZIP = [['85326', 'buckeye'], ['85396', 'buckeye'], ['85338', 'goodyear'], ['85395', 'goodyear'], ['85340', 'litchfield'], ['85355', 'waddell'], ['85392', 'litchfield'], ['85323', 'litchfield'], ['85353', 'litchfield']];
     var team = [{ id: 's1', name: 'Joe', email: 'owner@example.com', phone: '6235550100', role: 'owner', scoops: false, signedIn: true, active: true }, { id: 's2', name: 'Sam', email: 'sam@example.com', phone: '6235550101', role: 'scooper', scoops: true, signedIn: true, active: true },
       { id: 's3', name: 'Alex', email: 'alex@example.com', phone: '6235550102', role: 'scooper', scoops: true, signedIn: true, active: true }, { id: 's4', name: 'Riley', email: 'riley@example.com', phone: '6235550103', role: 'scooper', scoops: true, signedIn: false, active: true }];
     var cs = [];
@@ -2080,7 +2080,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var block = function (title, big, line, more, bad) { return '<div class="panel"><span class="lbl">' + title + '</span><div class="big2" style="font-size:48px' + (bad ? ';color:var(--bad)' : '') + '">' + big + '</div><p style="color:var(--mute);font-size:15px;line-height:1.5;margin:8px 0 0;max-width:640px">' + line + '</p>' + (more || '') + '</div>'; };
     var p = m.paying.count, f = m.freeMonth.count, pd = m.pastDue.length, ppl = function (n) { return n + (n === 1 ? ' customer' : ' customers'); };
     out += '<div class="mgrid">' + block('Coming in every month', money(m.paying.monthly), p ? 'From ' + ppl(p) + ' who pay now.' : 'Nobody is paying yet. This number goes up when a free month ends.') +
-      block('Free month now', money(m.freeMonth.monthly), f ? ppl(f) + ' in a free month. This is what they pay each month once it ends.' : 'Nobody is in a free month.', names(m.freeMonth.list, true)) +
+      block('Not billed yet', money(m.freeMonth.monthly), f ? ppl(f) + ' waiting on the first bill. This is what they pay each month once it starts.' : 'Nobody is waiting on a first bill.', names(m.freeMonth.list, true)) +
       block('Card did not go through', String(pd), pd ? 'Call them. Stripe keeps trying the card on its own. They are off new routes until it goes through.' : 'No card problems.', names(m.pastDue, false), pd > 0) +
       block('Started sign up, did not finish', String(m.started), m.started ? 'They typed their name and stopped at the card step. Nothing was charged. A call can save the sale.' : 'Nobody is stuck at the card step.', names(m.startedList, false)) +
       (m.paused ? block('Paused', String(m.paused), 'No bill goes out while a customer is paused.') : '') +

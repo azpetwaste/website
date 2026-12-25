@@ -104,7 +104,7 @@
     </sc-if>
     <sc-if value="{{ needsFinish }}" hint-placeholder-val="{{ false }}">
       <div class="note" style="flex-direction: column; gap: 10px;">
-        <p style="margin: 0;"><strong>You have not finished signing up.</strong> [[bf:Add your card to start your free month. You pay $0 today.||Add your card to start your plan.]]</p>
+        <p style="margin: 0;"><strong>You have not finished signing up.</strong> [[bf:Add your card to start your free month. You pay $0 today.||Add your card to book. You pay $0 today. First bill on visit 2.]]</p>
         <a href="/book/" class="btn btn-dot" style="width: 100%;">Finish signing up</a>
       </div>
     </sc-if>
@@ -182,7 +182,7 @@
         </sc-for>
       </div>
     </sc-if>
-    <sc-if value="{{ noBills }}" hint-placeholder-val="{{ true }}"><p class="lead" style="font-size: 18px;">No bills yet. Your first month is free.</p></sc-if>
+    <sc-if value="{{ noBills }}" hint-placeholder-val="{{ true }}"><p class="lead" style="font-size: 18px;">No bills yet. Your first cleanup is free. First bill on visit 2.</p></sc-if>
     <sc-if value="{{ portalErr }}" hint-placeholder-val="{{ false }}"><p class="ferr" role="alert">{{ portalErr }}</p></sc-if>
     <button type="button" class="btn btn-line" style="width: 100%; margin-top: 14px;" onClick="{{ portal }}" disabled="{{ busy }}">Change card or cancel</button>
     <p class="fine">@@ICON_LOCK@@ Your card is kept by Stripe. We never see or store your card number. You can cancel online any time, with no phone call.</p>||    <p class="lead" style="font-size: 18px;">Call or text us. We change your card, send you a bill, or cancel for you.</p>
@@ -329,8 +329,8 @@ class Component extends DCLogic {
     const me = s.me || {};
     const f = s.form || {};
     const names = { week: 'Every week', twice: 'Twice a week', eow: 'Every other week' };
-    const statuses = { trialing: 'Free month', active: 'Active', past_due: 'Card problem', canceled: 'Canceled', paused: 'Paused', checkout: 'Not finished', new: 'Not finished', unpaid: 'Card problem' };
-    const towns = { '85326': 'Buckeye, AZ 85326', '85396': 'Buckeye, AZ 85396', '85338': 'Goodyear, AZ 85338', '85395': 'Goodyear, AZ 85395', '85340': 'Litchfield Park, AZ 85340', '85355': 'Waddell, AZ 85355' };
+    const statuses = { trialing: 'Not billed yet', active: 'Active', past_due: 'Card problem', canceled: 'Canceled', paused: 'Paused', checkout: 'Not finished', new: 'Not finished', unpaid: 'Card problem' };
+    const towns = { '85326': 'Buckeye, AZ 85326', '85396': 'Buckeye, AZ 85396', '85338': 'Goodyear, AZ 85338', '85395': 'Goodyear, AZ 85395', '85340': 'Litchfield Park, AZ 85340', '85355': 'Waddell, AZ 85355', '85392': 'Avondale, AZ 85392', '85323': 'Avondale, AZ 85323', '85353': 'Tolleson, AZ 85353' };
     const day = me.first_visit ? new Date(me.first_visit + 'T12:00:00') : null;
     const set = (k, fromCheck) => (e) => { const nf = Object.assign({}, this.state.form); nf[k] = fromCheck ? !!e.target.checked : e.target.value; this.setState({ form: nf, saved: false }); };
     const ph = String(me.phone || '').replace(/\D/g, '');

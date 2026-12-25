@@ -17,7 +17,7 @@ class Disk extends ResourceLoader {
   }
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const CONFIG = { live: true, supabaseUrl: 'https://db.example', supabaseAnonKey: 'anon', stripeKey: 'pk_live_pretend', freeMonth: false };
+const CONFIG = { live: true, supabaseUrl: 'https://db.example', supabaseAnonKey: 'anon', stripeKey: 'pk_live_pretend', freeMonth: false, visit2: true };
 const DAY = 864e5;
 
 // One tab. `phone` is what the phone remembers (localStorage), so it is handed from tab to tab. sessionStorage starts empty.
@@ -36,7 +36,7 @@ async function tab(where, phone, opts = {}) {
       w.fetch = async (u, o) => {
         const p = String(u).replace('https://arizonapetwaste.com', ''), body = o && o.body ? JSON.parse(o.body) : null;
         if (body) posts.push({ p, body });
-        const out = p === '/api/config' ? Object.assign({}, CONFIG, opts.config) : p === '/api/checkout' && opts.checkout ? opts.checkout : p === '/api/request' ? (opts.request || { ok: true }) : p === '/api/checkout' ? { session: 'cs_live_a1', clientSecret: 'x', free: false, line: '$99 today. Then $99 a month. Next bill Jan 21.' } : p === '/api/checkout/done' ? { booked: true } : {};
+        const out = p === '/api/config' ? Object.assign({}, CONFIG, opts.config) : p === '/api/checkout' && opts.checkout ? opts.checkout : p === '/api/request' ? (opts.request || { ok: true }) : p === '/api/checkout' ? { session: 'cs_live_a1', clientSecret: 'x', free: true, line: '$0 today. Free initial cleanup. First bill on visit 2. Then $99 a month.' } : p === '/api/checkout/done' ? { booked: true } : {};
         return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => out, text: async () => JSON.stringify(out) };
       };
       for (const k of Object.keys(phone)) w.localStorage.setItem(k, phone[k]);
@@ -156,7 +156,7 @@ console.log('a sign up that was not finished picks up where it stopped');
   await p.tap(/^Goodyear$/); await p.tap(/^3$/); await p.tap(/Every other week/); await p.tap(/^Continue$/); await p.tap(/1 to 4 weeks/);
   ok('a plan still has four steps, and about you is step 3 of 4', p.step() === 'Step 3 of 4', p.step());
   await p.about(); await p.tap(/^Continue$/); await wait(200);
-  ok('the card step opens', p.h1() === 'Start your plan.', p.h1());
+  ok('the card step opens "Free initial cleanup."', p.h1() === 'Free initial cleanup.', p.h1());
   const left = p.leave();
   ok('the phone keeps only what they tapped: no name, number, email or address', !!left['apw.pick'] && !/Pat|6235550123|example\.com|Test St/.test(JSON.stringify(left)), left);
   const q = await tab('book/', left);

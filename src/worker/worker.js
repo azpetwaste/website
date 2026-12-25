@@ -28,14 +28,18 @@ const PLANS = {
 /* PRICES:START (a copy of src/prices.json, written by build/prices.mjs. Change that file, never this block.) */
 const PRICES = {"month":{"week":[89,99,115,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]},"once":30,"kept":{"plans":["sub_1UcpCgLoVhhubhCaah7WLt8o"],"month":{"week":[108,108,121,134,147,160],"twice":[189,189,202,215,228,241],"eow":[75,75,84,93,102,111]}}};
 /* PRICES:END */
-// Every ZIP code in the towns we serve: Buckeye, Goodyear, Litchfield Park and Waddell (Citrus Park).
+// Every ZIP code in the towns we serve: Buckeye, Goodyear, Litchfield Park, Waddell (Citrus Park), Avondale and Tolleson.
+// Avondale and Tolleson ride the Wednesday east side route with Litchfield Park (Joe, Dec 25, 2026).
 const ZIPS = {
   '85326': { area: 'buckeye', name: 'Buckeye', city: 'Buckeye' },
   '85396': { area: 'buckeye', name: 'Buckeye', city: 'Buckeye' },
   '85338': { area: 'goodyear', name: 'Goodyear', city: 'Goodyear' },
   '85395': { area: 'goodyear', name: 'Goodyear', city: 'Goodyear' },
   '85340': { area: 'litchfield', name: 'Litchfield Park', city: 'Litchfield Park' },
-  '85355': { area: 'citrus', name: 'Citrus Park', city: 'Waddell' }
+  '85355': { area: 'citrus', name: 'Citrus Park', city: 'Waddell' },
+  '85392': { area: 'litchfield', name: 'Avondale', city: 'Avondale' },
+  '85323': { area: 'litchfield', name: 'Avondale', city: 'Avondale' },
+  '85353': { area: 'litchfield', name: 'Tolleson', city: 'Tolleson' }
 };
 // The exact words shown next to the text boxes. Saved with every consent record.
 const CONSENT = {
@@ -517,9 +521,12 @@ function plusMonth(d) {
 // It no longer starts on the first visit day and no days are added for setting the first visit. The day it ends,
 // Stripe charges the full month price, and that day of the month is their bill day from then on. With
 // no free month (after the sale), the full month price is charged in the card form at sign up, and the sign up day
-// is their bill day. Bills are not lined up on the 1st any more, so nothing is worked out by the day.
+// is their bill day. After the sale, a recurring sign up pays $0 today: the first cleanup is free, and the first
+// bill is on visit 2 (Joe, Dec 25, 2026). Bills are not lined up on the 1st any more, so nothing is worked out by the day.
 // The sign up page uses the same rule (`_bill`) to show these numbers before the card step. Once the card form is
 // made, the page shows the line this server sends back with it (`line`), so the page and Stripe always say the same day.
+// How long a visit 2 plan is held free in Stripe if visit 2 has not happened yet. The evening run stretches it.
+const VISIT2_HOLD_DAYS = 180;
 const scheduleDays = (env) => Number(env.SCHEDULE_DAYS) || 7;
 const unix = (d) => Math.floor(d.getTime() / 1000);
 // The free month is the Black Friday sale: sign ups through November 30, 2026, Arizona time. This is the same moment
@@ -530,14 +537,19 @@ function freeMonth(env) {
   const until = Date.parse(env.FREE_MONTH_UNTIL || '') || Date.parse(FREE_MONTH_UNTIL);
   return Date.now() <= until;
 }
-function firstCharge(env, plan, dogs, free, fee) {
+function firstCharge(env, plan, dogs, free, fee, visit2) {
   const total = monthly(plan, dogs);
   const from = noonAZ(env.FIRST_VISIT_FROM || '2026-11-20');
   const start = new Date(Math.max(noonAZ(azToday()).getTime() + 86400e3, from.getTime()));
   const minEnd = new Date(start.getTime() + MIN_DAYS * 86400e3);
-  // The first charge is always one full month: the day the free month ends, or today when there is no free month.
-  const out = { free: !!free, total, fee: fee || 0, firstCents: total, minEnd: unix(minEnd), minLabel: dateLabel(minEnd), minShort: dayShort(minEnd) };
+  // The first charge is always one full month: the day the free month ends, visit 2, or today when staff force pay today.
+  const out = { free: !!free, visit2: !!visit2, total, fee: fee || 0, firstCents: total, minEnd: unix(minEnd), minLabel: dateLabel(minEnd), minShort: dayShort(minEnd) };
   if (!free) return Object.assign(out, { nextShort: dayShort(plusMonth(new Date())) });
+  // Visit 2 is not a calendar day at sign up: nobody picks a visit day. The plan is held free until visit 2.
+  if (visit2) {
+    const hold = new Date(noonAZ(azToday()).getTime() + VISIT2_HOLD_DAYS * 86400e3);
+    return Object.assign(out, { freeEnd: unix(hold), freeLabel: dateLabel(hold), freeShort: dayShort(hold) });
+  }
   // One month from the sign up day, at noon Arizona time. January 31 runs to the last day of February.
   const freeEnd = plusMonth(noonAZ(azToday()));
   return Object.assign(out, { freeEnd: unix(freeEnd), freeLabel: dateLabel(freeEnd), freeShort: dayShort(freeEnd) });
@@ -553,6 +565,7 @@ function dateLabel(d) { return d.toLocaleDateString('en-US', { month: 'long', da
 function dayShort(d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Phoenix' }); }
 // One plain line, the same words the pay step shows: "$0 today. Then $99 a month starting Dec 16."
 function billText(b) {
+  if (b.visit2) return '$0 today. Free initial cleanup. First bill on visit 2. Then ' + money(b.total) + ' a month.';
   if (b.free) return '$0 today. Then ' + money(b.total) + ' a month starting ' + b.freeShort + '.';
   if (b.fee > 0) return money(b.total + b.fee) + ' today: ' + money(b.total) + ' first month + ' + money(b.fee) + ' one-time fee for the extra time. Then ' + money(b.total) + ' a month.' + (b.nextShort ? ' Next bill ' + b.nextShort + '.' : '');
   return money(b.total) + ' today. Then ' + money(b.total) + ' a month.' + (b.nextShort ? ' Next bill ' + b.nextShort + '.' : '');
@@ -562,6 +575,7 @@ function billText(b) {
 function billFrom(meta, total, sub) {
   meta = meta || {};
   const freeEnd = parseInt(meta.free_end || '', 10);
+  if (meta.visit2) return billText({ visit2: true, free: true, total });
   if (freeEnd > 0) return billText({ free: true, total, freeShort: dayShort(new Date(freeEnd * 1000)) });
   if (meta.no_free) {
     const from = sub && (sub.billing_cycle_anchor || sub.start_date || sub.created);
@@ -700,6 +714,8 @@ async function config(env) {
     scheduleDays: scheduleDays(env),
     // The sign up page shows "$0 today" or "$99 today" from this, so it always says what checkout will do.
     freeMonth: freeMonth(env),
+    // After the sale, a recurring sign up pays $0 today and the first bill is on visit 2.
+    visit2: !freeMonth(env),
     // What a new sign up pays: dollars a month for 1 to 6 dogs on each plan (src/prices.json). The pages are built
     // with the same numbers. This is here for any screen that wants them live, the office included.
     prices: PRICES.month,
@@ -767,13 +783,14 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
   // (A customer with a plan who wants one more cleanup has a card with us. The office gets the request and sets it up.)
   if (row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok(once ? { request: true } : { already: true });
 
-  // The free month is the sale, and the server's clock decides it. `noFree` can only turn a free month down: staff
-  // open /book/?nofree=1 to run a sign up that pays today, so that path can be tried while the sale is still on.
-  // Nothing a page sends can add a free month.
-  const free = !once && freeMonth(env) && !b.noFree;
+  // The free month is the sale, and the server's clock decides it. `noFree` can only turn a $0 today sign up down: staff
+  // open /book/?nofree=1 to run a sign up that pays today. Nothing a page sends can add a free month.
+  // After the sale, a recurring sign up still pays $0 today: first cleanup free, first bill on visit 2.
+  const saleFree = !once && freeMonth(env) && !b.noFree;
+  const visit2 = !once && !freeMonth(env) && !b.noFree;
+  const free = saleFree || visit2;
 
-  // One free month per home. A home or phone that already had a plan has to reach us to start again. With no free
-  // month there is nothing to guard: they pay for their first month today like everyone else.
+  // One free first cleanup (or free month) per home. A home or phone that already had a plan has to reach us to start again.
   if (free) {
     const had = row && row.stripe_subscription_id ? [row] : await dbAll(env, 'customers?id=neq.' + u.id + '&stripe_subscription_id=not.is.null&or=(phone.eq.' + phone + ',zip.eq.' + zip + ')&select=phone,address,zip&order=id');
     if (had.some((x) => x === row || x.phone === phone || (x.zip === zip && sameHome(x.address, address)))) {
@@ -847,7 +864,7 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
   // Make sure this sign up's price is in Stripe before the card form shows (the first sign up at a price makes it).
   const price = once ? null : await priceId(env, b.plan, dogs);
   const fee = once ? 0 : overdueFee(lastCleanup.last_cleanup, free);
-  const bill = once ? null : firstCharge(env, b.plan, dogs, free, fee);
+  const bill = once ? null : firstCharge(env, b.plan, dogs, free, fee, visit2);
   // The line under the button in Stripe's form: the same plain words as the pay step.
   const note = once ? onceLine() + ' ' + onceNote() : billText(bill) + ' ' + cancelText(bill, env);
   // What rides on the card form and then on the plan. pause_from is the day pausing opens (the first 60 days are closed
@@ -876,9 +893,8 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
       custom_text: { submit: { message: note } }
     };
   } else if (free) {
-    // Free month: the card form only saves the card. Nothing is charged, so the form shows $0. The plan itself is
-    // started by startPlan the moment the card is saved. The day the free month ends rides along in metadata, so the
-    // customer gets the date they saw.
+    // $0 today: the card form only saves the card. Nothing is charged, so the form shows $0. The plan itself is
+    // started by startPlan the moment the card is saved. Sale: the day the free month ends. After the sale: visit 2.
     form = {
       mode: 'setup',
       ui_mode: 'embedded_page',
@@ -887,7 +903,7 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
       customer,
       client_reference_id: u.id,
       setup_intent_data: { description: 'Card for ' + PLANS[b.plan].name.toLowerCase() + ' dog poop pickup', metadata: { user_id: u.id } },
-      metadata: Object.assign({}, meta, { free_end: String(bill.freeEnd), free_label: bill.freeLabel }, ad),
+      metadata: Object.assign({}, meta, { free_end: String(bill.freeEnd), free_label: bill.freeLabel }, visit2 ? { visit2: '1' } : {}, ad),
       custom_text: { submit: { message: note } }
     };
   } else {
@@ -1033,8 +1049,9 @@ const PLAN_WAIT = 700;
 // the plan request in startPlan ever change, change this prefix in the same commit. If not, a sign up that failed
 // under the old fields stays stuck until Stripe forgets its key. (apw-plan- was the key while bills were lined up on
 // the 1st. apw-plan2- is from November 16, 2026: no billing day is sent any more. apw-plan3- is from November 18,
-// 2026: a plan has one price line for its plan and dog count, not a base line and an extra dog line.)
-const PLAN_KEY = 'apw-plan3-';
+// 2026: a plan has one price line for its plan and dog count, not a base line and an extra dog line. apw-plan4- is from
+// December 25, 2026: after the sale the first bill is on visit 2, and the plan carries visit2.)
+const PLAN_KEY = 'apw-plan4-';
 // The card is saved. Start the plan: free until `free_end`, and that is all Stripe is told. With no other day given,
 // Stripe charges the full month price the day the free month ends and bills on that day of the month from then on
 // (its trial rule: "A new billing period also begins for the customer when the trial ends"). Never send a billing
@@ -1086,7 +1103,7 @@ async function startPlan(env, ctx, s) {
       metadata: {
         user_id: uid, plan: md.plan, dogs: String(dogs), zip: md.zip || '', session: s.id, first_charge: String(firstCents),
         free_end: String(freeEnd), pause_from: md.pause_from || md.min_end || '', min_end: md.min_end || '',
-        free_label: md.free_label || '', min_label: md.min_label || ''
+        free_label: md.free_label || '', min_label: md.min_label || '', visit2: md.visit2 || ''
       }
     };
     for (let tries = 0; !sub; tries++) {
@@ -1377,7 +1394,7 @@ async function planAlert(env, s, e, fresh) {
   ]).concat([
     c ? 'Name: ' + c.name + '\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip : 'Customer row: not found',
     'Plan: ' + (once ? 'One time cleanup' : (PLANS[md.plan] || {}).name || md.plan || 'unknown') + ', ' + (md.dogs || '?') + ' dogs',
-    once ? null : paid ? 'Free month: none. They paid for the first month at sign up.' : 'Free month ends: ' + (md.free_label || 'unknown'),
+    once ? null : paid ? 'Free month: none. They paid for the first month at sign up.' : md.visit2 ? 'First bill on visit 2. First cleanup is free.' : 'Free month ends: ' + (md.free_label || 'unknown'),
     'Stripe customer: ' + idOf(s && s.customer),
     'Stripe checkout session: ' + ((s && s.id) || 'unknown'), '',
     'What went wrong: ' + clean(e && e.message, 300),
@@ -2316,7 +2333,7 @@ const WAIT_OFFER = 'None. The site only says we will tell them when we start in 
 // for goes on the waitlist any more. The towns, as a customer types them: Verrado is in Buckeye, and Waddell is the mail
 // name of ZIP 85355 (the same route area as Citrus Park). The sign up form checks the same list before it ever posts
 // (`_servedTown` in book.prod.tpl.html), so this is the second net: a page left open from before, or anything else.
-const SERVED_TOWNS = [['citrus park', 'Citrus Park'], ['litchfield', 'Litchfield Park'], ['waddell', 'Waddell'], ['verrado', 'Verrado'], ['buckeye', 'Buckeye'], ['goodyear', 'Goodyear']];
+const SERVED_TOWNS = [['citrus park', 'Citrus Park'], ['litchfield', 'Litchfield Park'], ['waddell', 'Waddell'], ['verrado', 'Verrado'], ['buckeye', 'Buckeye'], ['goodyear', 'Goodyear'], ['avondale', 'Avondale'], ['tolleson', 'Tolleson']];
 function servedTown(text) {
   const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' ';
   const hit = SERVED_TOWNS.find((x) => t.includes(' ' + x[0] + ' '));
@@ -2390,7 +2407,7 @@ async function signupRequest(request, env, ctx) {
   if (name.length < 2 || phone.length !== 10 || address.length < 5 || !emailOk(email)) return fail(400, 'Please fill in your name, mobile number, email and street address.');
   if (await tooMany(env, 'signup_request')) return fail(429, 'We are getting a lot of sign ups right now. Call or text 623.309.6104 and we will book you today.');
   const total = monthly(b.plan, dogs);
-  const bill = firstCharge(env, b.plan, dogs, freeMonth(env));
+  const bill = firstCharge(env, b.plan, dogs, true, 0, !freeMonth(env));
   const sent = await mail(env, owner(env), 'New sign up request: ' + name + ', ' + z.name, [
     'Someone signed up on the website. Online checkout is not on yet, so call them to finish and take their card.', '',
     'Name: ' + name, 'Mobile: ' + phone, 'Email: ' + email, 'Address: ' + address + ', ' + z.city + ' ' + zip,
@@ -4350,6 +4367,7 @@ async function finishStop(env, st, at) {
   else await doneMail(env, st.customer, st.code).catch(() => false);
   if (st.day === azToday() && st.status !== 'cant') await reviewAsk(env, st);
   await onceDone(env, st.id);
+  if (st.customer && st.customer.id) await billOnVisit2(env, st.customer.id);
   if (st.route && st.route.status === 'live') await advance(env, st.route.id);
 }
 async function crewDone(s, env, b) {
@@ -4367,8 +4385,65 @@ async function crewDone(s, env, b) {
   if (st.photo_path) await confirmPin(env, st.id); // a visit with its gate photo is proof the worker was at the house
   if (st.photo_path) await reviewAsk(env, st);
   await onceDone(env, st.id);
+  if (st.customer && st.customer.id) await billOnVisit2(env, st.customer.id);
   await advance(env, st.route.id);
   return crewToday(s, env);
+}
+// First bill on visit 2 (Joe, Dec 25, 2026). The plan is held free with trial_end. When the second visit is done,
+// Stripe charges the full month that day (trial_end now, no billing day, no part month). Safe to run more than once.
+async function billOnVisit2(env, customerId) {
+  if (!customerId) return;
+  let c;
+  try { c = (await db(env, 'GET', 'customers?id=eq.' + enc(customerId) + '&select=id,status,stripe_subscription_id,stripe_customer_id'))[0]; }
+  catch (e) { return; }
+  if (!c || !c.stripe_subscription_id || !['trialing', 'active'].includes(c.status)) return;
+  let done;
+  try { done = await dbAll(env, 'stops?customer_id=eq.' + enc(customerId) + '&status=eq.done&select=id'); }
+  catch (e) { return; }
+  if (!done || done.length < 2) return;
+  let sub;
+  try { sub = await stripe(env, 'GET', 'subscriptions/' + enc(c.stripe_subscription_id)); }
+  catch (e) { if (!stripeGone(e)) await logError(env, 'server', '/api/crew/done', 'Visit 2 billing could not read the plan', c.stripe_subscription_id + ' ' + clean(e && e.message, 200)); return; }
+  const md = (sub && sub.metadata) || {};
+  if (!md.visit2 || md.visit2_billed) return;
+  if (sub.status !== 'trialing') return;
+  try {
+    const s = await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { trial_end: 'now', proration_behavior: 'none', metadata: { visit2_billed: '1' } }, 'apw-visit2-' + sub.id);
+    const status = planStatus(s || {});
+    if (status) await db(env, 'PATCH', 'customers?id=eq.' + enc(customerId), { status, updated_at: new Date().toISOString() }, 'return=minimal');
+  } catch (e) {
+    await logError(env, 'server', '/api/crew/done', 'Visit 2 came, but the first bill did not start. The evening run tries again', sub.id + ' ' + clean(e && e.message, 200));
+  }
+}
+// If visit 2 is late, stretch the free hold so Stripe does not charge before visit 2. Never a billing day, never a part month.
+async function holdVisit2(env, customerId) {
+  if (!customerId) return;
+  let c;
+  try { c = (await db(env, 'GET', 'customers?id=eq.' + enc(customerId) + '&select=id,status,stripe_subscription_id'))[0]; }
+  catch (e) { return; }
+  if (!c || !c.stripe_subscription_id || c.status !== 'trialing') return;
+  let done;
+  try { done = await dbAll(env, 'stops?customer_id=eq.' + enc(customerId) + '&status=eq.done&select=id'); }
+  catch (e) { return; }
+  if (done && done.length >= 2) return billOnVisit2(env, customerId);
+  let sub;
+  try { sub = await stripe(env, 'GET', 'subscriptions/' + enc(c.stripe_subscription_id)); }
+  catch (e) { return; }
+  const md = (sub && sub.metadata) || {};
+  if (!md.visit2 || md.visit2_billed || sub.status !== 'trialing') return;
+  const end = Number(sub.trial_end) || 0;
+  if (end > Date.now() / 1000 + 14 * 86400) return;
+  const hold = Math.floor(Date.now() / 1000) + VISIT2_HOLD_DAYS * 86400;
+  try { await stripe(env, 'POST', 'subscriptions/' + enc(sub.id), { trial_end: hold, proration_behavior: 'none', metadata: { free_end: String(hold) } }); }
+  catch (e) { await logError(env, 'server', '/api/office/night-before', 'A visit 2 hold could not be stretched', sub.id + ' ' + clean(e && e.message, 200)); }
+}
+async function visit2Sweep(env) {
+  let rows;
+  try { rows = await dbAll(env, 'customers?status=eq.trialing&stripe_subscription_id=not.is.null&select=id'); }
+  catch (e) { return; }
+  for (const c of rows || []) {
+    try { await holdVisit2(env, c.id); } catch (e) { console.error('visit2', e); }
+  }
 }
 async function crewCant(s, env, b) {
   const st = await myStop(s, env, b.stopId);
@@ -5833,6 +5908,7 @@ async function nightRun(env, date, cron) {
   const day = date || addDays(azToday(), 1);
   // Tomorrow's one time cleanups: the card is held first. One with a good hold goes on the route below. One with a bad card does not.
   if (day === addDays(azToday(), 1)) { await onceHolds(env); await onceRemind(env); }
+  try { await visit2Sweep(env); } catch (e) { console.error('visit2 sweep', e); }
   const plan = await planDay(env, day);
   const stops = await db(env, 'GET', 'stops?day=eq.' + day + '&status=eq.scheduled&select=id,day,code,route_id,position,customer:customers(id,name,email,phone,texts_visit,lat,lng)&order=route_id,position,id');
   const times = await timesOf(env, stops), ids = stops.map((x) => x.id);

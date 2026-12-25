@@ -21,7 +21,7 @@ DIST = os.path.join(ROOT, os.environ.get('OUT_DIR', 'dist'))
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 PRICES = json.load(open(os.path.join(ROOT, 'src', 'prices.json'), encoding='utf8'))['month']
 SIZES = {'small phone': (320, 568, 150), 'phone': (390, 664, 250), 'big phone': (430, 790, 250), 'tablet': (820, 1100, 250), 'computer': (1366, 650, 250)}
-CONFIG = {'live': True, 'supabaseUrl': 'https://x.supabase.co', 'supabaseAnonKey': 'x', 'stripeKey': 'pk_live_x', 'freeMonth': False, 'prices': PRICES, 'mail': True}
+CONFIG = {'live': True, 'supabaseUrl': 'https://x.supabase.co', 'supabaseAnonKey': 'x', 'stripeKey': 'pk_live_x', 'freeMonth': False, 'visit2': True, 'prices': PRICES, 'mail': True}
 STRIPE = """window.Stripe=function(){return{createEmbeddedCheckoutPage:async function(o){window.__paid=o.onComplete;return{
 mount:function(el){el.innerHTML='<div data-card style="background:#fff;height:560px">Card number</div>'},destroy:function(){}}}}}"""
 passed = failed = 0
@@ -54,7 +54,7 @@ def answer(route):
     if '/api/checkout/done' in u:
         return route.fulfill(json={'ok': True})
     if '/api/checkout' in u:
-        return route.fulfill(json={'clientSecret': 'cs_x', 'session': 'cs_live_x', 'free': False})
+        return route.fulfill(json={'clientSecret': 'cs_x', 'session': 'cs_live_x', 'free': True, 'line': '$0 today. Free initial cleanup. First bill on visit 2. Then $99 a month.'})
     return route.fulfill(json={'list': []})
 
 
@@ -72,6 +72,7 @@ with sync_playwright() as p:
         ctx.route(re.compile('^https://'), outside)
         ctx.route(BASE + '/api/**', answer)
         page = ctx.new_page()
+        page.add_init_script("window.__fbq=[];window.fbq=function(){window.__fbq.push([].slice.call(arguments));}")
         page.set_default_timeout(8000)
         page.errs = []
         page.on('pageerror', lambda e: page.errs.append(str(e)))
@@ -110,7 +111,7 @@ with sync_playwright() as p:
             ok('%s, %s: %d px of the card form show, %d wanted' % (name, last, seen, need), seen >= need)
             if name == 'phone':
                 top = words[:words.index('Card number')]
-                ok('the price, how to cancel, the card rule and the terms come before the form', all(x in top for x in ('today', 'Cancel anytime. Call or text 623.309.6104.', 'No prepaid or gift cards.', 'Terms')) and '$99 today' in top and 'fee' not in top, top)
+                ok('the price, how to cancel, the card rule and the terms come before the form', all(x in top for x in ('today', 'Cancel anytime. Call or text 623.309.6104.', 'No prepaid or gift cards.', 'Terms')) and '$0 today' in top and 'visit 2' in top and 'fee' not in top, top)
                 ok('the plan and the free deodorizing are still on the card step', 'Weekly, 2 dogs' in words and 'Deodorizing treatment' in words)
             ok('%s: no script error' % name, not page.errs, page.errs)
             page.context.close()
@@ -165,6 +166,11 @@ with sync_playwright() as p:
     page.wait_for_selector('[data-card]')
     page.evaluate('window.__paid()'); page.wait_for_timeout(400)
     ok('paid: You are booked!', h1(page) == 'You are booked!', h1(page))
+    fbq = page.evaluate('window.__fbq || []')
+    start = [a for a in fbq if a and a[0] == 'track' and a[1] == 'StartTrial']
+    sub = [a for a in fbq if a and a[0] == 'track' and a[1] == 'Subscribe']
+    buy = [a for a in fbq if a and a[0] == 'track' and a[1] == 'Purchase']
+    ok('the $0 today booking fires Meta StartTrial and Subscribe at once, same card form id, and no Purchase', len(start) == 1 and len(sub) == 1 and start[0][3].get('eventID') == 'bk_cs_live_x' and sub[0][3].get('eventID') == 'bk_cs_live_x' and start[0][2].get('value') == 99 and not buy, fbq)
     page.go_back(); page.wait_for_timeout(400)
     ok('Back after booking closes the sheet, never the card step again', page.evaluate("!document.documentElement.classList.contains('book-open')") and page.url == BASE + '/', h1(page))
     ok('no script error on the way', not page.errs, page.errs)
