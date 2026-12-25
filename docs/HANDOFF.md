@@ -177,3 +177,11 @@ Joe: "Make it super simple as well. Let's let them be able to sign up really eas
 - **For the field app:** no database change and no crew app change, so the training video was not rebuilt. The Charge it message still says "They got a receipt by email", which is the paid invoice. Expect more cleanups with Set the day and Charge it in the Leads tab, and fewer one time requests with no card. Someone who stops at the card is in Customers under "Did not finish sign up", with a card link to send.
 - `/texts/`: the step by step and two pictures match the new form. The consent words did not change.
 - **Not run:** a real card. Stripe's own form does not load in the cloud, and nobody has booked a one time cleanup with a card yet.
+
+## Dec 25, 2026: free initial cleanup, Avondale and Tolleson, simpler Book now (website and server)
+Joe asked for a recurring offer: free initial cleanup, $0 today, first bill on visit 2. And to open Avondale 85392 and 85323, and Tolleson 85353.
+- Recurring sign ups save a card and pay $0 today. `startPlan` holds the plan free until visit 2, then Stripe charges the full month (`trial_end` now, no billing day, no part month). `/book/?nofree=1` still pays today. Just once is unchanged.
+- `ZIPS` takes the three new ZIP codes on the Litchfield Park Wednesday route. Book now has Avondale and Tolleson buttons. The offer sits at the top of the first screen. The card step says Free initial cleanup, $0 today, first bill on visit 2.
+- A $0 today recurring booking still sends Meta StartTrial and Subscribe at once, from the page and from the server, with event id `bk_` plus the Stripe card form id. Purchase still waits for the first paid bill, which is visit 2.
+- Crew Customers and Money now say "Not billed yet" in place of "Free month" for a plan that has not had its first bill.
+- **For the field app:** new yards in 85392, 85323 and 85353 land on Wednesday with Litchfield Park. The training video was rebuilt: Customers now shows "Not billed yet".

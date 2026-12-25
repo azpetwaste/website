@@ -218,7 +218,7 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(-
   // ?demo (a $99 bill), ?demo=declined, ?demo=card (nothing due), ?demo=signup, ?demo=once and ?demo=ended (still owed).
   function sample(path) {
     var a = {
-      '/api/pay': demo === 'signup' ? { state: 'signup', name: 'Dana', plan: 'Every week, 2 dogs', line: '$99 today. Then $99 a month.' } : demo === 'card' ? { state: 'card', kind: 'plan', name: 'Dana' } : { state: 'due', kind: demo === 'once' || demo === 'ended' ? demo : 'plan', name: 'Dana', due: demo === 'once' ? '$30' : '$99' },
+      '/api/pay': demo === 'signup' ? { state: 'signup', name: 'Dana', plan: 'Every week, 2 dogs', line: '$0 today. Free initial cleanup. First bill on visit 2. Then $99 a month.' } : demo === 'card' ? { state: 'card', kind: 'plan', name: 'Dana' } : { state: 'due', kind: demo === 'once' || demo === 'ended' ? demo : 'plan', name: 'Dana', due: demo === 'once' ? '$30' : '$99' },
       '/api/pay/done': demo === 'declined' ? { saved: true, left: '$99', why: 'There was not enough money on that card.' } : demo === 'card' ? { saved: true } : { saved: true, paid: demo === 'once' ? '$30' : '$99' },
       '/api/checkout/done': { booked: true }, '/api/pay/link': { ok: true }
     }[path];

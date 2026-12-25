@@ -225,6 +225,7 @@ console.log('\nA new sign up gets its city day first (Joe via Atlas, Dec 2, 2026
   const DAYS = [1, 2, 3, 4, 5], cap = 20;
   ok('the city days are Goodyear Monday, Buckeye Tuesday, Litchfield Park and Citrus/Waddell Wednesday', W.CITY_DAYS.goodyear === 1 && W.CITY_DAYS.buckeye === 2 && W.CITY_DAYS.litchfield === 3 && W.CITY_DAYS.citrus === 3);
   ok('Waddell (85355) is the Citrus Park city', W.areaOf({ zip: '85355' }) === 'citrus' && W.areaOf({ zip: '85340' }) === 'litchfield' && W.areaOf({ zip: '85338' }) === 'goodyear');
+  ok('Avondale and Tolleson ride the Wednesday Litchfield Park route', W.areaOf({ zip: '85392' }) === 'litchfield' && W.areaOf({ zip: '85323' }) === 'litchfield' && W.areaOf({ zip: '85353' }) === 'litchfield' && W.CITY_DAYS.litchfield === 3);
   ok('the city the customer picked wins over the ZIP', W.areaOf({ area: 'buckeye', zip: '85340' }) === 'buckeye');
   ok('an unmapped ZIP has no city', W.areaOf({ zip: '85001' }) === '' && W.areaOf({}) === '');
   // A Goodyear house sits within 4 miles of a Buckeye yard on Tuesday. City first keeps it on Monday.

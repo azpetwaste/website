@@ -414,10 +414,12 @@ const PLACES = {
   litchfield: { name: 'Litchfield Park', locality: 'Litchfield Park', zips: ['85340'], url: '/pooper-scooper/litchfield-park-az/' },
   citrus: { name: 'Citrus Park', locality: 'Waddell', zips: ['85355'], url: '/pooper-scooper/citrus-park-az/' },
   waddell: { name: 'Waddell', locality: 'Waddell', zips: ['85355'], url: '/pooper-scooper/waddell-az/' },
-  verrado: { name: 'Verrado', locality: 'Buckeye', zips: ['85396'], url: '/pooper-scooper/buckeye-az/verrado/' }
+  verrado: { name: 'Verrado', locality: 'Buckeye', zips: ['85396'], url: '/pooper-scooper/buckeye-az/verrado/' },
+  avondale: { name: 'Avondale', locality: 'Avondale', zips: ['85392', '85323'], url: '/book/' },
+  tolleson: { name: 'Tolleson', locality: 'Tolleson', zips: ['85353'], url: '/book/' }
 };
 // Each ZIP code, the town on its mail, and the town pages for it. 85355 is Waddell. Citrus Park is its south part and has its own page.
-const ALL_ZIPS = [['85326', 'Buckeye', 'buckeye'], ['85396', 'Buckeye', 'buckeye', 'verrado'], ['85338', 'Goodyear', 'goodyear'], ['85395', 'Goodyear', 'goodyear'], ['85340', 'Litchfield Park', 'litchfield'], ['85355', 'Waddell', 'waddell', 'citrus']];
+const ALL_ZIPS = [['85326', 'Buckeye', 'buckeye'], ['85396', 'Buckeye', 'buckeye', 'verrado'], ['85338', 'Goodyear', 'goodyear'], ['85395', 'Goodyear', 'goodyear'], ['85340', 'Litchfield Park', 'litchfield'], ['85355', 'Waddell', 'waddell', 'citrus'], ['85392', 'Avondale', 'avondale'], ['85323', 'Avondale', 'avondale'], ['85353', 'Tolleson', 'tolleson']];
 const zipPlace = (zip, locality) => ({ '@type': 'Place', name: locality + ', AZ ' + zip, address: { '@type': 'PostalAddress', addressLocality: locality, addressRegion: 'AZ', postalCode: zip, addressCountry: 'US' } });
 const cityPlace = (p) => ({ '@type': 'City', name: p.name + ', AZ', containedInPlace: { '@type': 'State', name: 'Arizona' } });
 const place = (p) => [cityPlace(p)].concat(p.zips.map((z) => zipPlace(z, p.locality)));
@@ -732,11 +734,11 @@ for (const t of TOWNS) {
   const sec = (id, k, h, lead, inner, alt) => '<section class="bxs' + (alt ? ' bxalt' : '') + '" id="' + id + '"><div class="bxw">' + BIZ.h2(id + '-h', h, k) + (lead ? '<p class="bxl">' + lead + '</p>' : '') + inner + '</div></section>';
   const book = '<div class="bxh-cta"><a class="btn btn-dot" href="/book/">[[bf:Start your free month||Book now]]</a><a class="btn btn-line-n" href="#zip-codes">See every ZIP code</a></div>';
   const pg = {
-    eyebrow: 'Every home in 6 ZIP codes', h1: 'Pooper scooper service areas',
+    eyebrow: 'Every home in 9 ZIP codes', h1: 'Pooper scooper service areas',
     hero: {
-      lead: 'Arizona Pet Waste is a service area dog poop pickup company for homes in ' + TOWNS_TEXT + '. If your yard is in one of our ZIP codes (85326, 85396, 85338, 85395, 85340 or 85355), we come to you. You do not need to visit an office.' + (GOOGLE ? ' ' + googleLink() + '.' : ''),
+      lead: 'Arizona Pet Waste is a service area dog poop pickup company for homes in ' + TOWNS_TEXT + ', plus Avondale and Tolleson. If your yard is in one of our ZIP codes (85326, 85396, 85338, 85395, 85340, 85355, 85392, 85323 or 85353), we come to you. You do not need to visit an office.' + (GOOGLE ? ' ' + googleLink() + '.' : ''),
       ctaHtml: book, side: BIZ.mapBox(content.svcmap.res), trust: 'No sign up fee. [[bf:No long term contract.||No contract.]]',
-      stats: [['6', 'ZIP codes', 'We scoop every home in all six'], ['5', 'towns', 'From Buckeye to Waddell'], ['[[bf:$0||[[price:week:1]]]]', '[[bf:today||a month to start]]', '[[bf:Black Friday sale. First month free||No contract, cancel anytime]]']]
+      stats: [['9', 'ZIP codes', 'We scoop every home in all nine'], ['7', 'towns', 'From Buckeye to Tolleson'], ['$0', 'today', '[[bf:Black Friday sale. First month free||Free initial cleanup. First bill on visit 2]]']]
     }
   };
   const inner = BIZ.hero(pg, [['Home', '/'], ['Areas we serve', route]]) +
@@ -755,7 +757,7 @@ for (const t of TOWNS) {
   const e = useBoard('doc', (mk) => slots(mk).replace('class="doc"', 'class="doc bxdoc"').replace('@@DOC@@', inner));
   built.push(page({
     route, board: 'doc', index: true, title: 'Pooper Scooper Areas in the West Valley AZ | Arizona Pet Waste',
-    description: 'Pooper scooper service for every home in ' + TOWNS_TEXT + ', AZ: ZIP 85326, 85338, 85340, 85355, 85395 and 85396.',
+    description: 'Dog poop pickup for every home in Buckeye, Goodyear, Litchfield Park, Waddell, Avondale and Tolleson. Nine ZIP codes. Book online.',
     fonts: e.b.fonts, css: [e.b.css, BIZ.BIZ_CSS, content.svcmap.css], boards: [e], body: ssr(e),
     ld: [crumbs(url, [['Home', '/'], ['Areas we serve', route]]),
       { '@type': 'ItemList', '@id': url + '#towns', name: 'Towns Arizona Pet Waste serves', itemListElement: order.map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: placeOf(a).name, url: ORIGIN + placeOf(a).url })) },
@@ -770,7 +772,7 @@ for (const t of TOWNS) {
     { slug: 'how-it-works', h1: 'How our pooper scooper service works', title: 'How Our Pooper Scooper Service Works | Arizona Pet Waste',
       description: 'See every step of our pooper scooper visits: a text the night before, free deodorizer spray and a photo of your latched gate.' },
     { slug: 'pricing', h1: 'Pooper scooper prices', title: 'Pooper Scooper Prices, West Valley AZ | Arizona Pet Waste',
-      description: 'Pooper scooper prices: [[price:week:2]] a month for weekly visits with 2 dogs, [[price:week:1]] a month for 1 dog. No sign up fee, free spray, [[bf:first month free||no contract]].' }
+      description: 'Pooper scooper prices: [[price:week:2]] a month for weekly visits with 2 dogs, [[price:week:1]] a month for 1 dog. Free initial cleanup. $0 today. First bill on visit 2.' }
   ];
   for (const pg of pages) {
     const route = '/' + pg.slug + '/';
@@ -948,7 +950,7 @@ if (cfg.indexNowKey) fs.writeFileSync(path.join(DIST, cfg.indexNowKey + '.txt'),
 const faqText = content.faq.main.map((x) => `- ${x.q} ${x.a}`).join('\n');
 fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 
-> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Arizona, from a local, family owned company that is licensed, bonded and insured. We scoop every home in six ZIP codes: 85326, 85396, 85338, 85395, 85340 and 85355. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit. We haul the waste away. [[bf:No long term contract.||No contract.]]
+> Dog poop pickup (pet waste removal) for homes in ${TOWNS_TEXT}, Avondale and Tolleson, Arizona, from a local, family owned company that is licensed, bonded and insured. We scoop every home in nine ZIP codes: 85326, 85396, 85338, 85395, 85340, 85355, 85392, 85323 and 85353. Weekly, twice a week or every other week. [[bf:First month free through November 30||Starting at [[price:week:1]]/mo]]. ${SPRAY} A photo of your latched gate after every visit. We haul the waste away. [[bf:No long term contract.||No contract.]]
 
 ## Prices (per month)
 - Weekly pickup: ${[1, 2, 3, 4, 5, 6].map((n) => n + (n === 1 ? ' dog ' : ' dogs ') + usd(mo('week', n)) + ' a month').join(', ')}.
@@ -957,8 +959,8 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 - These prices were set on November 18, 2026. A customer who signed up before that day keeps the price they signed up at.
 - One time pickup: ${usd(PRICES.once)} an hour. Book online by saving a card. Nothing is charged that day. We tell you the price before the visit, charge the card after it for the hours it took, and email a paid invoice. Same day when we have a spot, at the same rate. For a customer on a plan it is added to the next bill.
 - Deodorizing (free every visit): included free with every visit, on rock and turf yards alike. It costs nothing on any plan or cleanup.
-- Billing: each customer is billed the full month price once a month, on their own bill day. There are no part month or prorated charges. [[bf:During the Black Friday sale (sign up by November 30, 2026) the first month is free. A card is saved at sign up and nothing is charged that day. The free month runs one month from the sign up day. The first charge is the full month price on the day the free month ends, and that day of the month is the bill day from then on.||The first charge is the full month price on the day of sign up, and that day of the month is the bill day from then on.]] If a payment fails, the customer is emailed that day and visits are on hold until the bill is paid.
-[[bf:- Black Friday sale: sign up by Monday, November 30, 2026 and the first month is free. The sale ends at midnight on November 30. There is no charge for canceling. [[self:Canceling is done online in My Yard, with no phone call.||To cancel, a customer calls or texts 623.309.6104.]]||- Offer: none. Weekly plans start at [[price:week:1]] a month. No contract, cancel anytime. The first month is charged at sign up.]]
+- Billing: each customer is billed the full month price once a month, on their own bill day. There are no part month or prorated charges. [[bf:During the Black Friday sale (sign up by November 30, 2026) the first month is free. A card is saved at sign up and nothing is charged that day. The free month runs one month from the sign up day. The first charge is the full month price on the day the free month ends, and that day of the month is the bill day from then on.||Free initial cleanup. A card is saved at sign up and nothing is charged that day. The first bill is the full month price on visit 2, and that day of the month is the bill day from then on.]] If a payment fails, the customer is emailed that day and visits are on hold until the bill is paid.
+[[bf:- Black Friday sale: sign up by Monday, November 30, 2026 and the first month is free. The sale ends at midnight on November 30. There is no charge for canceling. [[self:Canceling is done online in My Yard, with no phone call.||To cancel, a customer calls or texts 623.309.6104.]]||- Offer: free initial cleanup. You pay $0 today. First bill on visit 2. Weekly plans start at [[price:week:1]] a month. No contract, cancel anytime.]]
 
 ## Service area (every home in these ZIP codes)
 - [Buckeye, AZ 85326 and 85396](${ORIGIN}/pooper-scooper/buckeye-az/). Neighborhoods: ${hoodNames('buckeye').join(', ')}.
@@ -967,6 +969,8 @@ fs.writeFileSync(path.join(DIST, 'llms.txt'), `# Arizona Pet Waste
 - [Litchfield Park, AZ 85340](${ORIGIN}/pooper-scooper/litchfield-park-az/). Neighborhoods: ${hoodNames('litchfield').join(', ')}.
 - [Citrus Park, AZ 85355](${ORIGIN}/pooper-scooper/citrus-park-az/), the south part of the Waddell ZIP code, plus Citrus Park homes with Litchfield Park 85340 addresses. Neighborhoods: ${hoodNames('citrus').join(', ')}.
 - [Waddell, AZ 85355](${ORIGIN}/pooper-scooper/waddell-az/). Every home with a Waddell 85355 address. Waddell is a place name and a mailing address, not a city. Neighborhoods: ${hoodNames('waddell').join(', ')}.
+- Avondale, AZ 85392 and 85323. Book at ${ORIGIN}/book/.
+- Tolleson, AZ 85353. Book at ${ORIGIN}/book/.
 - Full list: [Areas we serve](${ORIGIN}/pooper-scooper/).
 - Coming soon, with no start date yet: Surprise, Peoria, Glendale and Laveen. Anyone outside our ZIP codes can join the waitlist, and we tell them when we start in their area.
 

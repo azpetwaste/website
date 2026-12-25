@@ -64,7 +64,7 @@ Back, top left, on every office screen. The logo is home. The phone's back butto
 Joe asked for the time on every lead, a Health list he can read, a plainer Money screen and a Team screen that looks right for a second owner (Juan Gonzalez).
 - **Leads** are cards now, on a phone too: name, date and time in, what they asked for, Call, Text, I reached them. New leads show how long they have waited. Reached leads show how fast we got to them (`leads.contacted_at`).
 - **Health**: "What went wrong" groups the same problem into one card with a count, in plain words, tagged Fixed, To do, Nothing to do or Look at this. Clear the list hides what is there and deletes nothing.
-- **Money**: four plain blocks. Coming in every month, Free month now (with names), Card did not go through, Started sign up and did not finish (with names and phones).
+- **Money**: four plain blocks. Coming in every month, Not billed yet (with names), Card did not go through, Started sign up and did not finish (with names and phones).
 - **Team**: one card for each person with role, mobile, Runs a route and whether they have signed in. Edit name and mobile. A mobile number must be 10 digits.
 - **An owner who scoops gets the yards.** `staff.scoops` is new. Before this the week plan and new sign ups gave every yard to the first person on the team when nobody had the Scooper role. That was Joe's sign in, not Juan's. Juan is set to run a route on the live database. An owner or office person who runs a route gets a "My route today" button on the Schedule.
 - Database: `supabase/patch-2026-11-18.sql` is on the live database (two new columns, nothing removed).
