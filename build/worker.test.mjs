@@ -57,7 +57,7 @@ const logged = [];
 if (!process.env.VERBOSE) console.error = (...a) => { logged.push(a.map(String).join(' ').slice(0, 200)); };
 
 /* ---------- pretend Supabase: two small tables and the filters this server uses ---------- */
-const T = { customers: [], messages: [], consent_log: [], leads: [], stops: [], errors: [], area_days: [], settings: [], staff: [] };
+const T = { customers: [], messages: [], consent_log: [], leads: [], stops: [], errors: [], area_days: [], settings: [], staff: [], routes: [], positions: [], auth_tries: [], once_jobs: [] };
 const tokens = { good: { id: U1, email: 'Test@Example.com' }, two: { id: U2, email: 'two@example.com' } };
 const deleted = [];
 const blip = { patch: 0 };
@@ -88,16 +88,27 @@ function restRows(table, qs) {
 function rest(method, rel, body, prefer) {
   const [table, qs] = rel.split('?');
   if (!T[table]) return reply({ message: 'no table ' + table }, 404);
-  if (method === 'GET') return reply(restRows(table, qs).map((r) => Object.assign({}, r)));
+  if (method === 'GET') {
+    const rows = restRows(table, qs).map((r) => Object.assign({}, r));
+    // Night before reads stops with the customer on them, the way Supabase embeds a join.
+    if (table === 'stops' && /customer:customers/.test(qs || '')) {
+      for (const r of rows) r.customer = T.customers.find((c) => c.id === r.customer_id) || null;
+    }
+    return reply(rows);
+  }
   if (method === 'POST') {
     const rows = Array.isArray(body) ? body : [body], saved = [];
     // DBX.noLast: a customers table from before the "last cleanup" column, the way Supabase answers a column it does not have.
     if (table === 'customers' && DBX.noLast && rows.some((r) => 'last_cleanup' in r)) return reply({ code: 'PGRST204', message: "Could not find the 'last_cleanup' column of 'customers' in the schema cache" }, 400);
     for (const r of rows) {
-      const old = /on_conflict=id/.test(qs || '') && T[table].find((x) => x.id === r.id);
+      const conflict = /on_conflict=([^&]+)/.exec(qs || '');
+      const keys = conflict ? decodeURIComponent(conflict[1]).split(',') : [];
+      const old = keys.length ? T[table].find((x) => keys.every((k) => String(x[k]) === String(r[k]))) : (/on_conflict=id/.test(qs || '') && T[table].find((x) => x.id === r.id));
       if (old) Object.assign(old, r);
       else if (table === 'leads') { if (DBX.leadsDown) return reply({ message: 'database is down' }, 500); const made = Object.assign({ id: ++DBX.leadId, status: 'new', created_at: new Date().toISOString() }, r); T.leads.push(made); saved.push(made); }
       else if (table === 'messages') { const made = Object.assign({ id: T.messages.length + 1, status: 'queued', created_at: new Date().toISOString() }, r); T.messages.push(made); saved.push(made); }
+      else if (table === 'stops') T.stops.push(Object.assign({ id: T.stops.length + 1, status: 'scheduled' }, r));
+      else if (table === 'routes') T.routes.push(Object.assign({ id: T.routes.length + 1, status: 'planned' }, r));
       else T[table].push(Object.assign({}, r));
     }
     return reply(/return=representation/.test(prefer || '') ? (table === 'leads' || table === 'messages' ? saved.map((r) => Object.assign({}, r)) : rows) : '', 201);
@@ -2922,6 +2933,70 @@ head('After the sale a recurring sign up pays $0 today, and the first bill is on
   await worker.fetch(new Request('https://arizonapetwaste.com/api/office/night-before', { method: 'POST', body: '{}', headers: { 'x-cron-secret': env.CRON_SECRET, 'content-type': 'application/json' } }), env, ctx); await settle();
   ok('visit 2 starts the first full month bill, with no billing day and no part month', S.subs[sub.id].status === 'active' && row(U1).status === 'active' && S.subPosts.some((x) => /trial_end=now/.test(x) && /proration_behavior=none/.test(x) && !/billing_cycle_anchor/.test(x)), [S.subs[sub.id].status, row(U1).status, S.subPosts]);
   delete env.CRON_SECRET;
+  env = Object.assign({}, baseEnv); wipe();
+}
+
+/* ---------- Sunday evening for Monday, and texts held overnight (Dec 28, 2026) ---------- */
+head('Sunday evening still sends Monday night before texts, and held texts flush at 8 AM');
+{
+  const wipe = () => {
+    T.customers.length = 0; T.messages.length = 0; T.stops.length = 0; T.errors.length = 0; T.staff.length = 0;
+    T.routes = []; T.settings = T.settings || []; T.once_jobs = []; T.positions = []; T.auth_tries = [];
+    T.settings.length = 0;
+    mails.length = 0; TW.calls.length = 0; reset();
+  };
+  const smsEnv = { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'token_test', TWILIO_MESSAGING_SERVICE_SID: 'MGtest', CRON_SECRET: 'cron-secret-for-tests-1234', RESEND_API_KEY: 're_test' };
+  const cron = (path) => worker.fetch(new Request('https://arizonapetwaste.com' + path, { method: 'POST', body: '{}', headers: { 'x-cron-secret': env.CRON_SECRET, 'content-type': 'application/json' } }), env, ctx).then(async (r) => { await settle(); return { status: r.status, d: await r.json() }; });
+  env = Object.assign({}, baseEnv, smsEnv, SALE_OVER);
+  wipe();
+  T.staff.push({ id: 1, email: 'juan@example.com', name: 'Juan', role: 'owner', active: true, scoops: true, created_at: '2026-11-01T00:00:00Z' });
+  // Five Monday yards, the same count as Dec 28, 2026, plus enough trialing plans that the old visit 2 sweep
+  // used up the 50 requests before any night before text was written.
+  for (let i = 0; i < 5; i++) {
+    T.customers.push({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa' + i, email: 'mon' + i + '@example.com', name: 'Monday ' + i, phone: '62355503' + String(10 + i),
+      address: i + ' Monday St', zip: '85338', area: 'goodyear', plan: 'week', dogs: 1, status: 'active', texts_visit: true,
+      service_day: 1, service_time: '08:00', lat: 33.4 + i / 100, lng: -112.4, scooper_id: 1
+    });
+  }
+  for (let i = 0; i < 12; i++) {
+    const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb' + String(i).padStart(2, '0');
+    T.customers.push({
+      id, email: 'trial' + i + '@example.com', name: 'Trial ' + i, phone: '62355504' + String(10 + i),
+      address: i + ' Trial St', zip: '85396', area: 'buckeye', plan: 'week', dogs: 1, status: 'trialing', texts_visit: false,
+      stripe_customer_id: 'cus_t' + i, stripe_subscription_id: 'sub_t' + i, service_day: 2, service_time: '08:00'
+    });
+    S.subs['sub_t' + i] = { id: 'sub_t' + i, status: 'trialing', metadata: { visit2: '1' }, trial_end: Math.floor(Date.now() / 1000) + 20 * 86400 };
+  }
+  let r, calls = 0;
+  await at('2026-12-28T00:30:00Z', async () => {
+    do { r = await cron('/api/office/night-before'); calls++; } while (r.d && r.d.left && calls < 12);
+  });
+  const nightSms = T.messages.filter((m) => m.kind === 'night_before' && m.channel === 'sms');
+  const nightMail = T.messages.filter((m) => m.kind === 'night_before' && m.channel === 'email');
+  ok('Sunday evening for Monday answers 200 and does not die on the request limit', r.status === 200 && r.d.day === '2026-12-28' && r.d.stops === 5, r.d);
+  ok('each Monday yard with a time gets one night before text and one email', nightSms.length === 5 && nightMail.length === 5 && nightSms.every((m) => m.status === 'sent' && m.provider_id), { sms: nightSms.map((m) => m.status), mail: nightMail.length, twilio: TW.calls.length, calls });
+  ok('the evening run writes night_before_ran_at', T.settings.some((x) => x.key === 'night_before_ran_at' && Date.parse(x.value)), T.settings);
+
+  // Quiet hours: a day text written Sunday night waits, then the morning flush sends it once.
+  wipe();
+  T.staff.push({ id: 1, email: 'juan@example.com', name: 'Juan', role: 'owner', active: true, scoops: true, created_at: '2026-11-01T00:00:00Z' });
+  T.customers.push({
+    id: U1, email: 'nick@example.com', name: 'Nick Genco', phone: '6235550100', address: '1 Test St', zip: '85340', area: 'litchfield',
+    plan: 'week', dogs: 1, status: 'active', texts_visit: true, service_day: 3, service_time: '08:00', scooper_id: 1
+  });
+  T.messages.push({
+    id: 450, customer_id: U1, stop_id: null, kind: 'day_set', channel: 'sms', to_addr: '6235550100',
+    body: 'Arizona Pet Waste: Your service day is Wednesday, 8 AM to 12 PM. Your next visit is Wednesday, Dec 30. We text you the night before each visit. Reply STOP to opt out.',
+    status: 'queued', created_at: '2026-12-28T05:31:17.123Z'
+  });
+  r = await at('2026-12-28T14:30:00Z', () => cron('/api/office/sms-flush')); // 7:30 AM Arizona, still quiet
+  ok('before 8 AM the morning flush sends nothing', r.status === 200 && r.d.quiet === true && T.messages[0].status === 'queued' && TW.calls.length === 0, r.d);
+  r = await at('2026-12-28T15:05:00Z', () => cron('/api/office/sms-flush')); // 8:05 AM Arizona
+  ok('once quiet hours end the held day text goes out once', r.status === 200 && T.messages[0].status === 'sent' && T.messages[0].provider_id && TW.calls.length === 1, { row: T.messages[0], twilio: TW.calls.length, d: r.d });
+  r = await at('2026-12-28T15:10:00Z', () => cron('/api/office/sms-flush'));
+  ok('a second morning flush does not send the same text again', TW.calls.length === 1 && T.messages.filter((m) => m.kind === 'day_set' && m.channel === 'sms').length === 1, { twilio: TW.calls.length, d: r.d });
+
   env = Object.assign({}, baseEnv); wipe();
 }
 

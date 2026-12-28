@@ -2117,6 +2117,47 @@ if (!OLD) {
   ok('a text stuck at "sending" goes out with the next evening run, once', TW.sent.length === t1 + 1 && TW.sent[t1].to === '+1' + stuck.to_addr && (await db.query('select status from public.messages where id = $1', [stuck.id])).rows[0].status === 'sent', TW.sent.length - t1);
 }
 
+// Tomorrow's night before texts, even with trialing plans on file, and a day text held overnight (Dec 28, 2026).
+if (!OLD) {
+  console.log('\nNight before for tomorrow, and texts held overnight');
+  await db.query(`update public.messages set status = 'skipped' where status in ('queued', 'sending')`);
+  await db.query(`update public.customers set status = 'canceled' where email like 'sun%@example.com' or email = 'held-night@example.com'`);
+  Object.assign(env, { SMS_HOURS: '0-24', TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'twilio_token_test', TWILIO_MESSAGING_SERVICE_SID: 'MGtest', RESEND_API_KEY: 're_test', CRON_SECRET: env.CRON_SECRET || 'cron-secret-for-tests-1234', REQ_MAX: '100000' });
+  delete env.SMS_TEST_ALLOWLIST;
+  const tmr = new Date(Date.now() - 7 * 3600e3 + 864e5).toISOString().slice(0, 10), wdT = new Date(tmr + 'T19:00:00Z').getUTCDay();
+  const ids = [];
+  for (let i = 0; i < 5; i++) {
+    const id = await authUser('sun' + i + '@example.com'); ids.push(id);
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, service_day, service_time, scooper_id, lat, lng) values ($1,$2,$3,$4,$5,'85338','goodyear','week',1,'active',true,$6,'08:00',$7,$8,$9)`,
+      [id, 'sun' + i + '@example.com', 'Sunday ' + i, '62355505' + String(10 + i), i + ' Sunday St', wdT, maria.id, 33.41 + i / 200, -112.41]);
+  }
+  const t0 = TW.sent.length;
+  let left = 1, calls = 0, last;
+  while (left && calls < 12) { last = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET }); calls++; left = last.d && last.d.left; }
+  const night = (await db.query(`select customer_id, status from public.messages where kind = 'night_before' and channel = 'sms' and customer_id = any($1)`, [ids])).rows;
+  ok('the evening run writes and sends a night before text for each of the five yards due tomorrow', night.length === 5 && night.every((x) => x.status === 'sent' || x.status === 'delivered') && TW.sent.length >= t0 + 5, { night, calls, last: last && last.d, sent: TW.sent.length - t0 });
+
+  env.SMS_HOURS = '0-0';
+  const held = await authUser('held-night@example.com');
+  await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, scooper_id, lat, lng) values ($1,'held-night@example.com','Held Night','6235550599','9 Held St','85340','litchfield','week',1,'active',true,$2,33.53,-112.35)`, [held, maria.id]);
+  r = await call('/api/office/customer', 'POST', { id: held, service_day: 3, service_time: '13:00' }, owner);
+  const row = (await db.query(`select * from public.messages where customer_id = $1 and kind = 'day_set' and channel = 'sms'`, [held])).rows[0];
+  ok('a day text written outside the hours stays queued', row && row.status === 'queued' && !TW.sent.some((x) => x.to === '+16235550599'), { told: r.d && r.d.told, row });
+  env.SMS_HOURS = '8-19';
+  const azHour = Number(new Date(Date.now() - 7 * 3600e3).toISOString().slice(11, 13));
+  if (azHour < 8 || azHour >= 19) {
+    r = await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+    ok('outside the text hours the morning flush sends nothing', r.status === 200 && (await db.query(`select status from public.messages where id = $1`, [row.id])).rows[0].status === 'queued', r.d);
+  }
+  env.SMS_HOURS = '0-24';
+  r = await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+  ok('once the hours are open the held day text goes out', (await db.query(`select status, provider_id from public.messages where id = $1`, [row.id])).rows[0].status === 'sent' && TW.sent.some((x) => x.to === '+16235550599'), { flush: r.d });
+  const n1 = TW.sent.length;
+  await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+  ok('a second flush does not send that day text again', TW.sent.length === n1, TW.sent.length - n1);
+  delete env.SMS_HOURS;
+}
+
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
 await db.end();
 globalThis.fetch = realFetch;
