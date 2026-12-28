@@ -1,31 +1,38 @@
-# Run by hand only (Joe, Nov 23, 2026). The Cloudflare Worker apw-cron now does the evening run at 5:30 PM and
-# 6:30 PM Arizona time, so this file has no schedule any more. It is kept as a way to start the run by hand:
-# Actions, Night before texts, Run workflow.
-# It asks the site to build tomorrow's routes and send the night before texts. It is safe to run after the Worker
-# has run: a visit only ever gets one night before text.
-# The site sends a few texts on each call and says how many are left, so this calls until none are left.
+# The Cloudflare Worker apw-cron does the evening run at 5:30 PM and 6:30 PM Arizona, and the morning flush at
+# 8:05 AM Arizona. This workflow is the backup: GitHub calls the same two addresses with CRON_SECRET. A visit only
+# ever gets one night before text, and a queued text is claimed before Twilio is called, so a second caller is safe.
 # It needs one secret in this repo (Settings, Secrets and variables, Actions): CRON_SECRET, the same value as
 # CRON_SECRET in Cloudflare Pages. With no secret it does nothing.
 name: Night before texts
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 0 * * *'
+    - cron: '30 1 * * *'
+    - cron: '5 15 * * *'
 permissions: {}
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Ask the site to send tomorrow's texts
+      - name: Ask the site to send tomorrow's texts, or to flush texts that waited overnight
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set for this repo. Nothing was sent."; exit 0; fi
+          hour=$(date -u +%H)
+          if [ "$hour" = "15" ]; then
+            url=https://arizonapetwaste.com/api/office/sms-flush
+          else
+            url=https://arizonapetwaste.com/api/office/night-before
+          fi
           for i in $(seq 1 30); do
-            out=$(curl -sS -m 90 -X POST https://arizonapetwaste.com/api/office/night-before -H "x-cron-secret: $CRON_SECRET" -H 'content-type: application/json' -d '{}' -w '\n%{http_code}')
+            out=$(curl -sS -m 90 -X POST "$url" -H "x-cron-secret: $CRON_SECRET" -H 'content-type: application/json' -d '{}' -w '\n%{http_code}')
             code=$(echo "$out" | tail -n1); body=$(echo "$out" | sed '$d')
             echo "call $i: $code $body"
             if [ "$code" != "200" ]; then echo "The site did not answer 200."; exit 1; fi
-            left=$(echo "$body" | sed -n 's/.*"left":\([0-9]*\).*/\1/p')
+            left=$(echo "$body" | sed -n 's/.*"left":\([0-9]*\).*/\1/p' | tail -n1)
             if [ -z "$left" ] || [ "$left" = "0" ]; then exit 0; fi
             sleep 2
           done

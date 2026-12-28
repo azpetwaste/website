@@ -185,3 +185,10 @@ Joe asked for a recurring offer: free initial cleanup, $0 today, first bill on v
 - A $0 today recurring booking still sends Meta StartTrial and Subscribe at once, from the page and from the server, with event id `bk_` plus the Stripe card form id. Purchase still waits for the first paid bill, which is visit 2.
 - Crew Customers and Money now say "Not billed yet" in place of "Free month" for a plan that has not had its first bill.
 - **For the field app:** new yards in 85392, 85323 and 85353 land on Wednesday with Litchfield Park. The training video was rebuilt: Customers now shows "Not billed yet".
+
+## Dec 28, 2026: night before texts and the morning SMS flush
+Sunday Dec 27 evening the cron fired, built Monday's five routes, then `/api/office/night-before` answered 500. The visit 2 sweep ran before the texts and used up Cloudflare's 50 requests a call. No night before email or text went out, and two `day_set` texts written after 7 PM stayed queued because only the evening run flushed them.
+- `nightRun` sends tomorrow's texts and emails first, then the holds and the visit 2 sweep with whatever requests are left. A failed evening call answers 200 with `left` so the scheduler tries again.
+- New `/api/office/sms-flush` (cron secret). At 8:05 AM Arizona it sends queued visit texts, and if last evening never finished it also sends today's night before texts.
+- After merge: add cron `5 15 * * *` to the live `apw-cron` Worker and deploy `workers/apw-cron.js`. Until then the GitHub workflow backup calls the flush.
+- Training video: no crew screen changed.

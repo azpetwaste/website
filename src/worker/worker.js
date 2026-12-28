@@ -3213,6 +3213,8 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/staff/refresh' && m === 'POST') return staffRefresh(request, env);
   if (path === '/api/office/night-before' && m === 'POST' && env.CRON_SECRET && String(env.CRON_SECRET).length >= 16 &&
     sameSecret(request.headers.get('x-cron-secret'), env.CRON_SECRET)) return nightBefore(env, null, true);
+  if (path === '/api/office/sms-flush' && m === 'POST' && env.CRON_SECRET && String(env.CRON_SECRET).length >= 16 &&
+    sameSecret(request.headers.get('x-cron-secret'), env.CRON_SECRET)) return smsFlush(env, true);
 
   const s = await staffFor(env, await signedIn(request, env));
   if (!s) return fail(401, 'Please sign in again.');
@@ -4442,6 +4444,9 @@ async function visit2Sweep(env) {
   try { rows = await dbAll(env, 'customers?status=eq.trialing&stripe_subscription_id=not.is.null&select=id'); }
   catch (e) { return; }
   for (const c of rows || []) {
+    // Each customer is a few database and Stripe calls. Stop while there is still room for the texts, and pick up
+    // the rest on the next evening call.
+    if (!room(env, 8 + NIGHT_TAIL)) break;
     try { await holdVisit2(env, c.id); } catch (e) { console.error('visit2', e); }
   }
 }
@@ -5901,14 +5906,57 @@ async function nightBefore(env, date, cron) {
     try { late = await lateRun(env); }
     catch (e) { await logError(env, 'server', '/api/office/night-before', 'The day 3, 7 and 14 steps for unpaid bills did not run. They are tried again at the next evening run', clean(e && e.message, 300)); }
   }
-  return ok(Object.assign(await nightRun(env, date, cron), cron ? { late } : {}));
+  try { return ok(Object.assign(await nightRun(env, date, cron), cron ? { late } : {})); }
+  catch (e) {
+    await logError(env, 'server', '/api/office/night-before', 'The evening run did not finish. The scheduler calls again', clean(e && e.message, 300)).catch(() => {});
+    // Answer 200 with left so the cron worker calls again, instead of a 500 that stops the evening.
+    return ok({ ok: false, left: 1, error: 'retry' });
+  }
+}
+// Texts held overnight go out once the 8 AM hour opens. Also used when the evening run never finished: today's
+// visits that never got a night before text get one then, so a missed Sunday evening is not a silent skip.
+async function smsFlush(env, cron) {
+  env = await withSettings(env);
+  let catchUp = null;
+  if (!quietNow(env) && azMinutes() < nightRunMin(env) && await nightMissed(env)) {
+    try { catchUp = await nightRun(env, azToday(), false); } catch (e) { console.error('night catch up morning', e); }
+  }
+  const flushed = await flushHeldSms(env);
+  return ok({ ok: true, flushed, catchUp, quiet: quietNow(env) });
+}
+async function nightMissed(env) {
+  try {
+    const n = (await db(env, 'GET', 'settings?key=eq.night_before_ran_at&select=value'))[0];
+    const ran = n && Date.parse(n.value);
+    const due = Date.parse(addDays(azToday(), -1) + 'T17:30:00-07:00');
+    return !ran || ran < due;
+  } catch (e) { return true; }
+}
+// Send every visit text that is still queued, once the text hours are open. A row is claimed before Twilio is
+// called, so a second flush cannot send it twice. The card problem text stays for the office to send by hand.
+async function flushHeldSms(env) {
+  const none = { sent: 0, left: 0 };
+  if (!smsOn(env) || quietNow(env)) return none;
+  let wait = [];
+  try {
+    wait = (await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(' + AUTO_KINDS.join(',') + ')&select=*&order=id&limit=200') || [])
+      .filter((m) => smsMay(env, m.to_addr));
+  } catch (e) { return none; }
+  const batch = Math.min(40, Math.max(1, parseInt(env.SMS_BATCH, 10) || NIGHT_BATCH));
+  let sent = 0, done = 0;
+  for (const msg of wait.slice(0, batch)) {
+    if (!room(env, 5 + 3)) break;
+    done++;
+    try { if (await sendText(env, msg) === 'sent') sent++; } catch (e) { console.error('flush text', e); }
+  }
+  return { sent, left: wait.length - done };
 }
 async function nightRun(env, date, cron) {
   env = await withSettings(env);
   const day = date || addDays(azToday(), 1);
-  // Tomorrow's one time cleanups: the card is held first. One with a good hold goes on the route below. One with a bad card does not.
-  if (day === addDays(azToday(), 1)) { await onceHolds(env); await onceRemind(env); }
-  try { await visit2Sweep(env); } catch (e) { console.error('visit2 sweep', e); }
+  // Customer texts and emails go first. The visit 2 sweep and the card holds used to run before them, and on
+  // Sunday Dec 27, 2026 that used up the 50 requests a call is allowed: Monday's routes were built, then the call
+  // died with a 500 and nobody was told.
   const plan = await planDay(env, day);
   const stops = await db(env, 'GET', 'stops?day=eq.' + day + '&status=eq.scheduled&select=id,day,code,route_id,position,customer:customers(id,name,email,phone,texts_visit,lat,lng)&order=route_id,position,id');
   const times = await timesOf(env, stops), ids = stops.map((x) => x.id);
@@ -5919,14 +5967,14 @@ async function nightRun(env, date, cron) {
     .map((st) => ({ customer_id: st.customer.id, stop_id: st.id, kind: 'night_before', channel: 'sms', to_addr: st.customer.phone, body: textBody(env, 'night_before', st.code, null, { day, time: times[st.id], exact: isExact(times, st.id) }) }));
   if (fresh.length) await db(env, 'POST', 'messages', fresh, 'return=minimal');
   let sent = 0, left = 0, emailed = 0, mailsLeft = 0;
-  try { const nm = await nightMails(env, stops, times); emailed = nm.sent; mailsLeft = nm.left; } catch (e) { console.error('night mails', e); }
+  // Texts first: a customer waiting on the night before text should not lose it because the emails used the last requests.
   if (smsOn(env)) {
     try {
       // What can go now: the night before texts for this day, and day texts from the last day and a half that were held overnight.
       // A text that a stopped call left at "sending" is picked up again: sendText only takes one older than two minutes.
       const old = (m) => m.status !== 'sending' || Date.now() - Date.parse(m.sent_at || 0) > 120000;
       const wait = (ids.length ? (await db(env, 'GET', 'messages?status=in.(queued,sending)&channel=eq.sms&kind=eq.night_before&stop_id=in.(' + ids.join(',') + ')&select=*&order=id')).filter(old) : [])
-        .concat(await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(day_set,visit_change)&created_at=gte.' + enc(new Date(Date.now() - 36 * 3600e3).toISOString()) + '&select=*&order=id&limit=200'))
+        .concat(await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(' + AUTO_KINDS.filter((k) => k !== 'night_before').join(',') + ')&select=*&order=id&limit=200'))
         .filter((m) => smsMay(env, m.to_addr) && !quietNow(env));
       // One text, not two (Joe, Nov 24, 2026): a day text or a change text that waited overnight is not sent when the
       // same customer gets the night before text for this day. That text says the day and the time. On November 23
@@ -5950,6 +5998,10 @@ async function nightRun(env, date, cron) {
       left = wait.length - done;
     } catch (e) { console.error('night texts', e); }
   }
+  try { const nm = await nightMails(env, stops, times); emailed = nm.sent; mailsLeft = nm.left; } catch (e) { console.error('night mails', e); }
+  // Holds and the visit 2 sweep run after the texts, with whatever requests are left.
+  if (day === addDays(azToday(), 1) && room(env, 6 + NIGHT_TAIL)) { try { await onceHolds(env); await onceRemind(env); } catch (e) { console.error('once holds', e); } }
+  if (room(env, 8 + NIGHT_TAIL)) { try { await visit2Sweep(env); } catch (e) { console.error('visit2 sweep', e); } }
   if (cron) {
     await db(env, 'DELETE', 'positions?at=lt.' + enc(new Date(Date.now() - 30 * 86400e3).toISOString()), null, 'return=minimal').catch(() => {});
     await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal').catch(() => {});
