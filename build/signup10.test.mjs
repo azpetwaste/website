@@ -322,7 +322,11 @@ ok('customer sees next visits', r.status === 200 && r.d.plan.next.length === 3, 
 ok('pause is closed in the first 60 days', r.d.plan.canPause === false && !!r.d.plan.pauseAfter, r.d.plan.pauseAfter);
 const day2 = r.d.plan.next.find((v) => v.canSkip).day;
 r = await call('/api/me/skip', 'POST', { date: day2 }, tokens[0]);
-ok('customer skips a visit', r.status === 200 && r.d.plan.skipsLeft === 3, r.d.plan && r.d.plan.skipsLeft);
+// skipsLeft counts the year of the skipped visit. In late December the next visit can already be in January,
+// so a skip then uses next year's 4, and this year's count stays 4. The visit itself must still be marked skipped.
+const skipped = r.d.plan && r.d.plan.next.find((v) => v.day === day2);
+const sameYear = day2.slice(0, 4) === today.slice(0, 4);
+ok('customer skips a visit', r.status === 200 && skipped && skipped.skipped && (sameYear ? r.d.plan.skipsLeft === 3 : r.d.plan.skipsLeft === 4), { status: r.status, day2, skipsLeft: r.d.plan && r.d.plan.skipsLeft, skipped });
 r = await call('/api/office/plan', 'POST', { date: day2 }, owner);
 ok('the skipped day leaves them off the route', r.d.added === (HOMES.filter((h) => h[3] !== 'eow').length - 1) || r.d.due < 10, r.d);
 
