@@ -2145,7 +2145,9 @@ if (!OLD) {
   env.SMS_HOURS = '0-0';
   const held = await authUser('held-night@example.com');
   await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, scooper_id, lat, lng) values ($1,'held-night@example.com','Held Night','6235550599','9 Held St','85340','litchfield','week',1,'active',true,$2,33.53,-112.35)`, [held, maria.id]);
-  r = await call('/api/office/customer', 'POST', { id: held, service_day: 3, service_time: '13:00' }, owner);
+  // The day after tomorrow, never tomorrow: a yard due tomorrow gets the night before text and no day text (nightCovers).
+  // A fixed Wednesday here failed on every Tuesday.
+  r = await call('/api/office/customer', 'POST', { id: held, service_day: (wdT + 1) % 7, service_time: '13:00' }, owner);
   const row = (await db.query(`select * from public.messages where customer_id = $1 and kind = 'day_set' and channel = 'sms'`, [held])).rows[0];
   ok('a day text written outside the hours stays queued', row && row.status === 'queued' && !TW.sent.some((x) => x.to === '+16235550599'), { told: r.d && r.d.told, row });
   env.SMS_HOURS = '8-19';
