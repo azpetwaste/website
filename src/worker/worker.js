@@ -781,7 +781,9 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
   const rows = await db(env, 'GET', 'customers?id=eq.' + u.id + '&select=*');
   const row = rows && rows[0];
   // (A customer with a plan who wants one more cleanup has a card with us. The office gets the request and sets it up.)
-  if (row && row.stripe_subscription_id && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok(once ? { request: true } : { already: true });
+  // The status alone decides. A customer who pays cash (Joe, Dec 28, 2026) is active with no Stripe plan: a new card form
+  // here would put their row back to "checkout" and take their yard off the route.
+  if (row && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok(once ? { request: true } : { already: true });
 
   // The free month is the sale, and the server's clock decides it. `noFree` can only turn a $0 today sign up down: staff
   // open /book/?nofree=1 to run a sign up that pays today. Nothing a page sends can add a free month.

@@ -192,3 +192,9 @@ Sunday Dec 27 evening the cron fired, built Monday's five routes, then `/api/off
 - New `/api/office/sms-flush` (cron secret). At 8:05 AM Arizona it sends queued visit texts, and if last evening never finished it also sends today's night before texts.
 - After merge: add cron `5 15 * * *` to the live `apw-cron` Worker and deploy `workers/apw-cron.js`. Until then the GitHub workflow backup calls the flush.
 - Training video: no crew screen changed.
+
+## Dec 28, 2026: a customer who pays cash (Field App and server, branch `claude/project-thread-yogz7a`; not live until Joe says so)
+Joe has a customer who pays cash and wants him active at $89 a month. His row was set by hand in the live database: `active`, weekly, 1 dog, no Stripe plan, with "Pays cash" in the yard note.
+- `signUpForm` in `worker.js` now goes by the status alone. Before, a customer who was active with no Stripe plan and opened Book now again went back to `checkout`, fell off the route, and a finished card form started a plan.
+- **For the website:** a row can now be `active` with no `stripe_subscription_id`. Do not read "no Stripe plan" as "not a customer". The rule is in `.claude/rules/signup-billing.md`.
+- No database change. No crew screen changed, so the training video was not rebuilt.

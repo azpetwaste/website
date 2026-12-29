@@ -729,6 +729,17 @@ head('Sign up: nothing doubles up');
   const sub = Object.values(S.subs)[0];
   ok('the plan events from Stripe change nothing more', (await hook(subEvt('created', sub))) === 200 && (await hook(subEvt('updated', sub))) === 200 && mails.length === before && row(U1).status === 'trialing');
   ok('a booked customer who opens sign up again is told they have a plan', (await call('/api/checkout', 'POST', good, 'good')).d.already === true);
+  // A customer who pays cash is active with no Stripe plan (Joe, Dec 28, 2026). Opening Book now again, or finishing a card
+  // form left open from before, must not take the yard off the route or start a plan.
+  const c = row(U1), had = Object.assign({}, c);
+  Object.assign(c, { status: 'active', stripe_subscription_id: null });
+  const forms = () => S.calls.filter((x) => x.m === 'POST' && x.p === 'checkout/sessions').length, f0 = forms();
+  const again = await call('/api/checkout', 'POST', good, 'good');
+  ok('a customer who pays cash opens sign up again: told they have a plan, still active, no card form', again.d.already === true && row(U1).status === 'active' && !row(U1).stripe_subscription_id && forms() === f0, again.d);
+  const plans = Object.keys(S.subs).length, m0 = mails.length;
+  await hook(sessionEvt(q.s.id));
+  ok('a card form from before that is finished late starts no plan for a customer who pays cash', row(U1).status === 'active' && !row(U1).stripe_subscription_id && Object.keys(S.subs).length === plans && mails.length === m0, row(U1));
+  Object.assign(row(U1), had);
 }
 { // The page gets there first, the webhook second.
   for (const k of Object.keys(S.subs)) delete S.subs[k];
