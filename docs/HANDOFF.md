@@ -198,3 +198,10 @@ Joe has a customer who pays cash and wants him active at $89 a month. His row wa
 - `signUpForm` in `worker.js` now goes by the status alone. Before, a customer who was active with no Stripe plan and opened Book now again went back to `checkout`, fell off the route, and a finished card form started a plan.
 - **For the website:** a row can now be `active` with no `stripe_subscription_id`. Do not read "no Stripe plan" as "not a customer". The rule is in `.claude/rules/signup-billing.md`.
 - No database change. No crew screen changed, so the training video was not rebuilt.
+
+## Dec 28, 2026: cash to collect at the end of the month (Field App and server, branch `claude/project-thread-af6c5j`; not live until Joe says so)
+Joe: "remind us for cash payment, end of the month please", "in the app", "leave a button there so juan can click it".
+- **Database:** `supabase/patch-2026-12-29-cash.sql` adds the table `cash_due` (also in `crm.sql`). Run it BEFORE the merge. Without it no screen shows any cash and everything else works as before.
+- **Server:** `/api/crew/cash` and `/api/office/cash` are new. `/api/crew/today`, `/api/office/day` and `/api/office/money` carry the cash list (one more request a call, up to five in the last 7 days of the month, and the rows wait for the next call when the server is close to its 50). The morning `sms-flush` writes the month's rows too, so it does not wait for someone to open the app.
+- **For the website:** a customer who pays cash is `active` with a plan, dogs and no `stripe_subscription_id`. If you ever make another kind of row that looks like that, it gets a cash reminder. Nothing is sent to the customer, and `/api/me` and the truck link say nothing about it.
+- Training video and training page rebuilt.

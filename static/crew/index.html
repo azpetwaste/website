@@ -341,6 +341,14 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
 .rtile.on{background:#FFF0EA;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .newapp{margin-top:14px;padding:16px;border-radius:14px;background:var(--sand)}
 .newapp b{font-size:19px}.newapp p{margin:4px 0 12px;font-size:15.5px}
+/* Cash to collect: at the yard, and the rows on the Schedule and on Money. */
+.cash{margin-top:14px;padding:16px;border-radius:14px;background:var(--sand)}
+.cash b{font-size:21px}.cash p{margin:4px 0 12px;font-size:16.5px;line-height:1.4}
+.cashrow{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.cashrow>div:first-child{flex:1 1 170px;min-width:0}
+.cashrow .acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.cashrow .btn{width:auto;min-height:48px;font-size:17px;padding:6px 18px}
+.cashrow .link{padding:0;min-height:44px;margin:0}
 .gatepic{display:block;width:100%;height:auto;margin-top:12px;border-radius:14px}
 @media (max-width:380px){.h1{font-size:42px}.gband b{font-size:56px}.tiles b{font-size:30px}.facts b.code{font-size:34px}}
 </style>
@@ -491,7 +499,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
      with a toast and a line in the Health tab. A gate photo the server refuses is never dropped: it stays on the phone
      with "See photo" so the office can add it by hand. */
   var OB = { list: [], busy: false, down: false, db: null, n: 0 };
-  var OBQ = { start: 1, onway: 1, arrive: 1, photo: 1, done: 1, cant: 1, note: 1, yardnote: 1, end: 1 };
+  var OBQ = { start: 1, onway: 1, arrive: 1, photo: 1, done: 1, cant: 1, note: 1, yardnote: 1, cash: 1, end: 1 };
   function azDay() { return new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10); }
   function obOpen() {
     if (OB.db) return Promise.resolve(OB.db);
@@ -545,6 +553,10 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       if (it.kind === 'cant') { st.status = 'cant'; st.reason = b.reason; st.note = b.note || null; }
       if (it.kind === 'note') st.note = String(b.note || '').trim() || null;
       if (it.kind === 'yardnote' && st.customer) { var yv = String(b.note || '').trim() || null; if (yv !== (st.customer.office_notes || null)) { st.customer.office_notes = yv; st.customer.notes_at = it.at; st.customer.notes_by = null; } }
+      if (it.kind === 'cash' && st.customer) (st.customer.cash || []).forEach(function (k) {
+        if (String(k.id) !== String(b.cashId)) return;
+        if (b.undo) { k.status = 'due'; k.at = null; k.by = null; k.mine = false; } else if (k.status === 'due') { k.status = 'paid'; k.at = it.at; k.by = null; k.mine = true; }
+      });
     });
     return d;
   }
@@ -552,7 +564,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   // A tap that goes in the line: saved, drawn, then sent when it can be.
   async function obTap(kind, body) {
     await obAdd(kind, body);
-    if (kind !== 'note' && kind !== 'yardnote' && kind !== 'photo') { S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
+    if (kind !== 'note' && kind !== 'yardnote' && kind !== 'cash' && kind !== 'photo') { S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
     render(); // draws the saved tap on the route (obApply)
     var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
     obFlush();
@@ -644,6 +656,10 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var stops = cs.filter(function (c) { return c.service_day === runDay && c.status !== 'past_due'; }).map(function (c, k) {
       return { id: 'st' + (k + 1), route_id: 'r' + (+c.scooper_id.slice(1) - 1), day: today, position: k + 1, status: 'scheduled', code: 'DEMO01', note: null, reason: null, photo_path: null, no_photo: false, on_way_at: null, arrived_at: null, done_at: null, customer: c };
     });
+    // Cash to collect: the third yard on My route is due, and one more was collected two days ago.
+    var mo = new Date(today + 'T19:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'America/Phoenix' }), r1 = stops.filter(function (x) { return x.route_id === 'r1'; });
+    if (r1[2]) r1[2].customer.cash = [{ id: 1, label: mo, cents: 8900, status: 'due', late: false, at: null, by: null }];
+    cs[11].cash = [{ id: 2, label: mo, cents: 9900, status: 'paid', late: false, at: new Date(Date.now() - 2 * 864e5).toISOString(), by: 'Sam' }];
     var perRoute = {}; stops = stops.filter(function (x) { perRoute[x.route_id] = (perRoute[x.route_id] || 0) + 1; return perRoute[x.route_id] <= 30; });
     D = {
       today: today, wd: wd, customers: cs, stops: stops, routes: routes, route: routes[0], ping: null, n: 1, team: team,
@@ -660,11 +676,13 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
   // the way the live site does once test mode is off (the training video uses it).
   function demoText(kind, st, body) { if (st.customer.texts_visit) D.texts.push({ id: ++D.n + 10, kind: kind, to_addr: st.customer.phone, body: body, status: /[?&]auto\b/.test(location.search) ? 'sent' : 'queued', created_at: new Date().toISOString(), stop_id: st.id, customer: { name: st.customer.name } }); }
   function demoNext() { var nx = mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (nx) { nx.status = 'on_the_way'; nx.on_way_at = new Date().toISOString(); if (nx.visit_time || nx.customer.service_time) demoText('on_the_way', nx, 'Arizona Pet Waste: We are on our way! Here is the truck: arizonapetwaste.com/t/DEMO01'); } }
+  function demoCash() { var o = []; D.customers.forEach(function (c) { (c.cash || []).forEach(function (k) { o.push(Object.assign({ customerId: c.id, name: c.name, address: c.address }, k)); }); }); return o; }
+  function demoCashMark(id, action) { D.customers.forEach(function (c) { (c.cash || []).forEach(function (k) { if (String(k.id) !== String(id)) return; var off = action === 'undo'; k.status = off ? 'due' : action === 'off' ? 'off' : 'paid'; k.at = off ? null : new Date().toISOString(); k.by = off ? null : 'Joe'; k.mine = !off; }); }); }
   function demoLeads() { return { leads: D.leads, today: D.today, onceRate: 30 }; }
   function demoDay() {
     var pings = {}; if (D.ping) pings.r1 = { at: D.ping };
     var dd = S.day || D.today, ds = D.stops.filter(function (x) { return (x.day || D.today) === dd; });
-    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), told: demoTold(ds), exactOn: true, timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, needDay: D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && c.status !== 'canceled'; }), queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length };
+    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), told: demoTold(ds), exactOn: true, timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, cash: demoCash(), needDay: D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && c.status !== 'canceled'; }), queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length };
   }
   // The demo's own day builder, night before texts and day planner. They follow the server's rules in a small way, so the
   // buttons do in the demo what they do for real. Nothing is saved and nothing is sent.
@@ -796,6 +814,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     if (p === '/api/crew/cant') { st.status = 'cant'; st.reason = b.reason; st.note = b.note || null; st.done_at = new Date().toISOString(); return demoToday(); }
     if (p === '/api/crew/note') { st.note = String(b.note || '').trim() || null; return demoToday(); }
     if (p === '/api/crew/yardnote') { var yv = String(b.note || '').trim().slice(0, 1000) || null; if (yv !== (st.customer.office_notes || null)) { st.customer.office_notes = yv; st.customer.notes_by = 'Joe'; st.customer.notes_at = new Date().toISOString(); } return demoToday(); }
+    if (p === '/api/crew/cash') { demoCashMark(b.cashId, b.undo ? 'undo' : 'got'); return demoToday(); }
+    if (p === '/api/office/cash') { demoCashMark(b.id, b.action); return { cash: demoCash() }; }
     if (p === '/api/crew/reopen') { if (mine().some(function (x) { return x.status === 'here'; })) throw new Error('Finish the yard you are in first. Then open this one.'); st.status = 'here'; st.reason = null; st.done_at = null; D.route.status = 'live'; return demoToday(); }
     if (p === '/api/crew/end') { D.route.status = 'done'; return demoToday(); }
     if (p === '/api/crew/text' || p === '/api/office/text') { D.texts.forEach(function (t) { if (String(t.id) === String(b.id)) t.status = b.status; }); return { ok: true }; }
@@ -879,7 +899,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     }
     if (p === '/api/office/areas') return { areas: D.areas };
     if (p === '/api/office/area') { D.areas.forEach(function (a) { if (a.area === b.area) a.day = b.day === '' ? null : +b.day; }); return { areas: D.areas }; }
-    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }], late: D.late || { on: false, testedAt: null } }; }
+    if (p === '/api/office/money') { var act = D.customers.filter(function (c) { return c.status === 'active'; }).length, tri = D.customers.filter(function (c) { return c.status === 'trialing'; }).length; return { paying: { count: act, monthly: act * 8000 }, freeMonth: { count: tri, monthly: tri * 8000, list: D.customers.filter(function (c) { return c.status === 'trialing'; }).slice(0, 5).map(function (c) { return { name: c.name, monthly: 8000 }; }) }, pastDue: D.customers.filter(function (c) { return c.status === 'past_due'; }).map(function (c) { return { name: c.name, phone: c.phone, monthly: 8000 }; }), paused: 0, started: 2, startedList: [{ name: 'Pat Sample', phone: '6235550140' }, { name: 'Lee Example', phone: '6235550141' }], late: D.late || { on: false, testedAt: null }, cash: { customers: D.customers.filter(function (c) { return c.cash; }).map(function (c) { return { id: c.id, name: c.name, monthly: c.cash[0].cents }; }), list: demoCash(), next: null } }; }
     if (p === '/api/office/late') { D.late = Object.assign({ on: false, testedAt: null }, D.late, b.test ? { testedAt: new Date().toISOString() } : { on: !!b.on }); return D.late; }
     if (p === '/api/office/health/clear') { D.cleared = new Date().toISOString(); p = '/api/office/health'; }
     if (p === '/api/office/health') return { cleared: D.cleared || null, checks: { desk: true, booking: true, map: true, texts: false, signLock: true, botCheck: true }, liveRoutes: D.route.status === 'live' ? 1 : 0, lastPing: D.ping, queuedTexts: queued().length, errorsLastHour: 0, errors: [] };
@@ -1081,6 +1101,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     return '<ol class="yrows">' + stops.map(function (s, i) {
       var c = s.customer, wait = s.status === 'scheduled', told = (route().told || {})[s.id];
       return '<li class="yrow' + (s === first ? ' first' : '') + (wait ? '' : ' fin') + '"><button class="ytap" data-yard="' + s.id + '"><span class="n">' + (i + 1) + '</span><span class="yt"><span class="a">' + h(c.address) + '</span><span class="s">' + h(fname(c)) + ' · ' + dogsSay(c) + (told ? ' · ' + h(told) : '') + '</span>' +
+        (cashDue(c).length ? '<span class="s" style="color:var(--ink);font-weight:700">Collect ' + cashSum(c) + ' cash</span>' : '') +
         (s.note ? '<span class="s" style="color:var(--ink)">Note: ' + h(s.note) + '</span>' : '') + '</span>' + (wait ? '<span aria-hidden="true" class="chev">›</span>' : tag(s.status)) + '</button>' +
         (edit && wait ? '<div class="octl"><button class="ib" data-o="up" data-id="' + s.id + '" aria-label="Move ' + h(c.address) + ' up">↑</button><button class="ib" data-o="down" data-id="' + s.id + '" aria-label="Move ' + h(c.address) + ' down">↓</button><button class="ib" data-o="next" data-id="' + s.id + '">Do next</button></div>' : '') + '</li>';
     }).join('') + '</ol>';
@@ -1113,6 +1134,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       '<div class="ycard"><div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span></div>' +
       '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + '<span> · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</span></p>' +
       facts(c, told) + '</div>' + strip +
+      (cashDue(c).length ? '<div class="strip wait"><i></i><span>Collect ' + cashSum(c) + ' cash from ' + h(nm) + ' at this yard.</span></div>' : '') +
       (tap ? '<button class="link" data-a="onway" style="margin-top:4px">Know the way? Start this yard without the map</button>' : '') +
       yardsFold(d, stops) +
       '<div class="dock"><a class="btn dark" href="' + h(maps(c)) + '" target="_blank" rel="noopener" data-nav="' + cur.id + '">' + ICON.nav + 'Navigate</a>' +
@@ -1128,6 +1150,63 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     return '<div class="note team"><span class="lbl">Yard notes, team only</span>' + (t ? '<p>' + h(t) + '</p>' + (notesWho(c) ? '<p class="by">' + h(notesWho(c)) + '</p>' : '') : '<p class="none">Nothing yet. Write what the next visit should know.</p>') +
       '<button class="link" data-a="ynote" style="padding:6px 0 0;min-height:44px">' + (t ? 'Change yard notes' : '+ Add a yard note') + '</button></div>';
   }
+  /* ---------- cash to collect (Joe, Dec 28, 2026: "remind us for cash payment, end of the month please", "leave a button
+     there so juan can click it") ----------
+     In the last week of a month the server lists each customer who pays cash (cashNow in worker.js). It shows here, on the
+     Schedule and on Money until someone taps "Got the cash". At the yard the tap waits on the phone when there is no
+     signal, like every other tap. The customer is told nothing. */
+  function cashGot(k) { return 'Got ' + money(k.cents) + ' cash for ' + k.label + (k.at ? '. ' + (k.by ? k.by + ', ' : '') + stamp(k.at) : ''); }
+  function cashDue(c) { return ((c && c.cash) || []).filter(function (k) { return k.status === 'due'; }); }
+  function cashSum(c) { return money(cashDue(c).reduce(function (n, k) { return n + k.cents; }, 0)); }
+  function cashBox(st) {
+    var c = (st && st.customer) || {};
+    return (c.cash || []).map(function (k) {
+      var at = ' data-id="' + h(k.id) + '" data-stop-id="' + h(st.id) + '"';
+      return k.status === 'due'
+        ? '<div class="cash"><b>Collect ' + money(k.cents) + ' cash</b><p>' + h(fname(c)) + ' pays cash. This is for ' + h(k.label) + '.' + (k.late ? ' It is late.' : '') + '</p><button class="btn dark" data-cash="got"' + at + '>Got the cash</button></div>'
+        : '<div class="strip ok"><span>✓ ' + h(cashGot(k)) + '</span>' + (k.mine ? '<button class="link" data-cash="undo"' + at + '>Undo</button>' : '') + '</div>';
+    }).join('');
+  }
+  async function cashYard(sid, id, undo) {
+    var body = undo ? { stopId: sid, cashId: id, undo: true } : { stopId: sid, cashId: id };
+    var later = function () { return obTap('cash', body).then(function () { toast('Saved on this phone. It sends when you have signal.'); }); };
+    if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return later();
+    try { S.data.today = await api('POST', '/api/crew/cash', body); toast(undo ? 'Back on the list' : 'Saved. The office sees it.'); }
+    catch (e) { if (isNet(e)) { OB.down = true; return later(); } toast(e.message); }
+    render();
+  }
+  // The same rows on the Schedule and on Money. Money has "Not owed" too, for a month the customer does not have to pay.
+  function cashRows(list, onMoney) {
+    var first = list.filter(function (k) { return k.status === 'due'; });   // what is still to collect is on top
+    return '<ul class="list">' + first.concat(list.filter(function (k) { return k.status !== 'due'; })).map(function (k) {
+      var due = k.status === 'due', b = function (a, cls, t) { return '<button class="' + cls + '" data-cash="' + a + '" data-id="' + h(k.id) + '">' + t + '</button>'; };
+      return '<li class="cashrow"><div><div class="a">' + h(k.name || 'No name') + (k.late ? ' <span class="tag bad">Late</span>' : '') + '</div><div class="s">' + (due ? money(k.cents) + ' cash for ' + h(k.label) : k.status === 'off' ? 'Not owed for ' + h(k.label) : '✓ ' + h(cashGot(k))) + '</div></div>' +
+        '<div class="acts">' + (due ? b('got', 'btn dark', 'Got the cash') + (onMoney ? b('off', 'link', 'Not owed') : '') : b('undo', 'link', 'Undo')) + '</div></li>';
+    }).join('') + '</ul>';
+  }
+  function cashPanel(d) {
+    var week = Date.now() - 7 * 864e5, list = (d.cash || []).filter(function (k) { return k.status === 'due' || (k.status === 'paid' && Date.parse(k.at) > week); });
+    if (!list.length) return '';
+    var due = list.filter(function (k) { return k.status === 'due'; });
+    return '<div class="panel" id="cash"><h3>Cash to collect <span class="tag ' + (due.length ? 'warn' : 'ok') + '">' + (due.length ? money(due.reduce(function (n, k) { return n + k.cents; }, 0)) : 'All collected') + '</span></h3>' +
+      (due.length ? '<p class="hint">These customers pay cash. Tap Got the cash when you have the money in hand.</p>' : '') + cashRows(list) + '</div>';
+  }
+  async function cashOffice(id, action) {
+    try {
+      var r = await api('POST', '/api/office/cash', { id: id, action: action });
+      if (S.data.day) S.data.day.cash = r.cash; if (S.data.money && S.data.money.cash) S.data.money.cash.list = r.cash;
+      toast(action === 'got' ? 'Saved. Everyone on the team sees it.' : action === 'off' ? 'Off the list' : 'Back on the list');
+    } catch (e) { toast(e.message); }
+    render();
+  }
+  function bindCash() {
+    app.querySelectorAll('[data-cash]').forEach(function (b) { b.onclick = function () {
+      var a = b.dataset.cash, id = b.dataset.id, sid = b.dataset.stopId;
+      if (a === 'off') return sheetAsk('Nothing owed for this month?', 'They come off the list for this month and nobody is reminded again. You can undo it on Money.', 'Nothing is owed', function () { cashOffice(id, 'off'); }, 'Keep it on the list');
+      b.disabled = true;
+      if (sid) cashYard(Number(sid) || sid, Number(id) || id, a === 'undo'); else cashOffice(id, a);
+    }; });
+  }
   // At the yard: B3. Gate code first, the notes, then the boxes. The photo is its own screen (B4).
   function viewYard(d, stops, cur) {
     var c = cur.customer, spray = !c.skip_spray, ck = S.check, ready = ck.scoop && (ck.spray || !spray) && ck.latch;
@@ -1141,6 +1220,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     var key = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="4.2"/><path d="m11 12.5 9-9M16.5 7l3 3"/></svg>';
     return sbar(2) + '<p class="addr sm">' + h(c.address) + '</p><p class="who">' + h(fname(c)) + '<span>' + (c.dog_names ? ' · Dogs: ' + h(c.dog_names) : ' · ' + dogsSay(c)) + '</span></p>' +
       '<div class="kv" style="display:block;border:0;padding:0;margin:0">' + '<div class="gband' + (c.gate_code ? '' : ' none') + '"><div><span>Gate code</span><b>' + (c.gate_code ? h(c.gate_code) : 'No code needed') + '</b></div>' + key + '</div>' +
+      cashBox(cur) +
       (spray ? '' : note('red', 'Do not spray', 'This customer asked for no spray.')) +
       (first ? note('', 'First visit', h(first)) : '') +
       yardNotes(c) +
@@ -1180,6 +1260,8 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       : [j.photo ? (obWait(j.id, 'photo') ? '✓ Gate photo saved on this phone at ' + j.at + '. It sends when you have signal.' : '✓ Gate photo saved at ' + j.at) : 'No gate photo. This visit is free for the customer.', j.photo ? (held ? 'Tap Send text at the top to send ' + j.first + ' the photo.' : '✓ ' + j.first + ' gets the photo by ' + (j.texts ? 'text' : 'email') + (later ? ' when it sends' : '')) : ''];
     var out = '<div class="donep' + (bad ? ' bad' : '') + '"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true">' + (bad ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</svg></span>' +
       '<p class="h1">' + (bad ? 'Yard ' + j.idx + ': Not done' : 'Yard ' + j.idx + ' done') + '</p><p class="dp">' + h(j.address) + '</p><ul>' + rec.filter(Boolean).map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
+    // Not marked yet: the last chance to say so before he drives off.
+    out += cashBox(stops.filter(function (x) { return String(x.id) === String(j.id); })[0]);
     if (next) {
       var c = next.customer, told = (route().told || {})[next.id];
       out += '<p class="lead">Next yard</p><div class="ycard" style="margin-top:0"><div class="yhead"><span>Yard ' + (stops.indexOf(next) + 1) + ' of ' + stops.length + '</span></div><p class="addr sm" style="margin-top:6px">' + h(c.address) + '</p><p class="who">' + h(c.name) + '<span> · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</span></p>' +
@@ -1227,6 +1309,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       (s.customer.gate_code ? '<p style="font-size:17px;margin:6px 0 0">Gate code <b class="mono" style="font-size:20px">' + h(s.customer.gate_code) + '</b></p>' : '') +
       '<div class="lbl" style="margin-top:14px">Yard notes, team only</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (String(s.customer.office_notes || '').trim() ? h(String(s.customer.office_notes).trim()) : '<span style="color:var(--mute)">No yard notes yet.</span>') + '</p>' +
       '<div class="lbl">Your note for the office, today only</div><p style="font-size:16px;line-height:1.45;margin:4px 0 14px;white-space:pre-wrap">' + (s.note ? h(s.note) : '<span style="color:var(--mute)">No note yet.</span>') + '</p>' +
+      cashBox(s) + (cashDue(s.customer).length ? '<div style="height:8px"></div>' : '') +
       (canNext ? '<button class="btn" id="yg">Do this yard next</button><div style="height:8px"></div>' : '') +
       (s.status === 'cant' ? '<button class="btn" id="yr">Go back and do this yard</button><div style="height:8px"></div>' : '') +
       '<button class="btn ghost" id="yy">' + (String(s.customer.office_notes || '').trim() ? 'Change yard notes' : 'Add a yard note') + '</button>' +
@@ -1238,6 +1321,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     el.querySelector('#yx').onclick = function () { el.remove(); };
     el.querySelector('#yn').onclick = function () { el.remove(); noteForm(s); };
     el.querySelector('#yy').onclick = function () { el.remove(); yardNoteForm(s); };
+    el.querySelectorAll('[data-cash]').forEach(function (b) { b.onclick = function () { el.remove(); cashYard(s.id, Number(b.dataset.id) || b.dataset.id, b.dataset.cash === 'undo'); }; });
     var yr = el.querySelector('#yr'); if (yr) yr.onclick = function () { el.remove(); yardBack(s.id); };
     var yg = el.querySelector('#yg'); if (yg) yg.onclick = function () { el.remove(); orderNext(s); };
     var ym = el.querySelector('#ym'); if (ym) ym.onclick = function () { el.remove(); routeMoveDay(s); };
@@ -1472,7 +1556,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     });
   }
   function bindRoute() {
-    bindSend(app, true, refreshRoute);
+    bindSend(app, true, refreshRoute); bindCash();
     var dd = S.data.today || {};
     if (dd.mapsKey) keepMap('rtmap', (dd.stops || []).map(function (x) { return x.id; }).join(','), function (el) { routeMap(dd, el); });
     if (document.getElementById('rtmi')) driveNums();
@@ -1617,6 +1701,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       }).join('') + '</div></div>' +
       '<div class="stats"><div class="stat"><span class="lbl">Yards</span><b>' + all.length + '</b></div><div class="stat"><span class="lbl">Done</span><b>' + all.filter(function (s) { return s.status === 'done'; }).length + '</b></div>' +
       '<div class="stat"><span class="lbl">Problems</span><b' + (issues ? ' style="color:var(--bad)"' : '') + '>' + issues + '</b></div><div class="stat go" data-tab="texts"><span class="lbl">Texts waiting</span><b' + (d.queuedTexts ? ' style="color:var(--acc2)"' : '') + '>' + d.queuedTexts + '</b></div></div>';
+    out += cashPanel(d);
     if (d.needDay.length) {
       out += '<div class="panel"><h3>Needs a day and time <span class="tag warn">' + d.needDay.length + '</span></h3><p class="hint">Booked, but not on a route yet. Preplan picks the day, the driving order and a time for you. Nobody is told until you confirm.</p>' +
         '<div style="max-width:320px;margin:6px 0 4px"><button class="btn" data-preopen="1">Preplan my days</button></div><ul class="list">' +
@@ -2072,6 +2157,13 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       (S.role === 'owner' ? '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:12px 0 0">' + (l.on ? 'Days 3, 7 and 14 run on their own each evening.' : l.testedAt ? 'You got the test emails on ' + h(new Date(l.testedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '. Turn it on when they look right.' : 'Send the emails to yourself first. Then you can turn it on.') + '</p>' +
         '<div class="grid2" style="margin-top:10px"><button class="btn' + (l.on || l.testedAt ? ' ghost' : '') + '" data-o="latetest">Send the emails to me</button>' + (l.on ? '<button class="btn ghost" data-o="lateoff">Turn it off</button>' : l.testedAt ? '<button class="btn" data-o="lateon">Turn it on</button>' : '') + '</div>' : '') + '</div>';
   }
+  function cashBlock(x, block) {
+    if (!x || !(x.customers.length || x.list.length)) return '';
+    var due = x.list.filter(function (k) { return k.status === 'due'; }), n = x.customers.length;
+    return block('Cash to collect', money(due.reduce(function (t, k) { return t + k.cents; }, 0)),
+      n + (n === 1 ? ' customer pays' : ' customers pay') + ' cash. In the last 7 days of each month the app reminds you here, on the Schedule and at the yard.' + (due.length || !x.next ? '' : ' Next time: ' + h(dayLabel(x.next)) + '.'),
+      x.list.length ? cashRows(x.list, true) : '<ul class="list">' + x.customers.map(function (c) { return '<li style="grid-template-columns:1fr auto"><div class="a">' + h(c.name || 'No name') + '</div><div class="r mono" style="font-size:15.5px">' + money(c.monthly) + ' a month</div></li>'; }).join('') + '</ul>');
+  }
   function officeMoney(m) {
     var out = phead('Money', 'What comes in each month, and who needs a call.');
     if (!m) return out + '<p class="empty">Loading…</p>';
@@ -2083,6 +2175,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
       block('Not billed yet', money(m.freeMonth.monthly), f ? ppl(f) + ' waiting on the first bill. This is what they pay each month once it starts.' : 'Nobody is waiting on a first bill.', names(m.freeMonth.list, true)) +
       block('Card did not go through', String(pd), pd ? 'Call them. Stripe keeps trying the card on its own. They are off new routes until it goes through.' : 'No card problems.', names(m.pastDue, false), pd > 0) +
       block('Started sign up, did not finish', String(m.started), m.started ? 'They typed their name and stopped at the card step. Nothing was charged. A call can save the sale.' : 'Nobody is stuck at the card step.', names(m.startedList, false)) +
+      cashBlock(m.cash, block) +
       (m.paused ? block('Paused', String(m.paused), 'No bill goes out while a customer is paused.') : '') +
       '</div>' + (m.late ? lateBlock(m.late) : '') + '<p style="color:var(--mute);font-size:15.5px;margin-top:18px;max-width:640px">These numbers come from the customer list, which Stripe keeps up to date. Stripe is the record for every charge.</p>';
     return out;
@@ -2350,7 +2443,7 @@ body.sun .rscreen>.rbody{flex:1 0 auto}
     app.querySelectorAll('[data-once]').forEach(function (b) { b.onclick = function () { onceAct(b.dataset.once, b.dataset.id); }; });
     app.querySelectorAll('[data-reached]').forEach(function (b) { b.onclick = async function () { b.disabled = true; try { S.data.leads = await api('POST', '/api/office/lead', { id: b.dataset.reached, status: 'contacted' }); toast('Marked contacted'); render(); } catch (e) { b.disabled = false; toast(e.message); } }; });
     app.querySelectorAll('[data-leadnote]').forEach(function (b) { b.onclick = async function () { var l = S.data.leads.leads.filter(function (x) { return String(x.id) === b.dataset.leadnote; })[0]; sheetForm('Note', [{ id: 'n', label: 'Note', value: (l && l.notes) || '', area: true }], 'Save', async function (v) { try { S.data.leads = await api('POST', '/api/office/lead', { id: b.dataset.leadnote, notes: v.n }); render(); } catch (e) { toast(e.message); } }); }; });
-    bindSend(app, false, loadTab);
+    bindSend(app, false, loadTab); bindCash();
     app.querySelectorAll('[data-text]').forEach(function (b) { b.onclick = async function () { try { await api('POST', '/api/office/text', { id: b.dataset.text, status: b.dataset.st }); loadTab(); } catch (e) { toast(e.message); } }; });
     app.querySelectorAll('[data-tnow]').forEach(function (b) { b.onclick = function () { sure('Send this text now?', 'It goes to ' + b.dataset.who + ' right away.', 'Send now', async function () { try { await api('POST', '/api/office/text/send', { id: b.dataset.tnow }); toast('Sent'); loadTab(); } catch (e) { toast(e.message); loadTab(); } }); }; });
     app.querySelectorAll('[data-role]').forEach(function (s) { s.onchange = async function () { try { S.data.team = await api('POST', '/api/office/team', { id: s.dataset.role, role: s.value }); toast('Saved'); render(); } catch (e) { toast(e.message); loadTab(); } }; });
