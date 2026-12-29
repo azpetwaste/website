@@ -145,7 +145,7 @@ The old sample 4 ("Guests coming over? ... from $99") was a deals text. With no 
 The step by step, with Joe's test on himself, is `docs/TEST_AUTO_TEXTS.md`. In short:
 1. Run `supabase/patch-2026-11-21.sql` in the Supabase SQL Editor. It only adds columns (the text log, STOP, and the visit times).
 2. Cloudflare Pages, Production: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (the account's main Auth Token, because Twilio signs its calls to us with it), `TWILIO_MESSAGING_SERVICE_SID`, and `SMS_TEST_ALLOWLIST` with Joe's mobile number while he tests. `CRON_SECRET` (16 or more characters) for the evening run.
-3. GitHub, repo Settings, Secrets and variables, Actions: `CRON_SECRET`, the same value. The workflow "Night before texts" calls the site at 5:30 PM and 6:30 PM Arizona time.
+3. GitHub, repo Settings, Secrets and variables, Actions: `CRON_SECRET`, the same value. It is only for starting the workflow "Night before texts" by hand. The Cloudflare Worker `apw-cron` calls the site at 5:30 PM and 6:30 PM Arizona time, with the same `CRON_SECRET`.
 4. Twilio Console, the Messaging Service, Integration, Incoming Messages: "Send a webhook" to `https://arizonapetwaste.com/api/twilio/inbound`. Leave Twilio's own opt out handling on. Delivery news needs no setting: every text carries its own status address (`/api/twilio/status`).
 5. `/api/health` reads `"texts":true`. `"textsTest":true` means test mode is on.
 6. To go live for every customer, delete `SMS_TEST_ALLOWLIST` and redeploy. To stop all automatic texts, delete `TWILIO_MESSAGING_SERVICE_SID` and redeploy.

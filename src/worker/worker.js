@@ -5940,7 +5940,7 @@ const NIGHT_BATCH = 10;
 // What the evening run keeps back for the end of a call: two looks for the texts that wait and three small cleanups.
 const NIGHT_TAIL = 5;
 // The evening run starts at 5:30 PM Arizona time. A plan confirmed after that for tomorrow sends its own reminders.
-// NIGHT_RUN_AT (optional, "17:30") moves that, if the evening run in .github/workflows/night-before.yml is ever moved.
+// NIGHT_RUN_AT (optional, "17:30") moves that, if the evening run in workers/apw-cron.js is ever moved.
 const nightRunMin = (env) => (isTime(env && env.NIGHT_RUN_AT) ? toMin(env.NIGHT_RUN_AT) : 17 * 60 + 30);
 // The night before email (Joe, Nov 22, 2026: "The customers for the following day need to get an email and a text
 // message at nightfall saying, 'Hey, we'll be there in the morning.'"). The same words as the text. One for each visit,

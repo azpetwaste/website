@@ -1,36 +1,46 @@
-# The Cloudflare Worker apw-cron does the evening run at 5:30 PM and 6:30 PM Arizona, and the morning flush at
-# 8:05 AM Arizona. This workflow is the backup: GitHub calls the same two addresses with CRON_SECRET. A visit only
-# ever gets one night before text, and a queued text is claimed before Twilio is called, so a second caller is safe.
+# Run by hand only: Actions, Night before texts, Run workflow, then pick evening or morning.
+# The clock is the Cloudflare Worker apw-cron (workers/apw-cron.js): 5:30 PM and 6:30 PM Arizona for the evening run,
+# 8:05 AM Arizona for texts that waited overnight and for an evening run that never finished.
+# Do not put a schedule back here. GitHub starts scheduled jobs late: on December 29, 2026 the evening job started at
+# 12:33 AM Arizona. By then "tomorrow" is one day further on, so it would have emailed Wednesday's customers in the
+# middle of the night. The site turned it away only because the CRON_SECRET here is not the one in Cloudflare.
+# A visit only ever gets one night before text, so a run by hand after the Worker has run sends nothing twice.
 # It needs one secret in this repo (Settings, Secrets and variables, Actions): CRON_SECRET, the same value as
 # CRON_SECRET in Cloudflare Pages. With no secret it does nothing.
 name: Night before texts
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 0 * * *'
-    - cron: '30 1 * * *'
-    - cron: '5 15 * * *'
+    inputs:
+      run:
+        description: evening = tell tomorrow's customers. morning = send texts that waited overnight.
+        type: choice
+        options: [evening, morning]
+        default: evening
 permissions: {}
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Ask the site to send tomorrow's texts, or to flush texts that waited overnight
+      - name: Ask the site to send tomorrow's texts, or the texts that waited overnight
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          RUN: ${{ inputs.run }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set for this repo. Nothing was sent."; exit 0; fi
-          hour=$(date -u +%H)
-          if [ "$hour" = "15" ]; then
+          if [ "$RUN" = "morning" ]; then
             url=https://arizonapetwaste.com/api/office/sms-flush
           else
+            if [ "$(TZ=America/Phoenix date +%H)" -lt 12 ]; then
+              echo "It is morning in Arizona, so an evening run would tell the wrong day's customers. Nothing was sent. Pick morning."; exit 1
+            fi
             url=https://arizonapetwaste.com/api/office/night-before
           fi
           for i in $(seq 1 30); do
             out=$(curl -sS -m 90 -X POST "$url" -H "x-cron-secret: $CRON_SECRET" -H 'content-type: application/json' -d '{}' -w '\n%{http_code}')
             code=$(echo "$out" | tail -n1); body=$(echo "$out" | sed '$d')
             echo "call $i: $code $body"
+            if [ "$code" = "401" ]; then echo "The CRON_SECRET in this repo is not the same as the one in Cloudflare Pages. Nothing was sent."; exit 1; fi
             if [ "$code" != "200" ]; then echo "The site did not answer 200."; exit 1; fi
             left=$(echo "$body" | sed -n 's/.*"left":\([0-9]*\).*/\1/p' | tail -n1)
             if [ -z "$left" ] || [ "$left" = "0" ]; then exit 0; fi
