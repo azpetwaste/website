@@ -42,6 +42,8 @@ def fresh():
     W['stops'] = [{'id': i + 1, 'position': i + 1, 'status': 'scheduled', 'code': 'AAAAA%d' % i, 'photo_path': None, 'no_photo': False, 'note': None,
                    'customer': {'id': 'c%d' % i, 'name': 'Test Yard %d' % (i + 1), 'phone': '6235550100', 'address': '%d W Main St' % (100 + i), 'zip': '85326',
                                 'dogs': 2, 'gate_code': '1234', 'lat': None, 'lng': None, 'texts_visit': True, 'skip_spray': False}} for i in range(3)]
+    # Yard 3 pays cash and this month is due (Joe, Dec 28, 2026).
+    W['stops'][2]['customer']['cash'] = [{'id': 9, 'label': 'January', 'cents': 8900, 'status': 'due', 'late': False, 'at': None, 'by': None, 'mine': False}]
     W['route'] = {'id': 1, 'status': 'planned', 'day': DAY}
     W['got'] = []
 
@@ -95,6 +97,9 @@ def answer(route):
             st['note'] = b.get('note') or None
         elif kind == 'yardnote':
             st['customer']['office_notes'] = b.get('note') or None
+        elif kind == 'cash':
+            k = next(x for x in st['customer']['cash'] if x['id'] == b.get('cashId'))
+            k.update({'status': 'due', 'at': None, 'by': None, 'mine': False} if b.get('undo') else {'status': 'paid', 'at': b.get('at') or '2027-01-26T18:00:00Z', 'by': 'Juan', 'mine': True})
         return j(200, today())
     return route.continue_()
 
@@ -222,6 +227,17 @@ try:
         page.wait_for_selector('[data-ck="scoop"]')
         for k in ['scoop', 'spray', 'latch']:
             page.click('[data-ck="%s"]' % k)
+        # The cash button at the yard, still with no signal.
+        ok('the yard of a cash customer says what to collect', 'Collect $89 cash' in page.inner_text('.cash') and 'January' in page.inner_text('.cash'), page.inner_text('.cash'))
+        page.click('[data-cash="got"]')
+        page.wait_for_selector('[data-cash="undo"]')
+        ok('Got the cash with no signal: saved on the phone, the screen says it is collected', 'Got $89 cash for January' in page.inner_text('#app') and '2 taps saved' in strip(page), strip(page))
+        ok('the boxes he ticked before it stay ticked', page.query_selector('[data-a="tophoto"]') is not None)
+        page.click('[data-cash="undo"]')
+        page.wait_for_selector('[data-cash="got"]')
+        page.click('[data-cash="got"]')
+        page.wait_for_selector('[data-cash="undo"]')
+        ok('the server got none of it yet', not [g for g in W['got'] if g['kind'] == 'cash'])
         page.click('[data-a="tophoto"]')
         page.wait_for_selector('[data-a="photo"]')
         photo(page)
@@ -233,6 +249,8 @@ try:
         page.click('[data-ob="see"]')
         page.wait_for_selector('.sheet img.shot')
         ok('See photo shows the picture and a way to save it', page.query_selector('.sheet a[download]') is not None)
+        cash = [g for g in W['got'] if g['kind'] == 'cash']
+        ok('signal back sends the cash taps in order, each with its own time, and the last one counts', len(cash) == 3 and all(g['at'] for g in cash) and W['stops'][2]['customer']['cash'][0]['status'] == 'paid', cash)
         left = page.evaluate("""() => new Promise(ok => { const q = indexedDB.open('apw_crew'); q.onsuccess = () => { const g = q.result.transaction('outbox').objectStore('outbox').getAll(); g.onsuccess = () => ok(g.result.map(x => x.kind + (x.stuck ? ' stuck' : ''))); }; })""")
         ok('the photo is still on the phone; the done tap the server refused after it is not', left == ['photo stuck'], left)
         ok('no crash and no security rule broken', not problems, problems[:3])
