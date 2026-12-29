@@ -205,3 +205,10 @@ Joe: "remind us for cash payment, end of the month please", "in the app", "leave
 - **Server:** `/api/crew/cash` and `/api/office/cash` are new. `/api/crew/today`, `/api/office/day` and `/api/office/money` carry the cash list (one more request a call, up to five in the last 7 days of the month, and the rows wait for the next call when the server is close to its 50). The morning `sms-flush` writes the month's rows too, so it does not wait for someone to open the app.
 - **For the website:** a customer who pays cash is `active` with a plan, dogs and no `stripe_subscription_id`. If you ever make another kind of row that looks like that, it gets a cash reminder. Nothing is sent to the customer, and `/api/me` and the truck link say nothing about it.
 - Training video and training page rebuilt.
+
+## Dec 29, 2026: the GitHub backup for the night before texts has no clock any more (Field App, branch `claude/project-thread-4nyp0g`; not live until Joe says so)
+Joe got a GitHub email that "Night before texts" failed. No customer missed a text: the Cloudflare Worker `apw-cron` had sent all 8 at 5:30 PM. The failed run was the backup in `.github/workflows/night-before.yml`, which got its schedule back on Dec 28 (PR 44).
+- GitHub started it at 12:33 AM Arizona, about six hours late, and the site answered 401: the `CRON_SECRET` in the repo's Actions secrets is not the one in Cloudflare Pages.
+- With the right secret that late run would have told Wednesday's customers "we will be there tomorrow" by email in the middle of the night. So the schedule is off again and the workflow is for a run by hand (evening or morning). An evening run before noon Arizona stops with nothing sent.
+- **Still open, only for a run by hand:** Atlas puts the Cloudflare `CRON_SECRET` value in the repo's Actions secrets.
+- No database, server, crew screen or customer text change (one comment in `worker.js`), so the training video was not rebuilt.
