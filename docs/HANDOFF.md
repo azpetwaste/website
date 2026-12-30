@@ -239,3 +239,11 @@ Joe: "Whenever someone signs up, we need to put them in the app so Juan can sche
 - **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan.
 - **For the website:** nothing on Book now, My Yard or Stripe changed, and no customer text or email changed. The emails to the office about a one time cleanup now say to open the Schedule, not Leads. If you add a new way to sign up, make sure the row ends up as trialing, active, checkout or a `once_jobs` row, or it will not be in this list.
 - No database change. Training video and training page rebuilt.
+
+## Dec 30, 2026: Field App audit (Field App and server, branch `claude/project-thread-lra0pd`; not live until Joe says so)
+Joe: "I want a full check of this whole fucking app." The list is at the bottom of `docs/FIELD_APP.md`. It also carries the Dec 21 audit (PR 40), which never went live. **No database change.**
+- **Server, crew:** `/api/crew/today` also sends `from` (first promised minute of each stop) and reads side by side. `/api/crew/onway` takes `there: true`.
+- **Server, texts:** a "Yes" from someone whose texts are on is saved as a reply. A held night before text gets today's date before it goes, or is dropped when the visit is off. The "Texts stopped" email says the word they wrote.
+- **Server, office:** `/api/office/text` takes `answered`, `/api/office/texts` sends `sent_by`, `/api/office/customer` sends `arrived_at` on visits, `/api/office/day?build=1` sends `newLeads` and `nightLate`.
+- **Truck link:** `/api/track` sends `movedTo` for a visit that moved to another day, and `noSpray`.
+- New test `build/return.test.py`, in the GitHub checks. Training video and page rebuilt.

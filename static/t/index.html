@@ -166,6 +166,8 @@ figcaption{font-size:15px;font-weight:600;color:#0E1430;padding:10px 4px 12px;li
         steps(3) + '<p class="sub">Missed a pile? Text us and we come back within 24 hours.</p>' + foot('See every visit in My Yard');
     } else if (d.status === 'cant') {
       v.innerHTML = top() + '<h1>We could not do your yard today.</h1><p class="sub">The reason: ' + h(d.reason) + '. Text us and we will set a time.</p>' + foot();
+    } else if (d.movedTo) {
+      v.innerHTML = top() + '<h1>Your visit moved to ' + h(d.movedTo) + '.</h1><p class="sub">You get a new link for that day. Questions? Text us.</p>' + foot();
     } else {
       v.innerHTML = top() + '<h1>No visit today.</h1><p class="sub">This visit was skipped. Questions? Text us.</p>' + foot();
     }

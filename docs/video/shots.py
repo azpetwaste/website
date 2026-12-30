@@ -145,6 +145,11 @@ async def main():
         await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
+        # 24 too early for the time we promised: call first (audit, Dec 30, 2026)
+        pg = await page(ctx, '/crew/?demo&as=crew&early')
+        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent(); await top()
+        await shot(24, 300, ring='#early')
+        await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
         pg = await page(ctx, '/crew/?demo&as=crew&nosignal=99')
         await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()

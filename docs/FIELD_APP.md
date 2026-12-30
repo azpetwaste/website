@@ -296,7 +296,7 @@ Joe: "Let them be able to book with a card on file moving forward for one-time c
 - `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
 - **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".
 
-## Dec 21, 2026: the full audit (pull request, not live until Joe says)
+## Dec 21, 2026: the full audit (never went live on its own; it ships with the Dec 30 audit below)
 Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, easy, to the point, and super understandable. If there's anything wrong, let's think about fixing it. Simplicity is everything when it comes to this business." Every screen was opened at 12 phone, tablet and computer sizes before and after. The rules it left are in `.claude/rules/field-app.md`.
 - **Was broken, fixed.** The yard opened half way down after I'm here (it opens at its top now, `act`). The done text for a visit with no gate photo said "See your latched gate" (it says "See your visit"). The truck link told a no spray customer that we spray. "1 dogs". "1 days ago" in the card emails. The night before button sent texts with no question first. A change on the customer card was lost without a word when Back was tapped.
 - **Scooper.** Call is on the yard and on Can't do. Gate code first, then Do not spray, the gate note and the yard notes. "Next yard", not "Next house".
@@ -317,3 +317,20 @@ Joe: "Whenever someone signs up, we need to put them in the app so Juan can sche
 - **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
 - **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
 - **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
+
+## Dec 30, 2026: the second full audit (pull request, not live until Joe says)
+Joe: "I want a full check of this whole fucking app. Whatever you think is broken or could be fixed or could be easier, I want an in-depth audit." And: "Juan's saying the tracking app feels a little buggy." Checked: every screen in the demo at iPhone and Android size, the live records and server logs (read only), and the server code for the crew, the texts, the route day and the truck link. This branch carries the Dec 21 audit too.
+- **The screen that jumped.** Back from Google Maps at the yard, the app asked for the route and marked the arrival at the same moment. The older answer could land last and put the Drive screen back, up to four times. Every ask now has a number (`askStart`, `askShow`): an older answer is dropped. On Dec 29 one yard was marked arrived 4 times in 4 seconds.
+- **A tap the server refuses** shows the route as it is now, so he is not stuck on an old screen.
+- **Sign in pass.** Renewed 10 minutes early, once for all asks, and never in front of Navigate (`token(keep)`).
+- **Navigate with no signal.** If the tap only gets out when he is at the gate, it says `there: true` and no "on our way" text goes. The tap is kept until it went out, even if the phone closes the app (`navCheck`).
+- **You are early.** `/api/crew/today` sends `from`, the first promised minute of each yard. More than 30 minutes before it, the Drive screen says so before he drives (`tooEarly`). From Dec 8 to 30, 7 of 9 afternoon visits came before 1 PM.
+- **Location is off** shows as a red line on the route (`gpsBar`). Before, nothing said why the customer saw no truck.
+- **Texts.** "Yes" from a customer whose texts are on was read as START and thrown away: it is a reply now. "Cancel" turns texts off as before, and the office email says what they wrote and to call them. A night before text held past 7 PM went out in the morning still saying "tomorrow": it gets the date (`nightFresh`), and one for a skipped visit is dropped.
+- **Truck link.** A visit moved to another day says "Your visit moved to Friday", not "skipped" (`movedTo`).
+- **Skip this visit** says the customer is not told, so call or text them.
+- **For the redesign.** `/api/office/text` takes `answered` on a reply, the texts log sends `sent_by`, and the customer card sends `arrived_at` on each visit.
+- **Faster.** The route answer reads side by side.
+- **Not fixable in a web page.** The truck does not move on the customer's map while Google Maps is on the scooper's screen, because the phone stops a web page in the background. The link shows a held arrival time then. The cure is a real phone app or a small tracking app next to it (Joe, Dec 11: not yet).
+- **Tests.** `build/return.test.py` (new, in the checks): back from the map, a refused tap, the sign in pass, a late Navigate, location off, too early.
+- **Training.** The page and the video have the new lines. `/crew/?demo&early` shows the early line.

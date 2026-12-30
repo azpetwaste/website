@@ -3750,7 +3750,7 @@ async function twilioInbound(request, env, ctx) {
   const from = digits(f.get('From')), text = clean(f.get('Body'), 1000), sid = clean(f.get('MessageSid') || f.get('SmsSid'), 64);
   if (from.length !== 10) return TWIML();
   const word = text.toUpperCase().replace(/[^A-Z]/g, ''), opt = String(f.get('OptOutType') || '').toUpperCase();
-  const kind = opt === 'STOP' || STOP_WORDS.includes(word) ? 'stop' : opt === 'START' || START_WORDS.includes(word) ? 'start' : opt === 'HELP' || HELP_WORDS.includes(word) ? 'help' : 'reply';
+  let kind = opt === 'STOP' || STOP_WORDS.includes(word) ? 'stop' : opt === 'START' || START_WORDS.includes(word) ? 'start' : opt === 'HELP' || HELP_WORDS.includes(word) ? 'help' : 'reply';
   const who = await db(env, 'GET', 'customers?phone=eq.' + enc(from) + '&select=id,name,email,status&order=created_at.desc&limit=5').catch(() => []);
   const c = who.find((x) => PAYING.includes(x.status) || x.status === 'paused') || who[0] || null;
   const name = c ? c.name : 'A number we do not know', pretty = '(' + from.slice(0, 3) + ') ' + from.slice(3, 6) + '-' + from.slice(6);
@@ -3759,15 +3759,17 @@ async function twilioInbound(request, env, ctx) {
   if (kind === 'stop') {
     await textsOff(env, from);
     await db(env, 'POST', 'consent_log', [{ user_id: c ? c.id : null, email: c ? c.email : null, phone: from, kind: 'visit', granted: false, text_shown: 'Replied ' + (word || 'STOP') + ' by text', page: 'sms' }], 'return=minimal').catch(() => {});
-    ctx.waitUntil(mail(env, owner(env), 'Texts stopped: ' + name, name + ' replied STOP. Visit texts are off for ' + pretty + '.\n\nTheir gate photo now goes by email. They can turn texts back on by texting START to our number.'));
+    // CANCEL turns texts off like STOP does, and it can also mean "cancel my service" (audit, Dec 30, 2026): say what they wrote.
+    ctx.waitUntil(mail(env, owner(env), 'Texts stopped: ' + name, name + ' replied ' + (STOP_WORDS.includes(word) ? word : 'STOP') + '. Visit texts are off for ' + pretty + '.\n\n' + (word === 'CANCEL' ? 'They may want to cancel their service too. Nothing was canceled. Call them and ask.\n\n' : '') + 'Their gate photo now goes by email. They can turn texts back on by texting START to our number.'));
   } else if (kind === 'start') {
     let back = [];
     try { back = await db(env, 'PATCH', 'customers?phone=eq.' + enc(from) + '&texts_stopped_at=not.is.null', { texts_visit: true, texts_stopped_at: null, updated_at: new Date().toISOString() }, 'return=representation') || []; } catch (e) { back = []; }
     if (back.length) {
       await db(env, 'POST', 'consent_log', [{ user_id: back[0].id, email: back[0].email, phone: from, kind: 'visit', granted: true, text_shown: 'Replied ' + (word || 'START') + ' by text', page: 'sms' }], 'return=minimal').catch(() => {});
       ctx.waitUntil(mail(env, owner(env), 'Texts back on: ' + name, name + ' replied START. Visit texts are on again for ' + pretty + '.'));
-    }
-  } else if (kind === 'reply' && text) {
+    } else if (word === 'YES') kind = 'reply'; // their texts were never off: "Yes" is an answer to a person (audit, Dec 30, 2026)
+  }
+  if (kind === 'reply' && text) {
     // Twilio sends a call again when it gets no answer. One reply is saved and emailed once.
     const had = sid ? await db(env, 'GET', 'messages?provider_id=eq.' + enc(sid) + '&select=id').catch(() => []) : [];
     if (!had.length) {
@@ -4084,22 +4086,23 @@ async function crewToday(s, env) {
   if (!r || r.status === 'planned') { try { await planDay(env, day); r = await myRoute(s, env); } catch (e) { console.error('auto plan', e); } }
   if (!r) return ok({ day, dayName: DAYS[weekday(day)], route: null, stops: [], texts: [], me: { name: s.name, role: s.role } });
   const stops = await db(env, 'GET', 'stops?route_id=eq.' + r.id + '&select=' + CREW_STOP + '&order=position,id');
-  await firstVisitNotes(env, stops, day);
+  // The reads below do not need each other, so they go side by side: every tap waits for this answer (Dec 30, 2026).
+  const cids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))], pinAt = {}, ids = stops.map((x) => x.id);
   // Where each Directions button drives to. With no patch, or if this read fails, every house gets its full address.
-  const cids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))], pinAt = {};
-  try { for (let i = 0; i < cids.length; i += 100) for (const c of await db(env, 'GET', 'customers?id=in.(' + cids.slice(i, i + 100).join(',') + ')&select=id,pin_at')) pinAt[c.id] = c.pin_at; } catch (e) { }
+  const pins = async () => { try { for (let i = 0; i < cids.length; i += 100) for (const c of await db(env, 'GET', 'customers?id=in.(' + cids.slice(i, i + 100).join(',') + ')&select=id,pin_at')) pinAt[c.id] = c.pin_at; } catch (e) { } };
+  // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
+  const byHand = async () => { try { return (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { return false; } };
+  const [stampOf, texts, times, hand] = await Promise.all([
+    notesStamps(env, cids),
+    ids.length ? db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [],
+    timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({})),
+    byHand(), pins(), firstVisitNotes(env, stops, day)
+  ]);
   for (const x of stops) if (x.customer) x.customer.nav_to = navTo(x.customer, pinAt[x.customer.id]);
-  const stampOf = await notesStamps(env, cids);
   for (const x of stops) if (x.customer && stampOf[x.customer.id]) { x.customer.notes_at = stampOf[x.customer.id].at; x.customer.notes_by = stampOf[x.customer.id].by; }
-  const ids = stops.map((x) => x.id);
-  const texts = ids.length ? await db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [];
-  const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const told = toldOf(times);
   // The yard that waits for its tap ("Start next house"): the next one, when the route is live and no yard is open.
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
-  // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
-  let hand = false;
-  try { hand = (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { }
   return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, from: fromOf(times), tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 /* ---------- the day's drive for the scooper's map (Joe, Dec 1, 2026: "upgrade the map") ----------
@@ -6062,6 +6065,18 @@ async function nightMissed(env) {
     return !ran || ran < due;
   } catch (e) { return true; }
 }
+// A night before text that was held overnight says "tomorrow", and by the morning that is today. Before it goes, it gets the
+// words for the visit as it is now. One for a visit that is over, skipped or moved is dropped.
+async function nightFresh(env, wait) {
+  const ids = [...new Set(wait.filter((m) => m.kind === 'night_before' && m.stop_id).map((m) => m.stop_id))];
+  if (!ids.length) return wait;
+  const live = (await db(env, 'GET', 'stops?id=in.(' + ids.join(',') + ')&status=eq.scheduled&day=gte.' + azToday() + '&select=id,day,code,customer_id')) || [];
+  const off = ids.filter((id) => !live.some((st) => st.id === id));
+  if (off.length) await db(env, 'PATCH', 'messages?kind=eq.night_before&status=eq.queued&stop_id=in.(' + off.join(',') + ')', { status: 'skipped', sent_at: new Date().toISOString() }, 'return=minimal');
+  await nightFix(env, live);
+  const now = Object.fromEntries((await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.sms&status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=*') || []).map((m) => [m.id, m]));
+  return wait.filter((m) => m.kind !== 'night_before' || !m.stop_id || now[m.id]).map((m) => now[m.id] || m);
+}
 // Send every visit text that is still queued, once the text hours are open. A row is claimed before Twilio is
 // called, so a second flush cannot send it twice. The card problem text stays for the office to send by hand.
 async function flushHeldSms(env) {
@@ -6071,6 +6086,7 @@ async function flushHeldSms(env) {
   try {
     wait = (await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(' + AUTO_KINDS.join(',') + ')&select=*&order=id&limit=200') || [])
       .filter((m) => smsMay(env, m.to_addr));
+    wait = await nightFresh(env, wait);
   } catch (e) { return none; }
   const batch = Math.min(40, Math.max(1, parseInt(env.SMS_BATCH, 10) || NIGHT_BATCH));
   let sent = 0, done = 0;
@@ -6253,7 +6269,7 @@ async function etaFromTap(env, st, home) {
 async function track(raw, env) {
   const code = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
   if (code.length !== 6) return fail(404, 'This link is not active.');
-  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
+  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,note,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
     'customer:customers(lat,lng,skip_spray),route:routes(status,started_at,staff:staff(name))'))[0];
   if (!st) return fail(404, 'This link is not active.');
   const now = Date.now(), today = azToday();
@@ -6315,6 +6331,8 @@ async function track(raw, env) {
   // A customer who asked for no spray is not told we spray.
   if (st.status === 'here') { out.arrivedAt = st.arrived_at; if (st.customer && st.customer.skip_spray) out.noSpray = true; }
   if (st.status === 'done') { out.doneAt = st.done_at; out.photo = await photoUrl(env, st.photo_path); out.noPhoto = !!st.no_photo; const w = photoWhen(st.photo_path); if (w) { out.photoAt = w.at; out.timeTyped = w.manual; } }
+  // Moved to another day (officeMoveDay writes this note itself): the link says so and not "skipped". Only the day is sent, never a note a person wrote.
+  if (st.status === 'skipped') { const mv = /^Moved to ([A-Z][a-z]+day)$/.exec(st.note || ''); if (mv) out.movedTo = mv[1]; }
   if (st.status === 'cant') { out.reason = REASONS[st.reason] || REASONS.other; out.doneAt = st.done_at; }
   return ok(out);
 }

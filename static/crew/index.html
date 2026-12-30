@@ -466,7 +466,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
 .clist{list-style:none;margin:4px 0 0;padding:0}.clist li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1.5px solid var(--line);font-size:16px}.clist b{display:block;font-size:16.5px}.clist span{font-size:15px;color:var(--mute)}.clist li>div>span{display:block}.clist p{margin:4px 0 0;font-size:15.5px;line-height:1.45;overflow-wrap:anywhere}.clist .them b{color:var(--acc2)}.clist .link{min-height:44px;padding:4px 0}
 .ccard .mlist{margin-top:6px}
 /* The route. */
-.yhead{margin-top:16px}.ck3{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.yhead{margin-top:16px}.yhead .tl b{color:var(--ink);font-weight:800}.ck3{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .ck3 .check{flex-direction:column;justify-content:center;gap:10px;min-height:112px;margin:0;padding:12px 4px;text-align:center;font-size:17px;line-height:1.15}
 .ck3 .check i{width:38px;height:38px;flex:0 0 38px;border-radius:50%;font-size:20px}
 .gline{display:flex;align-items:baseline;gap:10px;margin:12px 0 0;font-size:17px;font-weight:600;color:var(--mute)}.gline b{font-size:34px;line-height:1;letter-spacing:.05em;color:var(--ink)}
@@ -958,7 +958,9 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
     return view;
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
-  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
+  // /crew/?demo&early shows the "You are early" line, for the training video.
+  function demoEarly(t) { var st = /[?&]early/.test(location.search) && mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (st) { t.times[st.id] = '13:00'; t.told[st.id] = '1 PM to 4 PM'; t.from = {}; t.from[st.id] = 2880; } return t; }
+  function demoToday() { return demoEarly({ mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }); }
   // Three old visits for a house that has a day, so the customer page has something to show.
   function demoPast(c) {
     if (c.service_day == null || c.status === 'checkout' || c.status === 'canceled') return [];
@@ -1335,7 +1337,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
     var say = tap ? (timed && c.texts_visit ? 'This texts ' + nm + ' that you are on the way.' : nm + ' gets no text: ' + (timed ? 'texts are off for them.' : 'the office has not set a time.'))
       : held ? 'The text did not go out. Tap Send text at the top.' : timed && c.texts_visit ? 'We texted ' + nm + '. They can see your truck.' : nm + ' can see your truck.';
     var map = '<a class="btn" href="' + h(maps(c)) + '" target="_blank" rel="noopener" data-nav="' + cur.id + '">' + ICON.nav + 'Navigate</a>', here = '<button class="btn" data-a="arrive"' + (S.busy ? ' disabled' : '') + '>I\'m here</button>';
-    return sbar(1) + '<div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span>' + (told ? '<span>We told them ' + h(told) + '</span>' : '') + '</div>' +
+    return sbar(1) + '<div class="yhead"><span>Yard ' + idx + ' of ' + stops.length + '</span>' + (told ? '<span class="tl">We told them <b>' + h(told) + '</b></span>' : '') + '</div>' +
       (tap && tooEarly(cur) ? '<div class="strip obar" id="early"><i></i><span>You are early. We told ' + h(nm) + ' ' + h(told) + '. Call first, or do another yard now.</span></div>' : '') +
       '<p class="addr">' + h(c.address) + '</p><p class="who">' + h(c.name) + '<span> · ' + dogsSay(c) + (c.dog_names ? ' · ' + h(c.dog_names) : '') + '</span></p>' +
       (c.gate_code ? '<p class="gline">Gate code <b>' + h(c.gate_code) + '</b></p>' : '') + yardFacts(c, cur, true) + notDoneBoxes(stops) + yardsFold(d, stops) +
@@ -2177,7 +2179,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
       if (k === 'day') { el.remove(); return moveOne(s); }
       if (k === 'photo') { try { var ph = await api('GET', '/api/office/photo?stop=' + s.id); window.open(ph.url, '_blank', 'noopener'); } catch (err) { toast(err.message); } return; }
       var body = k.indexOf('to:') === 0 ? { id: s.id, action: 'move', staffId: k.slice(3) } : { id: s.id, action: k };
-      try { S.data.day = await api('POST', '/api/office/stop', body); toast({ skip: 'Skipped. Tap the yard to put it back.', unskip: 'Visit is back on the route', up: 'Moved earlier', down: 'Moved later' }[k] || 'Moved to the other route'); el.remove(); render(); }
+      try { S.data.day = await api('POST', '/api/office/stop', body); toast({ skip: 'Skipped. The customer is not told, so call or text them.', unskip: 'Visit is back on the route', up: 'Moved earlier', down: 'Moved later' }[k] || 'Moved to the other route'); el.remove(); render(); }
       catch (err) { toast(err.message); }
     });
   }

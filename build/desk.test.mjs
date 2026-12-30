@@ -1179,6 +1179,15 @@ else {
   ok('a real reply is saved once and emailed to the office once, even when Twilio calls twice', got.length === 1 && got[0].status === 'received' && got[0].body === 'You missed a pile by the shed'
     && mailsTo('info@arizonapetwaste.com').filter((x) => /^Text from Lopez, Joseph: You missed a pile/.test(x.subject)).length === 1, got.length);
 
+  // "Yes" is START for Twilio. From someone whose texts were never off it is an answer to a person, so it is kept.
+  await tw('/api/twilio/inbound', { From: '+16235550201', Body: 'Yes', OptOutType: 'START', MessageSid: 'SMin5' });
+  await settle();
+  ok('"Yes" from a customer with texts on is saved and emailed like any reply', (await msgs(joe)).some((x) => x.kind === 'reply' && x.body === 'Yes' && x.status === 'received') && mailsTo('info@arizonapetwaste.com').some((x) => x.subject === 'Text from Lopez, Joseph: Yes'));
+  await tw('/api/twilio/inbound', { From: '+16235550208', Body: 'Cancel', MessageSid: 'SMin6' });
+  await settle();
+  { const cm = mailsTo('info@arizonapetwaste.com').filter((x) => /^Texts stopped/.test(x.subject)).pop();
+    ok('"Cancel" turns the texts off, and the office is told they may mean the service', !!cm && /replied CANCEL/.test(cm.text) && /Nothing was canceled\. Call them and ask\./.test(cm.text), cm && cm.text); }
+
   // Resend from the customer card.
   t0 = TW.sent.length;
   const first1 = (await msgs(joe))[0];
@@ -2179,6 +2188,23 @@ if (!OLD) {
   const n1 = TW.sent.length;
   await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
   ok('a second flush does not send that day text again', TW.sent.length === n1, TW.sent.length - n1);
+  // A night before text written after 7 PM goes in the morning. By then "tomorrow" is today, and the visit may be off.
+  {
+    const nowDay = new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10);
+    const rtN = (await db.query(`insert into public.routes (day, staff_id, status) values ($1, $2, 'planned') on conflict (day, staff_id) do update set day = excluded.day returning id`, [nowDay, maria.id])).rows[0].id;
+    const c2 = await authUser('held-two@example.com');
+    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, texts_visit, scooper_id) values ($1,'held-two@example.com','Held Two','6235550598','11 Held St','85340','litchfield','week',1,'active',true,$2)`, [c2, maria.id]);
+    const mkN = async (cid, phone, code, status) => {
+      const st = (await db.query(`insert into public.stops (route_id, day, customer_id, position, status, code, visit_time) values ($1, $2, $3, 50, $4, $5, '13:00') on conflict (day, customer_id) do update set status = excluded.status, visit_time = '13:00' returning id`, [rtN, nowDay, cid, status, code])).rows[0].id;
+      return (await db.query(`insert into public.messages (customer_id, stop_id, kind, channel, to_addr, body) values ($1, $2, 'night_before', 'sms', $3, 'Arizona Pet Waste: We will be there tomorrow (Someday) between 1 PM and 4 PM.') returning id`, [cid, st, phone])).rows[0].id;
+    };
+    const on = await mkN(held, '6235550599', 'NFRSH1', 'scheduled'), offM = await mkN(c2, '6235550598', 'NFRSH2', 'skipped');
+    await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
+    const m1 = (await db.query('select status, body from public.messages where id = $1', [on])).rows[0], m2 = (await db.query('select status from public.messages where id = $1', [offM])).rows[0];
+    ok('a held night before text goes in the morning with today\'s date in it, never "tomorrow"', m1.status === 'sent' && !/tomorrow/.test(m1.body) && /We will be there on \w+, \w+ \d+ between 1 PM and 4 PM\./.test(m1.body) && TW.sent.some((x) => x.to === '+16235550599' && x.body === m1.body), m1);
+    ok('and one for a visit that was skipped is dropped', m2.status === 'skipped' && !TW.sent.some((x) => x.to === '+16235550598'), m2);
+    await db.query('delete from public.stops where customer_id = any($1)', [[held, c2]]);
+  }
   delete env.SMS_HOURS;
 }
 
@@ -2232,6 +2258,12 @@ if (!OLD) {
   await db.query('update public.customers set skip_spray = true where id = $1', [cu]);
   r = await call('/api/track/AUD123', 'GET');
   ok('a no spray customer: the page knows not to say we spray', r.d.noSpray === true, r.d);
+  await db.query(`update public.stops set status = 'skipped', note = 'Moved to Thursday' where id = $1`, [vis]);
+  r = await call('/api/track/AUD123', 'GET');
+  ok('a visit that moved: the old link names the new day', r.d.status === 'skipped' && r.d.movedTo === 'Thursday', r.d);
+  await db.query(`update public.stops set note = 'Moved to Thursday, dog bit Juan' where id = $1`, [vis]);
+  r = await call('/api/track/AUD123', 'GET');
+  ok('a note a person wrote never goes to the customer', r.d.movedTo === undefined && !/dog/.test(JSON.stringify(r.d)), r.d);
   await db.query(`update public.stops set status = 'done', done_at = now() - interval '9 days' where id = $1`, [vis]);
   r = await call('/api/track/AUD123', 'GET');
   ok('an old link says where the photos are', r.d.expired === true && /My Yard/.test(r.d.message) && !/has ended/.test(r.d.message), r.d);
