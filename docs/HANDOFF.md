@@ -233,3 +233,11 @@ Joe: "We're still not accepting cash at the moment, so get rid of that functiona
 - **A plan made by hand in Stripe** on the customer's own Stripe customer links to the row by itself (new checks in `worker.test.mjs`). On a new Stripe customer it does not.
 - **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
 - Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
+
+## Dec 30, 2026: Field App audit (Field App and server, branch `claude/project-thread-lra0pd`; not live until Joe says so)
+Joe: "I want a full check of this whole fucking app." The list is at the bottom of `docs/FIELD_APP.md`. It also carries the Dec 21 audit (PR 40), which never went live. **No database change.**
+- **Server, crew:** `/api/crew/today` also sends `from` (first promised minute of each stop) and reads side by side. `/api/crew/onway` takes `there: true`.
+- **Server, texts:** a "Yes" from someone whose texts are on is saved as a reply. A held night before text gets today's date before it goes, or is dropped when the visit is off. The "Texts stopped" email says the word they wrote.
+- **Server, office:** `/api/office/text` takes `answered`, `/api/office/texts` sends `sent_by`, `/api/office/customer` sends `arrived_at` on visits, `/api/office/day?build=1` sends `newLeads` and `nightLate`.
+- **Truck link:** `/api/track` sends `movedTo` for a visit that moved to another day, and `noSpray`.
+- New test `build/return.test.py`, in the GitHub checks. Training video and page rebuilt.

@@ -2257,6 +2257,12 @@ if (!OLD) {
   await db.query('update public.customers set skip_spray = true where id = $1', [cu]);
   r = await call('/api/track/AUD123', 'GET');
   ok('a no spray customer: the page knows not to say we spray', r.d.noSpray === true, r.d);
+  await db.query(`update public.stops set status = 'skipped', note = 'Moved to Thursday' where id = $1`, [vis]);
+  r = await call('/api/track/AUD123', 'GET');
+  ok('a visit that moved: the old link names the new day', r.d.status === 'skipped' && r.d.movedTo === 'Thursday', r.d);
+  await db.query(`update public.stops set note = 'Moved to Thursday, dog bit Juan' where id = $1`, [vis]);
+  r = await call('/api/track/AUD123', 'GET');
+  ok('a note a person wrote never goes to the customer', r.d.movedTo === undefined && !/dog/.test(JSON.stringify(r.d)), r.d);
   await db.query(`update public.stops set status = 'done', done_at = now() - interval '9 days' where id = $1`, [vis]);
   r = await call('/api/track/AUD123', 'GET');
   ok('an old link says where the photos are', r.d.expired === true && /My Yard/.test(r.d.message) && !/has ended/.test(r.d.message), r.d);

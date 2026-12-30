@@ -135,6 +135,12 @@ async def main():
         await into('[data-once="set"]', 420); await shot(22, 500, ring='[data-once="set"]')
         await into('[data-once="charge"]', 420); await shot(23, 300, ring='[data-once="charge"]')
         await pg.close()
+        # 24 too early for the time we promised: call first (audit, Dec 30, 2026)
+        pg = await page(ctx, '/crew/?demo&auto&early')
+        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
+        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent(); await top()
+        await shot(24, 300, ring='#early')
+        await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
         pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
         await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)

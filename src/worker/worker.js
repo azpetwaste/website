@@ -6172,7 +6172,7 @@ async function etaFromTap(env, st, home) {
 async function track(raw, env) {
   const code = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
   if (code.length !== 6) return fail(404, 'This link is not active.');
-  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
+  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,note,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
     'customer:customers(lat,lng,skip_spray),route:routes(status,started_at,staff:staff(name))'))[0];
   if (!st) return fail(404, 'This link is not active.');
   const now = Date.now(), today = azToday();
@@ -6234,6 +6234,8 @@ async function track(raw, env) {
   // A customer who asked for no spray is not told we spray.
   if (st.status === 'here') { out.arrivedAt = st.arrived_at; if (st.customer && st.customer.skip_spray) out.noSpray = true; }
   if (st.status === 'done') { out.doneAt = st.done_at; out.photo = await photoUrl(env, st.photo_path); out.noPhoto = !!st.no_photo; const w = photoWhen(st.photo_path); if (w) { out.photoAt = w.at; out.timeTyped = w.manual; } }
+  // Moved to another day (officeMoveDay writes this note itself): the link says so and not "skipped". Only the day is sent, never a note a person wrote.
+  if (st.status === 'skipped') { const mv = /^Moved to ([A-Z][a-z]+day)$/.exec(st.note || ''); if (mv) out.movedTo = mv[1]; }
   if (st.status === 'cant') { out.reason = REASONS[st.reason] || REASONS.other; out.doneAt = st.done_at; }
   return ok(out);
 }

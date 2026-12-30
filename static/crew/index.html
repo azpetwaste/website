@@ -804,7 +804,9 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     return view;
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
-  function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
+  // /crew/?demo&early shows the "You are early" line, for the training video.
+  function demoEarly(t) { var st = /[?&]early/.test(location.search) && mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (st) { t.times[st.id] = '13:00'; t.told[st.id] = '1 PM to 4 PM'; t.from = {}; t.from[st.id] = 2880; } return t; }
+  function demoToday() { return demoEarly({ mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }); }
   function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, cardLink: c.status === 'canceled' ? '' : location.origin + '/pay/?demo=' + (c.status === 'past_due' ? 'due' : c.status === 'checkout' ? 'signup' : 'card'), monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
