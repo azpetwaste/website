@@ -1856,7 +1856,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
       if (k === 'day') { el.remove(); S.pick = { route: s.route_id, ids: {} }; S.pick.ids[s.id] = true; render(); return sheetMove(s.route_id); }
       if (k === 'photo') { try { var ph = await api('GET', '/api/office/photo?stop=' + s.id); window.open(ph.url, '_blank', 'noopener'); } catch (err) { toast(err.message); } return; }
       var body = k.indexOf('to:') === 0 ? { id: s.id, action: 'move', staffId: k.slice(3) } : { id: s.id, action: k };
-      try { S.data.day = await api('POST', '/api/office/stop', body); toast({ skip: 'Skipped. Tap the yard to put it back.', unskip: 'Visit is back on the route', up: 'Moved earlier', down: 'Moved later' }[k] || 'Moved to the other route'); el.remove(); render(); }
+      try { S.data.day = await api('POST', '/api/office/stop', body); toast({ skip: 'Skipped. The customer is not told, so call or text them.', unskip: 'Visit is back on the route', up: 'Moved earlier', down: 'Moved later' }[k] || 'Moved to the other route'); el.remove(); render(); }
       catch (err) { toast(err.message); }
     });
   }
