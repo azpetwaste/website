@@ -1775,8 +1775,9 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
   }
   const whoIs = c.name + ', ' + c.address;
   const facts = ['Name: ' + c.name, 'Address: ' + c.address + ', ' + c.zip, 'Amount: ' + (amount || 'not known'), (stop ? 'Tries: ' : 'Try: ') + tries, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Stripe customer: ' + (c.stripe_customer_id || cust)];
+  const daysAgo = Math.max(1, Math.round((nowS - mailed) / 86400));
   const toldThem = !kind && steps ? 'No new email went to them for this try. They get a reminder on day ' + LATE[0].at + ' and a final notice on day ' + LATE[2].at + '.'
-    : !kind ? 'No new email went to them today. Their last one went ' + Math.max(1, Math.round((nowS - mailed) / 86400)) + ' days ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
+    : !kind ? 'No new email went to them today. Their last one went ' + daysAgo + (daysAgo === 1 ? ' day' : ' days') + ' ago, and the next reminder goes after ' + REMIND_DAYS + ' days.'
     : emailed ? (kind === 'first' ? 'We emailed them how to fix it, with a button that opens the card page.' : kind === 'again' ? 'We emailed them a reminder with the same button.' : kind === 'last' ? 'We emailed them a last notice with the button to change their card.' : 'We emailed them that their plan has ended.')
       : 'The email to them did not send. Reach out to them today.';
   if (stop) {
@@ -3268,7 +3269,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/once' && m === 'POST') return officeOnce(env, b);
   if (path === '/api/office/reached' && m === 'POST') return officeReached(env, b);
   if (path === '/api/office/lead' && m === 'POST') return officeLead(env, b);
-  if (path === '/api/office/texts' && m === 'GET') return officeTexts(env);
+  if (path === '/api/office/texts' && m === 'GET') return officeTexts(env, q.get('show'));
   if (path === '/api/office/text' && m === 'POST') return markText(s, env, b, false);
   if (path === '/api/office/text/send' && m === 'POST') return officeTextSend(s, env, b);
   if (path === '/api/office/customer/welcome' && m === 'POST') return officeWelcome(s, env, b);
@@ -3439,6 +3440,9 @@ async function timesOf(env, stops) {
 }
 // What each customer was told for a visit, for the crew and the office screens: { stop id: "8 AM to 12 PM" }.
 const toldOf = (times) => Object.fromEntries(Object.keys(times || {}).filter((id) => times[id]).map((id) => [id, whenSay(times[id], isExact(times, id))]));
+// The first minute of the day each visit was promised for: { stop id: 780 } for "1 PM to 4 PM". The crew app uses it to say
+// when a yard is too early (audit, Dec 30, 2026: 7 of 9 afternoon visits came before 1 PM, some by two hours).
+const fromOf = (times) => Object.fromEntries(Object.keys(times || {}).filter((id) => times[id]).map((id) => [id, isExact(times, id) ? Math.max(0, toMin(times[id]) - EXACT_LEEWAY) : slotOf(times[id]).from * 60]));
 // Who may be told about a schedule right now. Nobody until texts are on (Twilio settings in Cloudflare). While test
 // mode is on, only a customer whose mobile number is on the test list. So no real customer hears a thing until Joe
 // takes test mode off.
@@ -3451,7 +3455,8 @@ function textBody(env, kind, code, reason, opt) {
     return 'Arizona Pet Waste: We will be there ' + when + (t ? ' ' + whenText(t, opt.exact) + '. We text you when we are on our way' : '') + '. Please unlock the gate and keep your dogs inside. Watch the truck on the way: ' + link + ' Reply STOP to opt out.';
   }
   if (kind === 'on_the_way') return 'Arizona Pet Waste: We are on our way! Here is the truck: ' + link;
-  if (kind === 'done') return 'Arizona Pet Waste: Your yard is done. See your latched gate: ' + link + ' Missed a pile? Reply and we come back within 24 hours.';
+  // Finished with no gate photo: the text must not promise one (the page then says the visit is free).
+  if (kind === 'done') return 'Arizona Pet Waste: Your yard is done. See your ' + (opt && opt.noPhoto ? 'visit' : 'latched gate') + ': ' + link + ' Missed a pile? Reply and we come back within 24 hours.';
   if (kind === 'cant') return 'Arizona Pet Waste: We could not service your yard today because ' + (REASONS[reason] || REASONS.other) + '. Reply and we will set a time.';
   if (kind === 'visit_change') return 'Arizona Pet Waste: Your visit is now ' + dateSay(opt.day) + ', ' + whenText(opt.time, opt.exact) + '. This change is for that visit only. Reply STOP to opt out.';
   return '';
@@ -3745,7 +3750,7 @@ async function twilioInbound(request, env, ctx) {
   const from = digits(f.get('From')), text = clean(f.get('Body'), 1000), sid = clean(f.get('MessageSid') || f.get('SmsSid'), 64);
   if (from.length !== 10) return TWIML();
   const word = text.toUpperCase().replace(/[^A-Z]/g, ''), opt = String(f.get('OptOutType') || '').toUpperCase();
-  const kind = opt === 'STOP' || STOP_WORDS.includes(word) ? 'stop' : opt === 'START' || START_WORDS.includes(word) ? 'start' : opt === 'HELP' || HELP_WORDS.includes(word) ? 'help' : 'reply';
+  let kind = opt === 'STOP' || STOP_WORDS.includes(word) ? 'stop' : opt === 'START' || START_WORDS.includes(word) ? 'start' : opt === 'HELP' || HELP_WORDS.includes(word) ? 'help' : 'reply';
   const who = await db(env, 'GET', 'customers?phone=eq.' + enc(from) + '&select=id,name,email,status&order=created_at.desc&limit=5').catch(() => []);
   const c = who.find((x) => PAYING.includes(x.status) || x.status === 'paused') || who[0] || null;
   const name = c ? c.name : 'A number we do not know', pretty = '(' + from.slice(0, 3) + ') ' + from.slice(3, 6) + '-' + from.slice(6);
@@ -3754,15 +3759,17 @@ async function twilioInbound(request, env, ctx) {
   if (kind === 'stop') {
     await textsOff(env, from);
     await db(env, 'POST', 'consent_log', [{ user_id: c ? c.id : null, email: c ? c.email : null, phone: from, kind: 'visit', granted: false, text_shown: 'Replied ' + (word || 'STOP') + ' by text', page: 'sms' }], 'return=minimal').catch(() => {});
-    ctx.waitUntil(mail(env, owner(env), 'Texts stopped: ' + name, name + ' replied STOP. Visit texts are off for ' + pretty + '.\n\nTheir gate photo now goes by email. They can turn texts back on by texting START to our number.'));
+    // CANCEL turns texts off like STOP does, and it can also mean "cancel my service" (audit, Dec 30, 2026): say what they wrote.
+    ctx.waitUntil(mail(env, owner(env), 'Texts stopped: ' + name, name + ' replied ' + (STOP_WORDS.includes(word) ? word : 'STOP') + '. Visit texts are off for ' + pretty + '.\n\n' + (word === 'CANCEL' ? 'They may want to cancel their service too. Nothing was canceled. Call them and ask.\n\n' : '') + 'Their gate photo now goes by email. They can turn texts back on by texting START to our number.'));
   } else if (kind === 'start') {
     let back = [];
     try { back = await db(env, 'PATCH', 'customers?phone=eq.' + enc(from) + '&texts_stopped_at=not.is.null', { texts_visit: true, texts_stopped_at: null, updated_at: new Date().toISOString() }, 'return=representation') || []; } catch (e) { back = []; }
     if (back.length) {
       await db(env, 'POST', 'consent_log', [{ user_id: back[0].id, email: back[0].email, phone: from, kind: 'visit', granted: true, text_shown: 'Replied ' + (word || 'START') + ' by text', page: 'sms' }], 'return=minimal').catch(() => {});
       ctx.waitUntil(mail(env, owner(env), 'Texts back on: ' + name, name + ' replied START. Visit texts are on again for ' + pretty + '.'));
-    }
-  } else if (kind === 'reply' && text) {
+    } else if (word === 'YES') kind = 'reply'; // their texts were never off: "Yes" is an answer to a person (audit, Dec 30, 2026)
+  }
+  if (kind === 'reply' && text) {
     // Twilio sends a call again when it gets no answer. One reply is saved and emailed once.
     const had = sid ? await db(env, 'GET', 'messages?provider_id=eq.' + enc(sid) + '&select=id').catch(() => []) : [];
     if (!had.length) {
@@ -3805,7 +3812,7 @@ async function doneFallback(env, stopId) {
 }
 // The done notice for a visit that just finished: the text, and the email when there is no text or the text failed.
 async function doneNotice(env, st) {
-  const t = await queueText(env, st.customer, st.id, 'done', st.code);
+  const t = await queueText(env, st.customer, st.id, 'done', st.code, null, { noPhoto: !st.photo_path });
   if (!st.photo_path) return;
   if (t && t.state === 'failed') await doneFallback(env, st.id).catch(() => false);
   else await doneMail(env, st.customer, st.code).catch(() => false);
@@ -3920,6 +3927,12 @@ async function dropOnWayText(env, stopId) {
 }
 async function markText(s, env, b, crewOnly) {
   const id = parseInt(b.id, 10);
+  // A customer's reply that someone took care of (audit, Dec 30, 2026): it stays `received` and `sent_by` says who, so
+  // the owner and the office see the same list of who still waits for an answer. `open: true` puts it back.
+  if (id && b.status === 'answered' && !crewOnly) {
+    await db(env, 'PATCH', 'messages?id=eq.' + id + '&status=eq.received', { sent_by: b.open === true ? null : s.id }, 'return=minimal');
+    return ok({ ok: true });
+  }
   if (!id || !['sent', 'skipped'].includes(b.status)) return fail(400, 'Pick sent or skip.');
   if (crewOnly && s.role === 'scooper') {
     const mine = await db(env, 'GET', 'messages?id=eq.' + id + '&select=id,stop:stops(day,route:routes(staff_id))');
@@ -4073,23 +4086,24 @@ async function crewToday(s, env) {
   if (!r || r.status === 'planned') { try { await planDay(env, day); r = await myRoute(s, env); } catch (e) { console.error('auto plan', e); } }
   if (!r) return ok({ day, dayName: DAYS[weekday(day)], route: null, stops: [], texts: [], me: { name: s.name, role: s.role } });
   const stops = await db(env, 'GET', 'stops?route_id=eq.' + r.id + '&select=' + CREW_STOP + '&order=position,id');
-  await firstVisitNotes(env, stops, day);
+  // The reads below do not need each other, so they go side by side: every tap waits for this answer (Dec 30, 2026).
+  const cids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))], pinAt = {}, ids = stops.map((x) => x.id);
   // Where each Directions button drives to. With no patch, or if this read fails, every house gets its full address.
-  const cids = [...new Set(stops.map((x) => x.customer && x.customer.id).filter(Boolean))], pinAt = {};
-  try { for (let i = 0; i < cids.length; i += 100) for (const c of await db(env, 'GET', 'customers?id=in.(' + cids.slice(i, i + 100).join(',') + ')&select=id,pin_at')) pinAt[c.id] = c.pin_at; } catch (e) { }
+  const pins = async () => { try { for (let i = 0; i < cids.length; i += 100) for (const c of await db(env, 'GET', 'customers?id=in.(' + cids.slice(i, i + 100).join(',') + ')&select=id,pin_at')) pinAt[c.id] = c.pin_at; } catch (e) { } };
+  // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
+  const byHand = async () => { try { return (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { return false; } };
+  const [stampOf, texts, times, hand] = await Promise.all([
+    notesStamps(env, cids),
+    ids.length ? db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [],
+    timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({})),
+    byHand(), pins(), firstVisitNotes(env, stops, day)
+  ]);
   for (const x of stops) if (x.customer) x.customer.nav_to = navTo(x.customer, pinAt[x.customer.id]);
-  const stampOf = await notesStamps(env, cids);
   for (const x of stops) if (x.customer && stampOf[x.customer.id]) { x.customer.notes_at = stampOf[x.customer.id].at; x.customer.notes_by = stampOf[x.customer.id].by; }
-  const ids = stops.map((x) => x.id);
-  const texts = ids.length ? await db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [];
-  const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const told = toldOf(times);
   // The yard that waits for its tap ("Start next house"): the next one, when the route is live and no yard is open.
   const tap = r.status === 'live' && !stops.some((x) => x.status === 'on_the_way' || x.status === 'here') ? ((stops.find((x) => x.status === 'scheduled') || {}).id || null) : null;
-  // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
-  let hand = false;
-  try { hand = (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { }
-  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
+  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, from: fromOf(times), tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 /* ---------- the day's drive for the scooper's map (Joe, Dec 1, 2026: "upgrade the map") ----------
    The Ready to roll screen draws the day on a map. This answers what it needs beyond the stops it already has: where
@@ -4161,12 +4175,12 @@ function tapTime(b, day) {
 // A Navigate tap that reaches the server this late was saved on the phone with no signal. The truck is most likely at
 // the house by now, so the customer is not told "we are on our way" after the fact. Their link still shows the visit.
 const LATE_ONWAY_MIN = 10;
-async function startStop(env, routeId, stopId, at) {
+async function startStop(env, routeId, stopId, at, there) {
   const busy = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=in.(on_the_way,here)&select=id');
   if (busy.length) return null;
   const next = (await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=eq.scheduled' + (stopId ? '&id=eq.' + parseInt(stopId, 10) : '') + '&order=position,id&limit=1&select=id,day,code,customer:customers(id,phone,texts_visit)'))[0];
   if (!next) return null;
-  const when = at || new Date().toISOString(), late = Date.now() - Date.parse(when) > LATE_ONWAY_MIN * 60e3;
+  const when = at || new Date().toISOString(), late = there === true || Date.now() - Date.parse(when) > LATE_ONWAY_MIN * 60e3;
   await db(env, 'PATCH', 'stops?id=eq.' + next.id + '&status=eq.scheduled', { status: 'on_the_way', on_way_at: when }, 'return=minimal');
   const t = late ? {} : await timesOf(env, [next]).catch(() => ({}));
   if (t[next.id]) await queueText(env, next.customer, next.id, 'on_the_way', next.code);
@@ -4180,7 +4194,8 @@ async function crewOnWay(s, env, b) {
   if (st.status !== 'scheduled') return crewToday(s, env);
   if (!st.route || st.route.status !== 'live') return fail(400, 'Tap Start route first.');
   const at = tapTime(b, st.day);
-  const started = await startStop(env, st.route.id, st.id, at);
+  // `there`: the tap waited on the phone with no signal and the phone is at the yard now (Dec 30, 2026). No "on our way" text.
+  const started = await startStop(env, st.route.id, st.id, at, b.there === true && Date.now() - Date.parse(at) > 60e3);
   // Navigate sends where the phone is at the tap (Dec 11, 2026). Google Maps opens in the same tap and the crew page stops
   // sending its place, so this spot, saved just after the tap, is often the only one the customer's link gets for a
   // while: it gives them a truck on the map and an arrival time that counts down.
@@ -4891,7 +4906,7 @@ function demoWeek(env, q) {
     list.push({ id: 'd' + k, zip, plan: ['week', 'week', 'week', 'eow', 'twice'][k % 5], lat: la0 + rnd() * (la1 - la0), lng: lo0 + rnd() * (lo1 - lo0) });
   }
   const p = weekPlan(list, [], cap, days, null, q.get('every') === '1');
-  p.slots.forEach((x) => { x.name = 'Tech ' + x.tech; });
+  p.slots.forEach((x) => { x.name = 'Scooper ' + x.tech; });
   const oneDay = {};
   for (const c of list) { const a = (ZIPS[c.zip] || {}).area; (oneDay[a] = oneDay[a] || []).push(c); }
   const names = {};
@@ -5238,6 +5253,16 @@ async function lastPings(env, routeIds) {
 // scheduled one for Monday... I don't see" them). A house with a day shows on that day on its own, with no button to
 // press. Building a day only adds its visits. It never emails or texts anyone. Past days and days far off are left alone.
 const BUILD_AHEAD = 13;
+const keepSetting = (env, key, value) => db(env, 'POST', 'settings?on_conflict=key', [{ key, value, updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal').catch(() => {});
+async function freshLeads(env) { try { return (await db(env, 'GET', 'leads?status=eq.new&select=id&limit=200')).length; } catch (e) { return 0; } }
+// The evening run goes every day at 5:30 and 6:30 PM. Texts on and more than 26 hours since the last one: it stopped.
+async function nightLate(env) {
+  if (!smsOn(env)) return false;
+  try {
+    const at = Object.fromEntries(((await db(env, 'GET', 'settings?key=in.(night_before_ran_at,night_by_hand)&select=key,value')) || []).map((x) => [x.key, x.value]));
+    return !!Date.parse(at.night_before_ran_at) && Date.now() - Date.parse(at.night_before_ran_at) > 26 * 3600e3 && at.night_by_hand !== azToday();
+  } catch (e) { return false; }
+}
 /* ---------- New sign ups: one list on top of the Schedule (Joe, Dec 30, 2026) ----------
    "Whenever someone signs up, we need to put them in the app so Juan can schedule them." Before this a one time cleanup sat
    in the Leads tab only and a sign up that stopped at the card sat in a filter on Customers, so nobody saw them on the
@@ -5320,7 +5345,10 @@ async function officeDay(env, date, build) {
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const queued = await db(env, 'GET', 'messages?status=eq.queued&select=id');
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
-  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)), ...(await signupsNow(env, needDay)) });
+  // Only when the Schedule is opened: how many leads nobody has reached yet (the number on More and Leads), and if the
+  // evening run is late. Nobody would see either one without opening Leads or Health.
+  const extra = build ? { newLeads: await freshLeads(env), nightLate: await nightLate(env) } : {};
+  return ok({ ...extra, day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)), ...(await signupsNow(env, needDay)) });
 }
 /* ---------- the day's drive order (Joe, Dec 1, 2026) ----------
    "My tech was saying that it's zigzagging, and it's sending them to places that aren't closer... we need to be able
@@ -5752,7 +5780,7 @@ async function officeCustomer(env, id, told) {
   if (!c) return fail(404, 'Customer not found.');
   const stamp = (await notesStamps(env, [c.id]))[c.id];
   if (stamp) { c.notes_at = stamp.at; c.notes_by = stamp.by; }
-  const visits = await db(env, 'GET', 'stops?customer_id=eq.' + id + '&select=id,day,status,reason,note,photo_path,no_photo,done_at&order=day.desc&limit=30');
+  const visits = await db(env, 'GET', 'stops?customer_id=eq.' + id + '&select=id,day,status,reason,note,photo_path,no_photo,arrived_at,done_at&order=day.desc&limit=30');
   // The newer columns come with supabase/patch-2026-11-21.sql. Before it is run, the list still loads without them.
   let texts;
   try { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,error,sent_at,delivered_at,created_at&order=created_at.desc&limit=30'); }
@@ -5896,6 +5924,9 @@ async function officeCustomerSave(env, b, s) {
       // A time change keeps the visits and puts each waiting route back in time order.
       try {
         const dayMoved = (now.service_day ?? null) !== (was.service_day ?? null) || (now.service_day2 ?? null) !== (was.service_day2 ?? null) || (p.first_visit && p.first_visit !== was.first_visit);
+        // A first visit was picked: nobody goes before it, so a visit built for today (they signed up on the day of their
+        // town) comes off as well. The customer was just told a later date. A visit that has started is left alone.
+        if (p.first_visit) await db(env, 'DELETE', 'stops?status=eq.scheduled&day=gte.' + azToday() + '&day=lt.' + p.first_visit + '&customer_id=eq.' + b.id, null, 'return=minimal');
         if (dayMoved) await db(env, 'DELETE', 'stops?status=eq.scheduled&day=gt.' + azToday() + '&customer_id=eq.' + b.id, null, 'return=minimal');
         else {
           const later = await db(env, 'GET', 'stops?customer_id=eq.' + b.id + '&status=eq.scheduled&day=gte.' + azToday() + '&select=id,day,code,route_id,customer_id,route:routes(status)');
@@ -5949,11 +5980,14 @@ async function officeLead(env, b) {
   return ok(await leadList(env));
 }
 // The Texts screen: what is waiting for a person, and the log of everything that went out or came in.
-async function officeTexts(env) {
+// show: only the replies, or only what did not send.
+const LOG_SHOW = { replies: '&status=eq.received', failed: '&status=eq.failed' };
+async function officeTexts(env, show) {
+  const only = LOG_SHOW[show] || '&status=neq.queued';
   const texts = await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&select=id,kind,to_addr,body,created_at,customer:customers(name,texts_visit),stop:stops(day)&order=created_at&limit=300');
   let log = [];
-  try { log = await db(env, 'GET', 'messages?status=neq.queued&select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,customer:customers(name)&order=created_at.desc&limit=80'); }
-  catch (e) { try { log = await db(env, 'GET', 'messages?status=neq.queued&select=id,kind,channel,to_addr,body,status,sent_at,created_at,customer:customers(name)&order=created_at.desc&limit=80'); } catch (e2) { log = []; } }
+  try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,sent_by,customer:customers(name)&order=created_at.desc&limit=80' + only); }
+  catch (e) { try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,sent_at,created_at,customer:customers(name)&order=created_at.desc&limit=80' + only); } catch (e2) { log = []; } }
   const allow = smsAllow(env);
   return ok({ texts, log, twilio: smsOn(env), test: allow ? allow.size : null, auto: AUTO_KINDS });
 }
@@ -6034,6 +6068,18 @@ async function nightMissed(env) {
     return !ran || ran < due;
   } catch (e) { return true; }
 }
+// A night before text that was held overnight says "tomorrow", and by the morning that is today. Before it goes, it gets the
+// words for the visit as it is now. One for a visit that is over, skipped or moved is dropped.
+async function nightFresh(env, wait) {
+  const ids = [...new Set(wait.filter((m) => m.kind === 'night_before' && m.stop_id).map((m) => m.stop_id))];
+  if (!ids.length) return wait;
+  const live = (await db(env, 'GET', 'stops?id=in.(' + ids.join(',') + ')&status=eq.scheduled&day=gte.' + azToday() + '&select=id,day,code,customer_id')) || [];
+  const off = ids.filter((id) => !live.some((st) => st.id === id));
+  if (off.length) await db(env, 'PATCH', 'messages?kind=eq.night_before&status=eq.queued&stop_id=in.(' + off.join(',') + ')', { status: 'skipped', sent_at: new Date().toISOString() }, 'return=minimal');
+  await nightFix(env, live);
+  const now = Object.fromEntries((await db(env, 'GET', 'messages?kind=eq.night_before&channel=eq.sms&status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=*') || []).map((m) => [m.id, m]));
+  return wait.filter((m) => m.kind !== 'night_before' || !m.stop_id || now[m.id]).map((m) => now[m.id] || m);
+}
 // Send every visit text that is still queued, once the text hours are open. A row is claimed before Twilio is
 // called, so a second flush cannot send it twice. The card problem text stays for the office to send by hand.
 async function flushHeldSms(env) {
@@ -6043,6 +6089,7 @@ async function flushHeldSms(env) {
   try {
     wait = (await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&kind=in.(' + AUTO_KINDS.join(',') + ')&select=*&order=id&limit=200') || [])
       .filter((m) => smsMay(env, m.to_addr));
+    wait = await nightFresh(env, wait);
   } catch (e) { return none; }
   const batch = Math.min(40, Math.max(1, parseInt(env.SMS_BATCH, 10) || NIGHT_BATCH));
   let sent = 0, done = 0;
@@ -6109,6 +6156,8 @@ async function nightRun(env, date, cron) {
     await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal').catch(() => {});
     await db(env, 'POST', 'settings?on_conflict=key', [{ key: 'night_before_ran_at', value: new Date().toISOString(), updated_at: new Date().toISOString() }], 'resolution=merge-duplicates,return=minimal').catch(() => {});
   } else {
+    // Sent by hand from the red box on the Schedule, and nothing is left: the box goes away for today (nightLate).
+    if (!left && !mailsLeft && day === addDays(azToday(), 1)) await keepSetting(env, 'night_by_hand', azToday());
     await db(env, 'DELETE', 'positions?at=lt.' + enc(new Date(Date.now() - 30 * 86400e3).toISOString()), null, 'return=minimal');
     try { await db(env, 'DELETE', 'auth_tries?at=lt.' + enc(new Date(Date.now() - 2 * 86400e3).toISOString()), null, 'return=minimal'); } catch (e) { }
   }
@@ -6223,13 +6272,13 @@ async function etaFromTap(env, st, home) {
 async function track(raw, env) {
   const code = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
   if (code.length !== 6) return fail(404, 'This link is not active.');
-  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
-    'customer:customers(lat,lng),route:routes(status,started_at,staff:staff(name))'))[0];
+  const st = (await db(env, 'GET', 'stops?code=eq.' + code + '&select=id,customer_id,route_id,day,position,status,reason,note,photo_path,no_photo,on_way_at,arrived_at,done_at,eta_at,route_polyline,route_at,route_meters,' +
+    'customer:customers(lat,lng,skip_spray),route:routes(status,started_at,staff:staff(name))'))[0];
   if (!st) return fail(404, 'This link is not active.');
   const now = Date.now(), today = azToday();
   const ended = st.done_at && now - Date.parse(st.done_at) > LINK_HOURS * 3600e3;
   if (st.day < today || ended || (st.day > addDays(today, 1))) {
-    return ok({ expired: true, message: 'This link has ended. See every visit and gate photo in My Yard.' });
+    return ok({ expired: true, message: 'See every visit and gate photo in My Yard.' });
   }
   const out = { status: st.status, day: st.day, dayName: DAYS[weekday(st.day)], scooper: first(st.route && st.route.staff && st.route.staff.name), routeLive: st.route.status === 'live' };
   if (st.status === 'scheduled') {
@@ -6282,8 +6331,11 @@ async function track(raw, env) {
     if (!out.eta) delete out.eta;
     if (env.GOOGLE_MAPS_BROWSER_KEY && out.truck) out.mapsKey = env.GOOGLE_MAPS_BROWSER_KEY;
   }
-  if (st.status === 'here') out.arrivedAt = st.arrived_at;
+  // A customer who asked for no spray is not told we spray.
+  if (st.status === 'here') { out.arrivedAt = st.arrived_at; if (st.customer && st.customer.skip_spray) out.noSpray = true; }
   if (st.status === 'done') { out.doneAt = st.done_at; out.photo = await photoUrl(env, st.photo_path); out.noPhoto = !!st.no_photo; const w = photoWhen(st.photo_path); if (w) { out.photoAt = w.at; out.timeTyped = w.manual; } }
+  // Moved to another day (officeMoveDay writes this note itself): the link says so and not "skipped". Only the day is sent, never a note a person wrote.
+  if (st.status === 'skipped') { const mv = /^Moved to ([A-Z][a-z]+day)$/.exec(st.note || ''); if (mv) out.movedTo = mv[1]; }
   if (st.status === 'cant') { out.reason = REASONS[st.reason] || REASONS.other; out.doneAt = st.done_at; }
   return ok(out);
 }

@@ -69,7 +69,7 @@ async def main():
         await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(300); await into('[data-more="allStop"]', 90)
         await shot(26, 100, ring='.btn.dark[href^="tel:"]')
         await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(200)
-        # 18 Customers: search, then tap a house
+        # 18 Customers: search, then tap a yard
         await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200); await top()
         await shot(18, 300, ring='#q')
         # 19 More: Leads, Team, Money, Health
@@ -115,7 +115,7 @@ async def main():
         # 10 the photo, with the date and time on it
         await pg.click('[data-a="photo"]'); await pg.wait_for_timeout(300)
         await into('.shot', 160); await shot(10, 50)
-        # 11 yard done, Next house
+        # 11 yard done, Next yard
         await pg.wait_for_timeout(3500); await top(); await dump('done')
         await shot(11, ring='[data-a="nexthouse"]')
         # 14 do another yard first: All my yards, the yard, Do this yard next
@@ -142,6 +142,12 @@ async def main():
         await shot(22, 500, ring='.sheet #fy')
         await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
         await into('[data-once="charge"]', 420); await shot(23, 300, ring='[data-once="charge"]')
+        await pg.close()
+        # 24 too early for the time we promised: call first (audit, Dec 30, 2026)
+        pg = await page(ctx, '/crew/?demo&auto&early')
+        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
+        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent(); await top()
+        await shot(24, 300, ring='#early')
         await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
         pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
