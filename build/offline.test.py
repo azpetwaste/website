@@ -129,7 +129,7 @@ try:
         page.evaluate("() => localStorage.setItem('apw.staff', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Math.floor(Date.now() / 1000) + 3600, role: 'scooper', name: 'Juan' }))")
         page.goto(BASE + '/crew/')
         page.wait_for_selector('[data-a="start"]')
-        page.evaluate("() => localStorage.setItem('apw_newapp_dec11', '1')")
+        page.evaluate("() => localStorage.setItem('apw_newapp_dec30', '1')")
         print('\nWith signal, nothing changes')
         page.click('[data-a="start"]')
         page.wait_for_selector('.dock [data-nav]')

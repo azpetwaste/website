@@ -27,7 +27,7 @@ async def page(ctx, url):
     await pg.route('https://maps.googleapis.com/**', maps)
     await pg.route('**/api/demo/week*', withkey)
     # The "New app. Watch this first." card is the video itself: it is not shown inside the video.
-    await pg.add_init_script("try { localStorage.setItem('apw_newapp_dec11', '1') } catch (e) {}")
+    await pg.add_init_script("try { localStorage.setItem('apw_newapp_dec30', '1') } catch (e) {}")
     pg.on('pageerror', lambda e: print('PAGE ERROR', str(e)[:300]))
     await pg.goto(BASE + url); await pg.wait_for_timeout(3500)
     return pg

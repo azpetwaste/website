@@ -334,3 +334,13 @@ Joe: "I want a full check of this whole fucking app. Whatever you think is broke
 - **Not fixable in a web page.** The truck does not move on the customer's map while Google Maps is on the scooper's screen, because the phone stops a web page in the background. The link shows a held arrival time then. The cure is a real phone app or a small tracking app next to it (Joe, Dec 11: not yet).
 - **Tests.** `build/return.test.py` (new, in the checks): back from the map, a refused tap, the sign in pass, a late Navigate, location off, too early.
 - **Training.** The page and the video have the new lines. `/crew/?demo&early` shows the early line.
+
+## Dec 30, 2026: the redesign (PR 51, not live until Joe says)
+Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it." The rules it left are at the bottom of `.claude/rules/field-app.md`. Looked at first: Jobber's home screen, the Sweep and Go tech app, Grab Driver, Shopify and Postmates on Mobbin, and the live records (read only).
+- **What was hard.** The app was laid out by what is in the database, so what needed a person sat in five places: Schedule, Leads, Texts, Customers and Money. A customer was one form with 14 boxes. A yard was 8 taps and two screens that only said "go on".
+- **The office.** Today, Schedule, People, Money at the bottom, the rest under Menu. Today is home.
+- **The scooper.** One job and one button on each screen. 6 taps and the camera for a yard.
+- **In the page.** `officeHome`, `needList`, `newPanel`, `officePeople`, `leadSheet`, `replySheet`, `drawCustomer`, `dayPick`, `daySheet`, `onceDay`, `stopMenu`, `viewReady`, `viewDrive`, `viewYard`, `viewEnd`, `foot`, `noteAsk`.
+- **The demo.** `/crew/?demo` is a small company now (36 customers, one scooper). `&as=crew` is what a scooper sees. `&n=500` is the old big one with three scoopers. Texts go out on their own, as on the live site: `&hold` keeps them for Send text. `&early` shows the "You are early" line.
+- **Server.** Only the words in three emails to the office ("They are on Today, under New sign ups"). No database change.
+- **Tests.** `nav.test.py` walks the new screens (`PART=phone`, `computer`, `short`, `look` or `crew` runs one part), `offline.test.py` follows the new taps, `return.test.py` only got the new key of the "New app" card.

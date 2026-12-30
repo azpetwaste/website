@@ -491,6 +491,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
 .pane:has(.pfoot){padding-bottom:0!important}
 .pfoot .btn{margin:0!important;width:auto}.pfoot #fy{flex:1 1 auto}.pfoot #fn{flex:0 0 auto;padding-left:20px;padding-right:20px}
 @media (max-height:519px){.pfoot{position:static}}
+.strip+.addr{margin-top:14px}
 </style>
 </head>
 <body>
@@ -1263,11 +1264,11 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
     }).join('') + '</div>';
   }
   // "New app. Watch this first." on top of the route until the scooper taps it once (Joe, Dec 11, 2026).
-  var NEWKEY = 'apw_newapp_dec11';
+  var NEWKEY = 'apw_newapp_dec30';
   function newApp() {
     var seen = false; try { seen = !!localStorage.getItem(NEWKEY); } catch (e) { }
     if (seen) return '';
-    return '<div class="newapp"><b>New app. Watch this first.</b><p>About three minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
+    return '<div class="newapp"><b>New app. Watch this first.</b><p>About four minutes. It shows you every button, step by step.</p><div class="row2"><a class="btn sm" href="/crew/how-it-works.mp4" target="_blank" rel="noopener" data-seen="1">' + ICON.video + 'Watch</a><button class="btn ghost sm" data-seen="1">Got it</button></div></div>';
   }
   // A yard marked Not done keeps a way back at the top of the route all day (Joe, Nov 23, 2026).
   function notDoneBoxes(stops) {

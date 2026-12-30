@@ -247,3 +247,9 @@ Joe: "I want a full check of this whole fucking app." The list is at the bottom 
 - **Server, office:** `/api/office/text` takes `answered`, `/api/office/texts` sends `sent_by`, `/api/office/customer` sends `arrived_at` on visits, `/api/office/day?build=1` sends `newLeads` and `nightLate`.
 - **Truck link:** `/api/track` sends `movedTo` for a visit that moved to another day, and `noSpray`.
 - New test `build/return.test.py`, in the GitHub checks. Training video and page rebuilt.
+
+## Dec 30, 2026: Field App redesign (Field App, branch `claude/project-thread-k1yxw4`, PR 51; not live until Joe says so)
+Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it."
+- **For the website:** nothing on the public site, Book now, My Yard, Stripe or the database changed. Three emails to the office now say "They are on Today, under New sign ups".
+- **Names moved:** Customers is People, Leads is a list in People, Health is System check, and home is Today. If the website or an email tells the office where to tap, use these.
+- It carries the audit (PR 50) and the New sign ups work, so either can merge first.

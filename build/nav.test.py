@@ -346,7 +346,7 @@ try:
             ctx = browser.new_context(viewport={'width': w, 'height': hgt}, is_mobile=w < 800, has_touch=True)
             page = ctx.new_page()
             watch(page, sz)
-            page.add_init_script("localStorage.setItem('apw_newapp_dec11', '1')")
+            page.add_init_script("localStorage.setItem('apw_newapp_dec30', '1')")
             page.goto(BASE + '/crew/?demo&hold')
             page.wait_for_selector('.need')
             ok('%s: the words on the bar at the bottom are 13 px or more' % sz, page.evaluate("() => [...document.querySelectorAll('nav.tabs .tab span')].filter(e => e.offsetParent).every(e => parseFloat(getComputedStyle(e).fontSize) >= 13)"))

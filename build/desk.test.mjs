@@ -2208,7 +2208,6 @@ if (!OLD) {
   delete env.SMS_HOURS;
 }
 
-
 /* The full audit (Dec 21, 2026). The Schedule says how many leads wait and when the evening run is late, the Texts log can
    show only the replies or only what did not send, and the truck link does not promise a spray to a no spray customer. */
 if (!OLD) {
