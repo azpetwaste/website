@@ -122,17 +122,6 @@ async def main():
         await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
-        # 24 a customer who pays cash (Joe, Dec 28, 2026): the yard says Collect cash, tap Got the cash. In the demo it is the
-        # third yard of the route, so that yard goes first here.
-        pg = await page(ctx, '/crew/?demo&auto')
-        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1500)
-        await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()
-        await pg.click('[data-a="yards"]'); await pg.wait_for_timeout(400)
-        await pg.evaluate("[...document.querySelectorAll('.yrow .ytap[data-yard]')].find(x => /Collect .* cash/.test(x.innerText)).click()"); await pg.wait_for_timeout(500)
-        await pg.click('.sheet #yg'); await pg.wait_for_timeout(900)
-        await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(900); await top()
-        await shot(24, 200, ring='[data-cash="got"]')
-        await pg.close()
         # 21 the office: a customer's card did not work, Copy card link (Joe, Dec 21, 2026)
         pg = await page(ctx, '/crew/?demo&auto')
         await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200)

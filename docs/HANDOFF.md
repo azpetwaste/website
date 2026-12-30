@@ -212,3 +212,12 @@ Joe got a GitHub email that "Night before texts" failed. No customer missed a te
 - With the right secret that late run would have told Wednesday's customers "we will be there tomorrow" by email in the middle of the night. So the schedule is off again and the workflow is for a run by hand (evening or morning). An evening run before noon Arizona stops with nothing sent.
 - **Still open, only for a run by hand:** Atlas puts the Cloudflare `CRON_SECRET` value in the repo's Actions secrets.
 - No database, server, crew screen or customer text change (one comment in `worker.js`), so the training video was not rebuilt.
+
+## Dec 30, 2026: no cash (Field App and server, branch `claude/project-thread-yogz7a`; not live until Joe says so)
+Joe: "We're still not accepting cash at the moment, so get rid of that functionality. We're not going to do that." This takes out what the "cash to collect" note above put in (PR 46).
+- **Gone:** the "Collect cash" box on My route, Drive, the yard and Yard done, "Cash to collect" on the Schedule and on Money, `/api/crew/cash`, `/api/office/cash`, the cash list in `/api/crew/today`, `/api/office/day` and `/api/office/money`, the cash step of the morning `sms-flush`, and the cash clip in the training video and its steps on the training page.
+- **Database:** `supabase/patch-2026-12-30-no-cash.sql` drops the table `cash_due`. Run it AFTER the merge. It had no rows on Dec 30.
+- **Stays:** `signUpForm` goes by the status alone (PR 45). One row is `active` with no `stripe_subscription_id` until its card plan is made. It stays on the route.
+- **A plan made by hand in Stripe** on the customer's own Stripe customer links to the row by itself (new checks in `worker.test.mjs`). On a new Stripe customer it does not.
+- **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
+- Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
