@@ -295,3 +295,14 @@ Joe: "Let them be able to book with a card on file moving forward for one-time c
 - **Cancel it** lets the hold go and takes the visit off the route. The site does not email them about it, so the office tells them.
 - `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
 - **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".
+
+## Dec 30, 2026: New sign ups on top of the Schedule (pull request, not live until Joe says)
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
+- **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
+- **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
+- **Set the day.** A date and Morning or Afternoon. The date starts on the next day their city gets service. Twice a week asks for the second day too. A one time cleanup also asks how long it will take, with the price. The app says what the customer was told.
+- **Stopped at the card.** One line. Tap it for Call, Text the link and I reached them. Card first: no day until the card is saved.
+- **One time cleanups.** The ones that need a hand (a card that said no, one to charge, one on this day) are a box on the Schedule with the same buttons as in Leads.
+- **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
+- **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
+- **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.

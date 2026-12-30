@@ -72,8 +72,16 @@
   "screen": "s16.png"
  },
  {
-  "title": "For the office",
+  "title": "New sign ups",
   "screen": "s17.png"
+ },
+ {
+  "title": "Set the day",
+  "screen": "s25.png"
+ },
+ {
+  "title": "Stopped at the card",
+  "screen": "s26.png"
  },
  {
   "title": "Customers",
