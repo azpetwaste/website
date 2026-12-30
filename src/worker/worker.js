@@ -2610,6 +2610,8 @@ async function leadList(env) {
   try { jobs = await db(env, 'GET', 'once_jobs?lead_id=not.is.null&select=*,stop:stops(id,day,status,arrived_at,done_at)&order=id.desc&limit=300') || []; } catch (e) { jobs = []; }
   const of = {};
   for (const j of jobs) if (!of[j.lead_id]) of[j.lead_id] = j;
+  // The form that sets the day opens on the next day their city has its route.
+  if (jobs.some((j) => ONCE_LIVE.includes(j.status))) { const days = await cityDays(env); for (const l of leads) if (of[l.id] && ONCE_LIVE.includes(of[l.id].status)) of[l.id].nextDay = onceNext(days, l); }
   return { leads: leads.map((l) => (of[l.id] ? Object.assign({ job: of[l.id] }, l) : l)), today: azToday(), onceRate: PRICES.once };
 }
 
@@ -2621,6 +2623,8 @@ async function officeOnce(env, b) {
   const c = await onceCustomer(env, job);
   if (!c) return fail(404, 'Customer not found.');
   const started = job.stop && ['on_the_way', 'here', 'done'].includes(job.stop.status);
+  // The Leads list, and what this cleanup is now. The Schedule sets a day too, and has no list of leads.
+  const answer = async (more) => ok(Object.assign({ status: ((await db(env, 'GET', 'once_jobs?id=eq.' + id + '&select=status'))[0] || {}).status }, more || {}, await leadList(env)));
   if (b.action === 'set') {
     if (!ONCE_LIVE.includes(job.status)) return fail(400, 'This cleanup is closed.');
     if (started) return fail(400, 'That visit already started.');
@@ -2645,13 +2649,13 @@ async function officeOnce(env, b) {
     const told = await mail(env, c.email, 'Your cleanup is set for ' + dateSay(b.day), m.text, m.html);
     // The visit is tomorrow or today: hold the price now.
     if (b.day <= addDays(azToday(), 1)) await onceHold(env, set || Object.assign({}, job, { status: 'set', day: b.day, visit_time: b.time, hours }));
-    return ok(Object.assign({ emailed: !!told }, await leadList(env)));
+    return answer({ emailed: !!told });
   }
   if (b.action === 'hold') {
     if (!['set', 'failed'].includes(job.status)) return fail(400, 'There is no card hold to try for this one.');
     if (job.day < azToday()) return fail(400, 'That day has passed. Set a new day first.');
     await onceHold(env, job, true);
-    return ok(await leadList(env));
+    return answer();
   }
   if (b.action === 'charge') {
     const hours = onceHours(b.hours);
@@ -2659,7 +2663,7 @@ async function officeOnce(env, b) {
     if (!['set', 'held', 'failed'].includes(job.status)) return fail(400, job.status === 'paid' ? 'This one is paid.' : job.status === 'owed' ? 'This one was charged. The rest is waiting on a new card.' : 'Set the day first.');
     if (job.day > azToday()) return fail(400, 'That visit has not happened yet.');
     await onceCharge(env, job, c, hours);
-    return ok(await leadList(env));
+    return answer();
   }
   if (b.action === 'cancel') {
     if (!ONCE_LIVE.includes(job.status)) return fail(400, 'This cleanup is closed.');
@@ -2668,7 +2672,7 @@ async function officeOnce(env, b) {
     if (job.stop) await db(env, 'DELETE', 'stops?id=eq.' + job.stop.id + '&status=in.(scheduled,skipped)', null, 'return=minimal');
     await oncePatch(env, id, { status: 'canceled', stop_id: null });
     if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id, { status: 'lost', updated_at: nowIso() }, 'return=minimal').catch(() => {});
-    return ok(await leadList(env));
+    return answer();
   }
   return fail(400, 'Unknown action.');
 }
@@ -3262,6 +3266,7 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/photo' && m === 'POST') return officePhotoUpload(env, b);
   if (path === '/api/office/leads' && m === 'GET') return ok(await leadList(env));
   if (path === '/api/office/once' && m === 'POST') return officeOnce(env, b);
+  if (path === '/api/office/reached' && m === 'POST') return officeReached(env, b);
   if (path === '/api/office/lead' && m === 'POST') return officeLead(env, b);
   if (path === '/api/office/texts' && m === 'GET') return officeTexts(env);
   if (path === '/api/office/text' && m === 'POST') return markText(s, env, b, false);
@@ -5233,6 +5238,76 @@ async function lastPings(env, routeIds) {
 // scheduled one for Monday... I don't see" them). A house with a day shows on that day on its own, with no button to
 // press. Building a day only adds its visits. It never emails or texts anyone. Past days and days far off are left alone.
 const BUILD_AHEAD = 13;
+/* ---------- New sign ups: one list on top of the Schedule (Joe, Dec 30, 2026) ----------
+   "Whenever someone signs up, we need to put them in the app so Juan can schedule them." Before this a one time cleanup sat
+   in the Leads tab only and a sign up that stopped at the card sat in a filter on Customers, so nobody saw them on the
+   Schedule. On Dec 30 two people had saved a card and waited 2 and 8 days for a day.
+   Everyone who signed up and is not on a day yet is on this list, whatever they picked. `kind` says what they need:
+     plan  a free trial or a paid plan with a card on file, and no day or no time. Set the day.
+     once  a one time cleanup with a card on file and no day (or its day went by). Set the day. `job` is the cleanup.
+     card  stopped at the card step in the last 30 days. Call them. Card first: they get a day once the card is saved.
+     ask   asked on the site with no card (a request), in the last 30 days, and nobody reached them yet. Call them.
+   plan and once come first, the one who waited longest on top. card and ask come next, the newest on top.
+   `nextDay` is the next date their city has its route day. The form opens on it.
+   `cleanups` are the one time cleanups that have a day: set, held or declined. The Schedule shows the ones that need a hand.
+   Facebook and Instagram leads stay in Leads: they left a number, they did not sign up. Reading this sends nothing. */
+const FRESH_DAYS = 30;
+const soonest = (wd, eow, from) => { for (let i = 0; i < 14; i++) { const d = addDays(from, i); if (weekday(d) === wd && (eow == null || weekParity(d) === eow)) return d; } return null; };
+async function cityDays(env) {
+  const out = Object.assign({}, CITY_DAYS);
+  try { for (const a of await db(env, 'GET', 'area_days?select=area,day')) if (a.day != null) out[a.area] = Number(a.day); } catch (e) { console.error('city days', e); }
+  return out;
+}
+const onceNext = (days, c) => { const wd = days[areaOf(c)]; return wd == null ? null : soonest(wd, null, addDays(azToday(), 1)); };
+async function signupsNow(env, needDay) {
+  const none = (e) => { console.error('sign ups', e && e.message); return []; }, get = (q) => (room(env, 1) ? db(env, 'GET', q).then((r) => r || [], none) : []);
+  const since = addDays(azToday(), -FRESH_DAYS), who = 'id,name,phone,email,address,zip,area,dogs,texts_visit,last_cleanup';
+  const jobs = await get('once_jobs?status=in.(' + ONCE_LIVE.join(',') + ')&select=*,stop:stops(id,day,status,arrived_at,done_at),customer:customers(' + who + ')&order=created_at&limit=100');
+  const stopped = await get('customers?status=eq.checkout&updated_at=gte.' + since + '&select=' + who + ',plan,stripe_customer_id,updated_at&order=updated_at.desc&limit=50');
+  const leads = await get('leads?kind=eq.signup_request&or=(status.eq.new,contacted_at.gte.' + since + ')&select=id,name,phone,email,address,zip,details,status,created_at,contacted_at&order=created_at.desc&limit=300');
+  // The same person signed up again and finished: they are booked, so the try that stopped is not news.
+  const phones = [...new Set(stopped.map((c) => digits(c.phone)).filter((x) => x.length === 10))];
+  const booked = new Set(phones.length ? (await get('customers?phone=in.(' + phones.join(',') + ')&status=in.(' + PAYING.concat('paused', 'once').join(',') + ')&select=phone')).map((x) => x.phone) : []);
+  const days = await cityDays(env), today = azToday(), tomorrow = addDays(today, 1);
+  const base = (c) => ({ id: c.id, name: c.name, phone: c.phone, address: c.address, zip: c.zip, city: (ZIPS[c.zip] || {}).city || '', dogs: c.dogs, lastCleanup: own(LAST_CLEANUP, c.last_cleanup) ? LAST_CLEANUP[c.last_cleanup] : '', texts: !!c.texts_visit });
+  const first = [], then = [], cleanups = [];
+  for (const c of needDay) {
+    const wd = c.service_day == null ? days[areaOf(c)] : c.service_day, eow = c.plan === 'eow' && c.eow_week != null && c.service_day != null ? c.eow_week : null;
+    first.push(Object.assign(base(c), { kind: 'plan', plan: c.plan, at: c.created_at, serviceDay: c.service_day, serviceDay2: c.service_day2, nextDay: wd == null ? null : soonest(wd, eow, c.first_visit > tomorrow ? c.first_visit : tomorrow) }));
+  }
+  for (const j of jobs) {
+    if (!j.customer) continue;
+    const job = Object.assign({}, j); delete job.customer; delete job.session;
+    job.nextDay = onceNext(days, j.customer);
+    const x = Object.assign(base(j.customer), { kind: 'once', plan: 'once', dogs: j.dogs, at: j.created_at, nextDay: job.nextDay, job });
+    // The day went by with no hold: nobody was sent, so they wait for a day again.
+    (j.status === 'booked' || (j.status === 'set' && j.day < today) ? first : cleanups).push(x);
+  }
+  const hasJob = new Set(jobs.map((j) => j.customer_id));
+  for (const c of stopped) {
+    if (hasJob.has(c.id) || booked.has(digits(c.phone))) continue;
+    if (leads.some((l) => l.phone === c.phone && l.contacted_at && l.contacted_at > c.updated_at)) continue;
+    then.push(Object.assign(base(c), { kind: 'card', plan: c.plan || 'once', at: c.updated_at, cardLink: live(env) && c.stripe_customer_id ? await cardLink(env, c.id) : '' }));
+  }
+  const taken = new Set(jobs.map((j) => j.lead_id));
+  for (const l of leads) {
+    if (l.status !== 'new' || l.created_at < since || taken.has(l.id) || / lead ad\b|Facebook lead|Card saved\./.test(l.details || '') || /^Facebook lead/.test(l.name || '')) continue;
+    then.push(Object.assign(base(l), { id: null, kind: 'ask', lead: l.id, plan: null, details: l.details, at: l.created_at }));
+  }
+  first.sort((a, b) => (a.at < b.at ? -1 : 1)); then.sort((a, b) => (a.at > b.at ? -1 : 1));
+  return { signups: first.concat(then), cleanups, onceRate: PRICES.once };
+}
+// "I reached them" on someone who stopped at the card. It is kept as a lead they already reached, so the notes and the
+// status have a place to live, and they come off the list. If they stop at the card again later, they come back on it.
+async function officeReached(env, b) {
+  const c = uuid(b.id) && (await db(env, 'GET', 'customers?id=eq.' + uuid(b.id) + '&select=id,name,phone,email,address,zip,plan,dogs,status,updated_at'))[0];
+  if (!c) return fail(404, 'Customer not found.');
+  if (c.status !== 'checkout') return fail(400, 'They finished their sign up. Set their day.');
+  const had = await db(env, 'GET', 'leads?phone=eq.' + enc(c.phone) + '&contacted_at=gte.' + enc(c.updated_at) + '&select=id&limit=1');
+  if (!had.length) await db(env, 'POST', 'leads', [{ kind: 'signup_request', name: c.name, phone: c.phone, email: c.email, address: c.address, zip: c.zip,
+    details: 'Stopped at the card step. ' + (PLANS[c.plan] ? PLANS[c.plan].name : 'One time cleanup') + (c.dogs ? ', ' + dogsSay(c.dogs) : '') + '.', status: 'contacted', created_at: c.updated_at, contacted_at: nowIso() }], 'return=minimal');
+  return ok({ reached: true });
+}
 async function officeDay(env, date, build) {
   const day = isDay(date) ? date : azToday();
   if (build && day >= azToday() && day <= addDays(azToday(), BUILD_AHEAD)) await planDay(await withSettings(env), day).catch((e) => console.error('day build', e));
@@ -5241,11 +5316,11 @@ async function officeDay(env, date, build) {
     'customer:customers(id,name,phone,address,zip,area,dogs,texts_visit)&order=position,id');
   // Booked houses the office still has to schedule: no day yet, or a day with no time. Nobody is told until both are set.
   const timesOn = await schedOn(env);
-  const needDay = await db(env, 'GET', 'customers?status=in.(' + PAYING.join(',') + ')' + (timesOn ? '&or=(service_day.is.null,service_time.is.null)' : '&service_day=is.null') + '&select=id,name,address,zip,area,plan,dogs,service_day,created_at&order=created_at');
+  const needDay = await db(env, 'GET', 'customers?status=in.(' + PAYING.join(',') + ')' + (timesOn ? '&or=(service_day.is.null,service_time.is.null)' : '&service_day=is.null') + '&select=id,name,phone,address,zip,area,plan,dogs,service_day,service_day2,eow_week,first_visit,texts_visit,last_cleanup,created_at&order=created_at');
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const queued = await db(env, 'GET', 'messages?status=eq.queued&select=id');
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
-  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)) });
+  return ok({ day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)), ...(await signupsNow(env, needDay)) });
 }
 /* ---------- the day's drive order (Joe, Dec 1, 2026) ----------
    "My tech was saying that it's zigzagging, and it's sending them to places that aren't closer... we need to be able
@@ -5645,14 +5720,18 @@ const LIST_FIELDS = 'id,name,email,phone,address,zip,area,plan,dogs,status,servi
 async function officeCustomers(env, q) {
   let filter = '';
   const f = q.get('show') || 'current';
-  if (f === 'current') filter = '&status=in.(' + PAYING.join(',') + ',paused)';
+  if (f === 'current') filter = '&status=in.(' + PAYING.join(',') + ',paused,once)';
   if (f === 'started') filter = '&status=in.(new,checkout)';
   if (f === 'canceled') filter = '&status=eq.canceled';
   const term = clean(q.get('q'), 60).replace(/[^A-Za-z0-9 @.\-]/g, '');
   if (term) filter += '&or=(name.ilike.*' + enc(term) + '*,address.ilike.*' + enc(term) + '*,phone.ilike.*' + enc(term.replace(/\D/g, '') || term) + '*,email.ilike.*' + enc(term) + '*)';
   const timesOn = await schedOn(env);
   const customers = await dbAll(env, 'customers?select=' + LIST_FIELDS + (timesOn ? ',service_time' : '') + filter + '&order=service_day.nullsfirst,stop_order.nullslast,name,id');
-  return ok({ customers, timesOn });
+  // A one time cleanup is a customer too until it is paid. Its day is on the cleanup, not on the customer.
+  let open = {};
+  if (customers.some((c) => c.status === 'once')) try { for (const j of await db(env, 'GET', 'once_jobs?status=in.(' + ONCE_LIVE.concat('owed').join(',') + ')&select=customer_id,status,day,visit_time&order=id&limit=500')) open[j.customer_id] = { status: j.status, day: j.day, visit_time: j.visit_time }; } catch (e) { open = {}; }
+  for (const c of customers) if (c.status === 'once') c.once = open[c.id] || null;
+  return ok({ customers: customers.filter((c) => f !== 'current' || term || c.status !== 'once' || c.once), timesOn });
 }
 // My Yard for one customer: when they were invited (the welcome email) and when they last signed in. The sign in
 // time is Supabase's own. It moves when a person signs in with the link or a code, not on every visit to the page.
@@ -5680,8 +5759,14 @@ async function officeCustomer(env, id, told) {
   catch (e) { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,sent_at,created_at&order=created_at.desc&limit=30'); }
   // The link the office copies or texts, for anyone who can use it: a plan, a one time cleanup, or a sign up that
   // stopped at the card.
+  // A one time cleanup has its own day, hours and hold. The card shows those and not the weekly schedule, which would do nothing.
+  let once = null;
+  if (c.status === 'once') try {
+    const j = (await db(env, 'GET', 'once_jobs?customer_id=eq.' + id + '&select=*,stop:stops(id,day,status,arrived_at,done_at)&order=id.desc&limit=1'))[0];
+    if (j) { delete j.session; once = { job: Object.assign(j, { nextDay: onceNext(await cityDays(env), c) }), today: azToday(), onceRate: PRICES.once }; }
+  } catch (e) { once = null; }
   const cardUrl = live(env) && c.stripe_customer_id && (PAYING.includes(c.status) || ['paused', 'checkout', 'once'].includes(c.status)) ? await cardLink(env, c.id) : '';
-  return ok(Object.assign({ customer: c, cardLink: cardUrl, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
+  return ok(Object.assign({ customer: c, once, cardLink: cardUrl, visits, texts, monthly: c.plan && c.dogs ? rowMonthly(c) : null, yard: await yardStatus(env, c, texts), twilio: smsOn(env), textsTest: testMode(env), timesOn: await schedOn(env), exactOn: await exactOn(env) }, told ? { told } : {}));
 }
 // The office fixes the dog count when the yard has more or fewer dogs than the plan says. The Stripe plan changes
 // to match, with no charge today: the new price starts on the next bill. The customer gets an email.
@@ -5728,6 +5813,18 @@ async function officeCustomerSave(env, b, s) {
   const set = (k, v) => { if (v !== undefined) p[k] = v; };
   if ('service_day' in b) set('service_day', dayOrNull(b.service_day));
   if ('service_day2' in b) set('service_day2', dayOrNull(b.service_day2));
+  // "Set the day" on a new sign up picks a date, not a weekday (Joe, Dec 30, 2026). The date is their first visit, and it
+  // gives the weekday and, for every other week, which week. Nobody goes before it.
+  if (b.first_visit) {
+    if (!isDay(b.first_visit) || b.first_visit <= azToday() || b.first_visit > addDays(azToday(), 90)) return fail(400, 'Pick tomorrow or a later day.');
+    p.first_visit = b.first_visit; p.service_day = weekday(b.first_visit);
+    if (was.plan === 'eow') p.eow_week = weekParity(b.first_visit);
+    if (was.plan === 'twice' && (p.service_day2 ?? was.service_day2 ?? p.service_day) === p.service_day) return fail(400, 'Pick two different days.');
+  }
+  // Only a house with a plan has a day of the week. Saving one on anybody else put them on no route and told nobody.
+  if (!(PAYING.includes(was.status) || was.status === 'paused') && (p.service_day != null || p.service_day2 != null || b.service_time || b.service_time2)) {
+    return fail(400, was.status === 'once' ? 'This is a one time cleanup. Tap Set the day to pick its day.' : was.status === 'checkout' ? 'No card yet. Send them the card link. You can set their day once the card is saved.' : 'They have no plan, so there is no day to set.');
+  }
   // The time of the visit ("10:30"). Day and time together are the schedule, and setting them is what tells the customer.
   for (const k of ['service_time', 'service_time2']) {
     if (!(k in b)) continue;
@@ -5798,7 +5895,7 @@ async function officeCustomerSave(env, b, s) {
       // Visits already built for later days are dropped when the day moved: the day builder makes them on the new day.
       // A time change keeps the visits and puts each waiting route back in time order.
       try {
-        const dayMoved = (now.service_day ?? null) !== (was.service_day ?? null) || (now.service_day2 ?? null) !== (was.service_day2 ?? null);
+        const dayMoved = (now.service_day ?? null) !== (was.service_day ?? null) || (now.service_day2 ?? null) !== (was.service_day2 ?? null) || (p.first_visit && p.first_visit !== was.first_visit);
         if (dayMoved) await db(env, 'DELETE', 'stops?status=eq.scheduled&day=gt.' + azToday() + '&customer_id=eq.' + b.id, null, 'return=minimal');
         else {
           const later = await db(env, 'GET', 'stops?customer_id=eq.' + b.id + '&status=eq.scheduled&day=gte.' + azToday() + '&select=id,day,code,route_id,customer_id,route:routes(status)');
@@ -5816,7 +5913,7 @@ async function officeCustomerSave(env, b, s) {
   // Always on: a day moved, a pause, a place set by hand, a new scooper or a new map pin puts the days it touches in order
   // again by itself. Order only: nothing is sent here. A pause also takes the house off the visits inside the pause.
   try {
-    const route = ['service_day', 'service_day2', 'eow_week', 'stop_order', 'scooper_id', 'pause_from', 'pause_until', 'lat', 'lng', 'plan', 'status'].some((k) => k in p && (p[k] ?? null) !== (was[k] ?? null));
+    const route = ['service_day', 'service_day2', 'first_visit', 'eow_week', 'stop_order', 'scooper_id', 'pause_from', 'pause_until', 'lat', 'lng', 'plan', 'status'].some((k) => k in p && (p[k] ?? null) !== (was[k] ?? null));
     if (route && (was.status ? PAYING.includes(was.status) || was.status === 'paused' : true)) {
       const nowP = Object.assign({}, was, p);
       if (nowP.pause_from) await db(env, 'DELETE', 'stops?customer_id=eq.' + b.id + '&status=eq.scheduled&day=gt.' + azToday() + '&day=gte.' + nowP.pause_from + (nowP.pause_until ? '&day=lte.' + nowP.pause_until : ''), null, 'return=minimal');
