@@ -307,7 +307,7 @@ Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, 
 - **Health.** What went wrong first, then what is on, with On and Off tags.
 - **Server.** `/api/office/day?build=1` adds `newLeads` and `nightLate`. `/api/track` adds `noSpray` for a no spray customer in the yard. No database change.
 - **Training.** The training page and the video use the new words.
-## Dec 30, 2026: New sign ups on top of the Schedule (pull request, not live until Joe says)
+## Dec 30, 2026: New sign ups on top of the Schedule (live Dec 30, Joe picked "Push it live")
 Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
 - **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
 - **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
@@ -318,7 +318,7 @@ Joe: "Whenever someone signs up, we need to put them in the app so Juan can sche
 - **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
 - **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
 
-## Dec 30, 2026: the second full audit (pull request, not live until Joe says)
+## Dec 30, 2026: the second full audit (live Dec 30)
 Joe: "I want a full check of this whole fucking app. Whatever you think is broken or could be fixed or could be easier, I want an in-depth audit." And: "Juan's saying the tracking app feels a little buggy." Checked: every screen in the demo at iPhone and Android size, the live records and server logs (read only), and the server code for the crew, the texts, the route day and the truck link. This branch carries the Dec 21 audit too.
 - **The screen that jumped.** Back from Google Maps at the yard, the app asked for the route and marked the arrival at the same moment. The older answer could land last and put the Drive screen back, up to four times. Every ask now has a number (`askStart`, `askShow`): an older answer is dropped. On Dec 29 one yard was marked arrived 4 times in 4 seconds.
 - **A tap the server refuses** shows the route as it is now, so he is not stuck on an old screen.

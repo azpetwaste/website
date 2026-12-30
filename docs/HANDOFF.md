@@ -234,13 +234,13 @@ Joe: "We're still not accepting cash at the moment, so get rid of that functiona
 - **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
 - Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
 
-## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; not live until Joe says so)
+## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; live Dec 30, Joe picked "Push it live")
 Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it."
 - **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan.
 - **For the website:** nothing on Book now, My Yard or Stripe changed, and no customer text or email changed. The emails to the office about a one time cleanup now say to open the Schedule, not Leads. If you add a new way to sign up, make sure the row ends up as trialing, active, checkout or a `once_jobs` row, or it will not be in this list.
 - No database change. Training video and training page rebuilt.
 
-## Dec 30, 2026: Field App audit (Field App and server, branch `claude/project-thread-lra0pd`; not live until Joe says so)
+## Dec 30, 2026: Field App audit (Field App and server, branch `claude/project-thread-lra0pd`; live Dec 30)
 Joe: "I want a full check of this whole fucking app." The list is at the bottom of `docs/FIELD_APP.md`. It also carries the Dec 21 audit (PR 40), which never went live. **No database change.**
 - **Server, crew:** `/api/crew/today` also sends `from` (first promised minute of each stop) and reads side by side. `/api/crew/onway` takes `there: true`.
 - **Server, texts:** a "Yes" from someone whose texts are on is saved as a reply. A held night before text gets today's date before it goes, or is dropped when the visit is off. The "Texts stopped" email says the word they wrote.
@@ -252,5 +252,5 @@ Joe: "I want a full check of this whole fucking app." The list is at the bottom 
 Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it."
 - **For the website:** nothing on the public site, Book now, My Yard, Stripe or the database changed. Three emails to the office now say "They are on Today, under New sign ups".
 - **Names moved:** Customers is People, Leads is a list in People, Health is System check, and home is Today. If the website or an email tells the office where to tap, use these.
-- It carries the audit (PR 50) and the New sign ups work, so either can merge first.
+- The audit (PR 50) and the New sign ups (PR 49) went live first and are joined in here.
 - Server, same day: when the office picks a first visit date (`first_visit` in `/api/office/customer`), every visit that is still `scheduled` before that date comes off, today included. Someone who signed up on the day of their town was put on today's route with no time, got told next week, and stayed on today's route. The crew page now sends that date for everyone who was never told a time (`isFirst`). Tests are in `once.test.mjs`. The late bill emails to the office say "in Texts" (it was "in the Texts tab").
