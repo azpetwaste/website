@@ -233,3 +233,9 @@ Joe: "We're still not accepting cash at the moment, so get rid of that functiona
 - **A plan made by hand in Stripe** on the customer's own Stripe customer links to the row by itself (new checks in `worker.test.mjs`). On a new Stripe customer it does not.
 - **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
 - Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
+
+## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; not live until Joe says so)
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it."
+- **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan.
+- **For the website:** nothing on Book now, My Yard or Stripe changed, and no customer text or email changed. The emails to the office about a one time cleanup now say to open the Schedule, not Leads. If you add a new way to sign up, make sure the row ends up as trialing, active, checkout or a `once_jobs` row, or it will not be in this list.
+- No database change. Training video and training page rebuilt.
