@@ -258,7 +258,7 @@ table.t tr.click:hover td{background:#FAF8F4}
 /* A card's tags (Leads, Team): on the right on a computer, in a row under the name on a phone (Dec 15, 2026). */
 .ctags{text-align:right}.ctags div{margin-top:6px}
 @media (max-width:560px){.ctags{display:flex;flex-wrap:wrap;gap:6px;width:100%;text-align:left}.ctags div{margin-top:0}
-  .lacts{display:grid;grid-template-columns:1fr 1fr}.lacts .btn,.lacts select{width:100%}.lacts [data-reached]{grid-column:1/-1}}
+  .lacts{display:grid;grid-template-columns:1fr 1fr}.lacts .btn,.lacts select{width:100%}.lacts [data-reached],.lacts .all2{grid-column:1/-1}}
 @media (max-width:520px){.row2.stack{grid-template-columns:1fr}}
 /* The smallest phones (320 to 340 wide): a little less padding in a panel, so the week header stays on one line. */
 @media (max-width:400px){.panel{padding-left:14px;padding-right:14px}.panel.flush{padding:4px 14px}}
@@ -691,6 +691,9 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
         plan: i % 10 === 0 ? 'twice' : i % 7 === 0 ? 'eow' : 'week', status: i % 40 === 39 ? 'past_due' : i % 5 === 0 ? 'trialing' : 'active', lat: 33.43 + (i % 50) / 500, lng: -112.36 - (i % 30) / 300,
         service_day: 1 + (i % 5), service_time: String(8 + (i % 8)).padStart(2, '0') + (i % 2 ? ':30' : ':00'), service_time2: null, service_day2: null, eow_week: 0, stop_order: null, scooper_id: 's' + (2 + (i % 3)), texts_visit: i % 8 !== 7, texts_deals: false, pause_from: null, pause_until: null });
     }
+    // Two one time cleanups with a card saved and one person who stopped at the card. Their plan side stays empty.
+    var ex = function (id, name, ph, address, zip, area, dogs, status, more) { return Object.assign({ id: id, name: name, email: name.split(' ')[0].toLowerCase() + '@example.com', phone: ph, address: address, zip: zip, area: area, dogs: dogs, dog_names: '', gate_code: '', gate_notes: '', problem_spots: '', office_notes: '', skip_spray: false, plan: null, status: status, lat: 33.44, lng: -112.4, service_day: null, service_time: null, service_time2: null, service_day2: null, eow_week: null, stop_order: null, scooper_id: null, texts_visit: true, pause_from: null, pause_until: null }, more || {}); };
+    var people = [ex('o71', 'Rosa Bell', '6235550122', '14 Sample Ct', '85338', 'goodyear', 2, 'once'), ex('o72', 'Theo Park', '6235550123', '220 Sample Rd', '85396', 'buckeye', 3, 'once'), ex('k1', 'Gus Lane', '6235550124', '61 Example Ave', '85326', 'buckeye', 2, 'checkout', { plan: 'week', at: new Date(Date.now() - 26 * 36e5).toISOString() })];
     cs[4].service_day = null; cs[4].service_time = null; cs[29].service_time = null; cs[17].service_time = null; cs[33].service_time = null; cs[4].scooper_id = null; cs[17].service_day = null; cs[17].scooper_id = null; cs[33].service_day = null; cs[33].scooper_id = null;
     var runDay = wd >= 1 && wd <= 5 ? wd : 1;
     var routes = [2, 3, 4].map(function (n) { return { id: 'r' + (n - 1), status: 'planned', staff: { id: 's' + n, name: team[n - 1].name } }; });
@@ -699,7 +702,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     });
     var perRoute = {}; stops = stops.filter(function (x) { perRoute[x.route_id] = (perRoute[x.route_id] || 0) + 1; return perRoute[x.route_id] <= 30; });
     D = {
-      today: today, wd: wd, customers: cs, stops: stops, routes: routes, route: routes[0], ping: null, n: 1, team: team,
+      today: today, wd: wd, customers: cs.concat(people), stops: stops, routes: routes, route: routes[0], ping: null, n: 1, team: team,
       leads: [{ id: 1, kind: 'waitlist', name: 'Jo Hart', phone: '6235550120', email: 'jo@example.com', address: '707 Sample St', zip: '85379', details: 'Text when we start there', status: 'new', notes: '', created_at: new Date(Date.now() - 4 * 60e3).toISOString() },
         { id: 3, kind: 'signup_request', name: 'Rosa Bell', phone: '6235550122', email: 'rosa@example.com', address: '14 Sample Ct', zip: '85338', details: 'One time cleanup, 2 dogs. $30 an hour. Card saved. Last cleanup: 1 to 3 months. Plan extra time for the visit. Visit texts: yes', status: 'new', notes: '', created_at: new Date(Date.now() - 12 * 60e3).toISOString(), job: { id: 71, status: 'booked', dogs: 2 } },
         { id: 4, kind: 'signup_request', name: 'Theo Park', phone: '6235550123', email: 'theo@example.com', address: '220 Sample Rd', zip: '85396', details: 'One time cleanup, 3 dogs. $30 an hour. Card saved. Last cleanup: 3+ months. Plan extra time for the visit. Visit texts: yes', status: 'quoted', notes: '', created_at: new Date(Date.now() - 3 * 864e5).toISOString(), contacted_at: new Date(Date.now() - 3 * 864e5 + 9 * 60e3).toISOString(), job: { id: 72, status: 'held', dogs: 3, day: today, visit_time: '08:00', hours: 2, hold_cents: 6000, hold_until: new Date(Date.now() + 4 * 864e5).toISOString(), stop_id: 1, stop: { status: 'done', arrived_at: new Date(Date.now() - 150 * 60e3).toISOString(), done_at: new Date(Date.now() - 65 * 60e3).toISOString() } } },
@@ -713,11 +716,21 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   // the way the live site does once test mode is off (the training video uses it).
   function demoText(kind, st, body) { if (st.customer.texts_visit) D.texts.push({ id: ++D.n + 10, kind: kind, to_addr: st.customer.phone, body: body, status: /[?&]auto\b/.test(location.search) ? 'sent' : 'queued', created_at: new Date().toISOString(), stop_id: st.id, customer: { name: st.customer.name } }); }
   function demoNext() { var nx = mine().filter(function (x) { return x.status === 'scheduled'; })[0]; if (nx) { nx.status = 'on_the_way'; nx.on_way_at = new Date().toISOString(); if (nx.visit_time || nx.customer.service_time) demoText('on_the_way', nx, 'Arizona Pet Waste: We are on our way! Here is the truck: arizonapetwaste.com/t/DEMO01'); } }
+  function demoNeed() { return D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && ['canceled', 'once', 'checkout'].indexOf(c.status) < 0; }); }
+  // The server's list of new sign ups, in a small way. `dated`: the one time cleanups that already have a day.
+  function demoSign(dated) {
+    var TOWN = { buckeye: 'Buckeye', goodyear: 'Goodyear', litchfield: 'Litchfield Park', waddell: 'Waddell' }, next = function (c) { var a = D.areas.filter(function (x) { return x.area === c.area; })[0], wd = c.service_day != null ? c.service_day : a && a.day; for (var i = 1; i < 8 && wd != null; i++) if (demoWd(shift(D.today, i)) === wd) return shift(D.today, i); return null; };
+    var base = function (c, x) { return Object.assign({ id: c.id, name: c.name, phone: c.phone, address: c.address, zip: c.zip, city: TOWN[c.area] || '', dogs: c.dogs, lastCleanup: '', texts: c.texts_visit, card: c.status !== 'checkout', nextDay: next(c), at: c.at || new Date(Date.now() - 5 * 36e5).toISOString() }, x); };
+    var by = function (id) { return D.customers.filter(function (c) { return c.id === id; })[0]; };
+    var once = D.leads.filter(function (l) { return l.job && ['booked', 'set', 'held', 'failed'].indexOf(l.job.status) >= 0 && (l.job.status !== 'booked') === dated; }).map(function (l) { var c = by('o' + l.job.id); return base(c, { kind: 'once', plan: 'once', job: Object.assign({ nextDay: next(c) }, l.job), at: l.created_at, lastCleanup: '1 to 3 months' }); });
+    if (dated) return once;
+    return once.concat(demoNeed().map(function (c) { return base(c, { kind: 'plan', plan: c.plan, serviceDay: c.service_day }); }), D.customers.filter(function (c) { return c.status === 'checkout' && !c.reached; }).map(function (c) { return base(c, { kind: 'card', plan: c.plan, cardLink: location.origin + '/pay/?demo=signup' }); }));
+  }
   function demoLeads() { return { leads: D.leads, today: D.today, onceRate: 30 }; }
   function demoDay() {
     var pings = {}; if (D.ping) pings.r1 = { at: D.ping };
     var dd = S.day || D.today, ds = D.stops.filter(function (x) { return (x.day || D.today) === dd; });
-    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), told: demoTold(ds), exactOn: true, timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, needDay: D.customers.filter(function (c) { return (c.service_day == null || !c.service_time) && c.status !== 'canceled'; }), queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length, newLeads: D.leads.filter(function (l) { return l.status === 'new'; }).length, nightLate: false };
+    return { day: dd, cap: (S.wk && S.wk.cap) || 30, today: D.today, times: demoTimes(ds), told: demoTold(ds), exactOn: true, timesOn: true, stops: ds, routes: D.routes.filter(function (r) { return ds.some(function (x) { return x.route_id === r.id; }); }), pings: pings, needDay: demoNeed(), signups: demoSign(false), cleanups: demoSign(true), onceRate: 30, queuedTexts: D.texts.filter(function (t) { return t.status === 'queued'; }).length, newLeads: D.leads.filter(function (l) { return l.status === 'new'; }).length, nightLate: false };
   }
   // The demo's own day builder, night before texts and day planner. They follow the server's rules in a small way, so the
   // buttons do in the demo what they do for real. Nothing is saved and nothing is sent.
@@ -805,7 +818,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   }
   function demoTimes(list) { var o = {}; list.forEach(function (x) { o[x.id] = x.visit_time || x.customer.service_time || null; }); return o; }
   function demoToday() { return { mapsKey: D.mapsKey || null, day: D.today, dayName: DAYS[D.wd], route: D.route, times: demoTimes(mine()), told: demoTold(mine()), tap: null, hand: !!D.hand, stops: mine(), texts: D.texts.filter(function (t) { return t.status === 'queued' && t.stop_id; }) }; }
-  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, cardLink: c.status === 'canceled' ? '' : location.origin + '/pay/?demo=' + (c.status === 'past_due' ? 'due' : c.status === 'checkout' ? 'signup' : 'card'), monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
+  function demoCust(id) { var c = D.customers.filter(function (x) { return x.id === id; })[0]; return { yard: { invited: true, invitedAt: new Date(Date.now() - 3 * 864e5).toISOString(), lastSeenAt: +String(id).replace(/\D/g, '') % 3 ? new Date(Date.now() - 864e5).toISOString() : null }, twilio: false, timesOn: true, exactOn: true, customer: c, once: c.status === 'once' ? { job: D.leads.filter(function (l) { return l.job && 'o' + l.job.id === c.id; })[0].job, today: D.today, onceRate: 30 } : null, cardLink: c.status === 'canceled' ? '' : location.origin + '/pay/?demo=' + (c.status === 'past_due' ? 'due' : c.status === 'checkout' ? 'signup' : 'card'), monthly: 8000, visits: D.stops.filter(function (s) { return s.customer.id === id && s.status !== 'scheduled'; }), texts: D.texts.filter(function (t) { return t.customer && t.customer.name === c.name; }) }; }
   async function demoApi(method, path, b) {
     if (!D) demoSeed();
     await new Promise(function (r) { setTimeout(r, 120); });
@@ -893,13 +906,14 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     }
     if (p === '/api/office/customers') {
       var show = q.get('show') || 'current', qq = (q.get('q') || '').toLowerCase();
-      return { timesOn: true, customers: D.customers.filter(function (c) { return (show === 'all' || (show === 'current' && c.status !== 'canceled' && c.status !== 'checkout') || c.status === show || (show === 'started' && c.status === 'checkout')) && (!qq || (c.name + ' ' + c.address + ' ' + c.phone).toLowerCase().indexOf(qq) >= 0); }) };
+      return { timesOn: true, customers: D.customers.filter(function (c) { return (show === 'all' || (show === 'current' && ['canceled', 'checkout'].indexOf(c.status) < 0) || c.status === show || (show === 'started' && c.status === 'checkout')) && (!qq || (c.name + ' ' + c.address + ' ' + c.phone).toLowerCase().indexOf(qq) >= 0); }).map(function (c) { var l = c.status === 'once' && D.leads.filter(function (x) { return x.job && 'o' + x.job.id === c.id; })[0]; return l ? Object.assign({ once: l.job }, c) : c; }) };
     }
     if (p === '/api/office/customer' && method === 'GET') return demoCust(q.get('id'));
     if (p === '/api/office/customer') {
       var c = D.customers.filter(function (x) { return x.id === b.id; })[0];
       ['name', 'gate_code', 'dog_names', 'gate_notes', 'problem_spots', 'office_notes', 'skip_spray'].forEach(function (k) { if (k in b) c[k] = b[k]; });
       if ('office_notes' in b) { c.notes_by = 'Joe'; c.notes_at = new Date().toISOString(); }
+      if (b.first_visit) { b.service_day = demoWd(b.first_visit); c.first_visit = b.first_visit; }
       ['service_day', 'service_day2', 'stop_order'].forEach(function (k) { if (k in b) c[k] = b[k] === '' || b[k] == null ? null : +b[k]; });
       ['pause_from', 'pause_until', 'scooper_id', 'service_time', 'service_time2', 'time_exact', 'time_exact2'].forEach(function (k) { if (k in b) c[k] = b[k] || null; });
       var dc = demoCust(b.id); dc.told = c.service_day != null && !c.service_time ? { needTime: true } : { off: true }; return dc;
@@ -916,8 +930,9 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
       }
       if (b.action === 'charge') { Object.assign(oj, { status: 'paid', worked: +b.hours, total_cents: Math.round(b.hours * 3000), paid_cents: Math.round(b.hours * 3000) }); ol.status = 'won'; }
       if (b.action === 'cancel') { oj.status = 'canceled'; ol.status = 'lost'; }
-      return demoLeads();
+      return Object.assign({ status: oj.status }, demoLeads());
     }
+    if (p === '/api/office/reached') { D.customers.forEach(function (x) { if (x.id === b.id) x.reached = true; }); return { reached: true }; }
     if (p === '/api/office/lead') {
       if (b.id) D.leads.forEach(function (l) { if (String(l.id) === String(b.id)) { if (b.status) { l.status = b.status; if (b.status !== 'new' && !l.contacted_at) l.contacted_at = new Date().toISOString(); } if (b.notes != null) l.notes = b.notes; } });
       else D.leads.unshift({ id: ++D.n + 100, kind: b.kind, name: b.name, phone: b.phone, email: '', address: '', zip: '', details: b.details, status: 'new', notes: '', created_at: new Date().toISOString() });
@@ -1586,6 +1601,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   }
   // A short form in our own look. Gives back the typed values by field id.
   function sheetForm(title, fields, yes, onSave) {
+    document.querySelectorAll('.toast').forEach(function (t) { t.remove(); }); // an old message must not sit on the Save button
     var el = document.createElement('div'); el.className = 'sheet';
     el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><p class="big" style="font-size:26px">' + h(title) + '</p>' +
       fields.map(function (f) { return '<label class="fl"><span class="lbl">' + h(f.label) + '</span>' + (f.opts ? '<select class="f" data-f="' + f.id + '">' + f.opts.map(function (o) { return '<option value="' + h(o[0]) + '"' + (String(o[0]) === String(f.value) ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') + '</select>' : f.area ? '<textarea class="f" data-f="' + f.id + '">' + h(f.value || '') + '</textarea>' : '<input class="f" data-f="' + f.id + '" value="' + h(f.value || '') + '"' + (f.type ? ' type="' + f.type + '"' : '') + (f.min ? ' min="' + f.min + '" max="' + f.max + '"' : '') + (f.readonly ? ' readonly' : '') + '>') + '</label>'; }).join('') +
@@ -1657,12 +1673,61 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   function phead(title, sub, acts, extra) {
     return '<div class="phead"><div><h1>' + title + (extra || '') + '</h1>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>' + (acts ? '<div class="pact">' + acts + '</div>' : '') + '</div>';
   }
+  /* ---------- New sign ups (Joe, Dec 30, 2026: "Whenever someone signs up, we need to put them in the app so Juan can
+     schedule them") ----------
+     Everyone who signed up and has no day yet, on top of the Schedule: a free trial, a paid plan or a one time cleanup. One
+     button sets the day. Under them, one line for the people who stopped at the card: card first, so those get a call. */
+  function needsDay(d) { return ((d && d.signups) || []).filter(function (x) { return x.kind === 'plan' || x.kind === 'once'; }); }
+  function newPerson(x) {
+    var ready = x.kind === 'plan' || x.kind === 'once', n = x.dogs ? x.dogs + (x.dogs === 1 ? ' dog' : ' dogs') : '';
+    var what = [x.plan === 'once' ? 'One time cleanup' : x.plan === 'twice' ? 'Twice a week' : x.plan === 'eow' ? 'Every other week' : x.plan ? 'Every week' : '', n].filter(Boolean).join(', ');
+    var late = x.kind === 'once' && x.job.day, wait = span(Date.now() - Date.parse(x.at));
+    var t = x.kind === 'plan' && x.serviceDay != null ? 'No time yet' : ready ? 'No day yet' : 'No card yet';
+    var say = (what ? what + '. ' : '') + (late ? 'Their day went by and nobody was sent. ' : ready && x.card ? 'Card saved. ' : '') + (x.lastCleanup ? 'Last cleanup: ' + x.lastCleanup + '. ' : '') + (x.kind === 'ask' && x.details ? x.details + ' ' : '');
+    var link = x.kind === 'card' ? x.cardLink : location.origin + '/book/' + (/^One time/.test(x.details || '') ? '?plan=once&card=1' : '');
+    return '<div class="tcard"><div class="nper"' + (x.id ? ' data-cust="' + x.id + '"' : '') + ' style="display:flex;gap:12px;align-items:flex-start' + (x.id ? ';cursor:pointer' : '') + '"><span class="avatar' + (ready ? ' acc' : '') + '" aria-hidden="true">' + h(initials(x.name || '?')) + '</span><div style="flex:1;min-width:0"><b style="font-size:18px">' + h(x.name || 'No name') + '</b>' +
+      '<div style="font-size:15.5px;color:var(--mute);margin-top:2px">' + h((x.address || '') + (x.city ? ', ' + x.city : '')) + '</div></div><span class="tag ' + (ready ? 'warn' : 'dim') + '">' + t + '</span></div>' +
+      '<p style="margin:10px 0 0;font-size:15.5px;line-height:1.45">' + h(say) + '<b>' + (ready ? 'Waiting ' : 'Stopped ') + h(wait) + (ready ? '' : ' ago') + '.</b></p>' +
+      '<div class="chips lacts" style="margin-top:12px">' + (ready ? '<button class="btn dark sm all2" data-setday="' + (x.kind === 'once' ? 'j' + x.job.id : x.id) + '">Set the day</button>' : '') +
+      (x.phone ? '<a class="btn ' + (ready ? 'ghost' : 'dark') + ' sm" href="tel:+1' + h(x.phone) + '">Call</a><a class="btn ghost sm" href="' + h(sms(x.phone, ready || !link ? '' : cardLinkText({ name: x.name, status: 'checkout' }, link))) + '">' + (ready || !link ? 'Text' : 'Text the link') + '</a>' : '') +
+      (ready ? '' : '<button class="btn ghost sm" data-reached="' + (x.kind === 'card' ? 'c' + x.id : x.lead) + '">I reached them</button>') + '</div></div>';
+  }
+  function newPeople(d) {
+    var list = d.signups || [], a = needsDay(d), b = list.filter(function (x) { return a.indexOf(x) < 0; }), out = '';
+    if (a.length) out += '<div class="panel" id="newp"><h3>New sign ups <span class="tag warn">' + a.length + '</span></h3><p class="hint">They signed up and need a day. Call them, then set the day. They get an email with it.</p>' +
+      (S.allNew ? a : a.slice(0, 3)).map(newPerson).join('') + (a.length > 3 || d.needDay.length ? '<div class="rowact">' + (a.length > 3 ? '<button class="btn ghost sm" data-more="allNew">' + (S.allNew ? 'Show less' : 'Show all ' + a.length) + '</button>' : '') +
+      (d.needDay.length ? '<button class="btn ghost sm" data-preopen="1">Preplan my days</button>' : '') + '</div>' : '') + (d.needDay.length ? '<p class="hint" style="margin-top:8px">Preplan plans every weekly house at once: the day, the order and the time. Nobody is told until you confirm.</p>' : '') + '</div>';
+    if (b.length) out += '<div class="panel"><button class="rhead" data-more="allStop" aria-expanded="' + (S.allStop ? 'true' : 'false') + '"><b>Stopped at the card</b><span class="tag dim">' + b.length + '</span><span class="c">Call them ' + (S.allStop ? '▾' : '▸') + '</span></button>' +
+      (S.allStop ? '<p class="hint" style="margin-top:8px">They typed their name and did not save a card. Call them or text them the link. Once the card is saved, they move up and you can set their day.</p>' + b.map(newPerson).join('') : '') + '</div>';
+    return out;
+  }
+  // One time cleanups that need a hand: a card that said no, a job to charge, and the ones on this day that wait for the hold.
+  function oncePanel(d) {
+    var near = shift(d.today, 1), list = (d.cleanups || []).filter(function (x) { var j = x.job; return j.status === 'failed' || (j.status === 'held' ? (j.stop && j.stop.status === 'done') || j.day < d.today || !j.stop_id : j.day <= near || j.day === d.day); });
+    return list.length ? '<div class="panel"><h3>One time cleanups <span class="tag dim">' + list.length + '</span></h3>' + list.map(function (x) {
+      return '<div class="tcard"><div data-cust="' + x.id + '" style="cursor:pointer"><b style="font-size:18px">' + h(x.name || 'No name') + '</b><div style="font-size:15.5px;color:var(--mute);margin-top:2px">' + h((x.address || '') + (x.city ? ', ' + x.city : '')) + '</div></div>' + (x.phone ? '<a href="tel:+1' + h(x.phone) + '">' + h(phone(x.phone)) + '</a>' : '') + onceBox({ job: x.job }, d) + '</div>'; }).join('') + '</div>' : '';
+  }
+  // Set the day for a new sign up. A date, not a weekday: it is their first visit, and it gives the weekday too.
+  function setDay(key) {
+    var d = S.data.day; if (key.charAt(0) === 'j' && needsDay(d).some(function (x) { return x.kind === 'once' && 'j' + x.job.id === key; })) return onceAct('set', key.slice(1));
+    var x = needsDay(d).filter(function (y) { return y.id === key; })[0]; if (!x) return;
+    var tom = shift(d.today, 1), who = String(x.name || '').split(' ')[0] || 'them', wd = x.nextDay ? new Date(x.nextDay + 'T19:00:00Z').getUTCDay() : null;
+    var f = [{ id: 'day', label: 'First visit' + (wd == null ? '' : ' (' + (x.city || 'their city') + ' is ' + DAYS[wd] + ')'), type: 'date', value: x.nextDay || tom, min: tom, max: shift(d.today, 90) }];
+    if (d.timesOn) f.push({ id: 'time', label: 'Time', value: '08:00', opts: [['08:00', 'Morning, 8 AM to 12 PM'], ['13:00', 'Afternoon, 1 PM to 4 PM']] });
+    if (x.plan === 'twice') f.push({ id: 'day2', label: 'Second day each week', value: x.serviceDay2 != null ? x.serviceDay2 : wd == null ? 4 : (wd + 3) % 7, opts: DAYS.map(function (n, i) { return [i, n]; }) });
+    sheetForm('Set the day for ' + who, f, 'Save and tell ' + who, async function (v) {
+      if (!v.day) return toast('Pick a day first.');
+      var b = { id: x.id, first_visit: v.day }; if (d.timesOn) b.service_time = v.time; if (x.plan === 'twice') b.service_day2 = v.day2;
+      try { var r = await api('POST', '/api/office/customer', b); toast(dayLabel(v.day) + '. ' + (r.told ? toldLine(r.told, r.customer) : 'Saved.')); } catch (e) { toast(e.message); }
+      loadTab();
+    });
+  }
   function officeToday(d) {
     if (!d) return phead('Schedule') + '<p class="empty">Loading…</p>';
     var all = d.stops;
     var issues = all.filter(function (s) { return s.status === 'cant' || s.no_photo; }).length;
     var off = Math.round((Date.parse(d.day + 'T19:00:00Z') - Date.parse(d.today + 'T19:00:00Z')) / 864e5), mon = shift(d.day, -(((off % 7) + 7) % 7));
-    var out = phead('Schedule', h(dayLabel(d.day)) + (d.day === d.today ? '. Today.' : '.') + ' Tap a yard to change it.', myRouteButton(d) + '<button class="btn ghost sm" data-plan="1">Plan the week</button>') +
+    var out = phead('Schedule', h(dayLabel(d.day)) + (d.day === d.today ? '. Today.' : '.') + ' Tap a yard to change it.', myRouteButton(d) + '<button class="btn ghost sm" data-plan="1">Plan the week</button>') + newPeople(d) + oncePanel(d) +
       '<div class="panel"><div class="daynav" style="margin:0"><button class="arrow" data-day="-7" aria-label="Week before">‹</button><b style="font-size:18px">Week of ' + h(dayLabel(mon).replace(/^[A-Za-z]+, /, '')) + '</b><button class="arrow" data-day="7" aria-label="Next week">›</button>' +
       (d.day !== d.today ? '<button class="chip" data-day="0">Back to today</button>' : '<span class="tag acc">Today</span>') + '</div>' +
       '<div class="wk" aria-label="Pick a day">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
@@ -1876,7 +1941,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     var cap = 150;
     return out + '<div class="panel flush"><ul class="list">' + list.slice(0, cap).map(function (c) {
       var booked = ['trialing', 'active', 'past_due', 'paused'].indexOf(c.status) >= 0;
-      var day = c.service_day == null ? (booked ? '<span class="lbl">Not scheduled</span>' : '') : '<span class="lbl">' + h(DAYS[c.service_day].slice(0, 3)) + (c.service_day2 != null ? ' + ' + h(DAYS[c.service_day2].slice(0, 3)) : '') + (c.service_time ? ' · ' + h(t12(c.service_time)) : '') + '</span>' + (d.timesOn && booked && !c.service_time ? ' <span class="lbl">· no time yet</span>' : '');
+      var day = c.once ? '<span class="lbl">' + (c.once.day ? h(dayLabel(c.once.day)) : 'Not scheduled') + '</span>' : c.service_day == null ? (booked ? '<span class="lbl">Not scheduled</span>' : '') : '<span class="lbl">' + h(DAYS[c.service_day].slice(0, 3)) + (c.service_day2 != null ? ' + ' + h(DAYS[c.service_day2].slice(0, 3)) : '') + (c.service_time ? ' · ' + h(t12(c.service_time)) : '') + '</span>' + (d.timesOn && booked && !c.service_time ? ' <span class="lbl">· no time yet</span>' : '');
       return '<li class="tap cust" data-cust="' + c.id + '"><span class="avatar" aria-hidden="true">' + h(initials(c.name || c.email)) + '</span><div><div class="a">' + h(c.name || c.email) + '</div><div class="s">' + h(c.address || '') + (c.lat == null && c.address ? ' · not on the map' : '') + '</div></div><div class="r">' + tag(c.status) + '<div style="margin-top:6px">' + day + '</div></div></li>';
     }).join('') + '</ul></div>' + (list.length > cap ? '<p class="empty">Showing ' + cap + ' of ' + list.length + '. Search to find anyone.</p>' : '');
   }
@@ -1890,7 +1955,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     var j = l.job; if (!j) return '';
     var when = j.day ? dayLabel(j.day) + ', ' + toldSay(j.visit_time) : '', price = usd(j.hours * d.onceRate * 100), st = (j.stop && j.stop.status) || '';
     var past = j.day && j.day < d.today, started = ['on_the_way', 'here', 'done'].indexOf(st) >= 0, near = j.day && !past && (Date.parse(j.day) - Date.parse(d.today)) <= 864e5;
-    var b = function (act, words, main) { return '<button class="btn sm' + (main ? '' : ' ghost') + '" data-once="' + act + '" data-id="' + l.id + '">' + words + '</button>'; };
+    var b = function (act, words, main) { return '<button class="btn sm' + (main ? ' dark' : ' ghost') + '" data-once="' + act + '" data-id="' + j.id + '">' + words + '</button>'; };
     var t = ['', 'dim'], say = '', btns = '';
     if (j.status === 'booked') { t = ['Card saved', 'ok']; say = 'Nothing is charged yet. Call or text them, then set the day.'; btns = b('set', 'Set the day', true) + b('cancel', 'Cancel it'); }
     else if (j.status === 'set') { t = past ? ['Day passed', 'warn'] : ['Day set', 'ok']; say = when + '. ' + hrs(j.hours) + ', ' + price + '. ' + (past ? 'The card was never held and nobody was sent. Set a new day.' : near ? 'The card is not held yet, so it is not on the route. The site tries again on its own.' : 'The day before, the site holds ' + price + ' on the card and puts the visit on the route.'); btns = b('set', past ? 'Set a new day' : 'Change the day', past) + (near ? b('hold', 'Try the card now') : '') + (past ? b('charge', 'Charge it') : '') + b('cancel', 'Cancel it'); }
@@ -1905,14 +1970,27 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     else if (j.status === 'canceled') { t = ['Canceled', 'dim']; say = 'No visit. Nothing was charged.'; }
     return '<div style="margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b style="font-size:16px">One time cleanup</b><span class="tag ' + t[1] + '">' + h(t[0]) + '</span></div><p style="margin:6px 0 0;font-size:15.5px;line-height:1.45">' + h(say) + '</p>' + (btns ? '<div class="chips lacts" style="margin-top:10px">' + btns + '</div>' : '') + '</div>';
   }
+  // The cleanup behind a button, by its own number: on the customer card, the Schedule or the Leads screen.
+  function onceFind(id) {
+    var has = function (x) { return x && x.job && String(x.job.id) === String(id); }, D1 = S.data.day, L = S.data.leads, x;
+    if (S.sel && has(S.sel.once)) return { job: S.sel.once.job, name: S.sel.customer.name, today: S.sel.once.today, onceRate: S.sel.once.onceRate };
+    if (S.tab === 'today' && D1 && (x = (D1.signups || []).concat(D1.cleanups || []).filter(has)[0])) return { job: x.job, name: x.name, today: D1.today, onceRate: D1.onceRate };
+    return L && (x = L.leads.filter(has)[0]) ? { job: x.job, name: x.name, today: L.today, onceRate: L.onceRate } : null;
+  }
   function onceAct(act, id) {
-    var d = S.data.leads, l = d.leads.filter(function (x) { return String(x.id) === String(id); })[0], j = l && l.job; if (!j) return;
-    var go = async function (body, done) { try { S.data.leads = await api('POST', '/api/office/once', Object.assign({ id: j.id, action: act }, body)); render(); var n = S.data.leads.leads.filter(function (x) { return String(x.id) === String(id); })[0]; toast(done(n && n.job ? n.job.status : '')); } catch (e) { toast(e.message); } };
+    var d = onceFind(id), l = d, j = d && d.job; if (!j) return;
+    var go = async function (body, done) {
+      try {
+        var r = await api('POST', '/api/office/once', Object.assign({ id: j.id, action: act }, body)); S.data.leads = r; toast(done(r.status || ''));
+        if (S.sel) openCustomer(S.sel.customer.id);
+        if (S.tab === 'leads') render(); else loadTab();
+      } catch (e) { toast(e.message); }
+    };
     var first = String(l.name || '').split(' ')[0];
     if (act === 'set') {
       var max = new Date(Date.parse(d.today + 'T19:00:00Z') + 90 * 864e5).toISOString().slice(0, 10), tom = new Date(Date.parse(d.today + 'T19:00:00Z') + 864e5).toISOString().slice(0, 10);
-      return sheetForm('Set the day', [{ id: 'day', label: 'Day', type: 'date', value: j.day && j.day >= d.today ? j.day : tom, min: d.today, max: max }, { id: 'time', label: 'Time', value: j.visit_time && tMin(j.visit_time) >= 720 ? '13:00' : '08:00', opts: [['08:00', 'Morning, 8 AM to 12 PM'], ['13:00', 'Afternoon, 1 PM to 4 PM']] }, { id: 'hours', label: 'How long will it take?', value: j.hours || 2, opts: onceOpts(d.onceRate, 0.5, 8) }], 'Save and email ' + (first || 'them'), function (v) {
-        go({ day: v.day, time: v.time, hours: v.hours }, function (st) { return st === 'failed' ? 'The card was declined. Do not go.' : st === 'held' ? 'Set. The card is held and it is on the route.' : 'Set. They got an email with the day and the price.'; });
+      return sheetForm('Set the day' + (first ? ' for ' + first : ''), [{ id: 'day', label: 'Day' + (j.nextDay ? ' (their city is ' + DAYS[new Date(j.nextDay + 'T19:00:00Z').getUTCDay()] + ')' : ''), type: 'date', value: j.day && j.day >= d.today ? j.day : j.nextDay || tom, min: d.today, max: max }, { id: 'time', label: 'Time', value: j.visit_time && tMin(j.visit_time) >= 720 ? '13:00' : '08:00', opts: [['08:00', 'Morning, 8 AM to 12 PM'], ['13:00', 'Afternoon, 1 PM to 4 PM']] }, { id: 'hours', label: 'How long will it take?', value: j.hours || 2, opts: onceOpts(d.onceRate, 0.5, 8) }], 'Save and email ' + (first || 'them'), function (v) {
+        go({ day: v.day, time: v.time, hours: v.hours }, function (st) { return st === 'failed' ? 'The card was declined. Do not go.' : dayLabel(v.day) + (st === 'held' ? '. The card is held and it is on the route.' : '. They got an email with the day and the price. It goes on the route the day before.'); });
       });
     }
     if (act === 'charge') {
