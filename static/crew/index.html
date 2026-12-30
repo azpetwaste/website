@@ -1177,12 +1177,18 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
       '<div class="dock"><button class="btn" data-a="start"' + (S.busy ? ' disabled' : '') + '>Start route</button><p class="dsub">Then tap Navigate at each yard. That texts the customer you are on the way.</p></div>';
   }
   // Driving to a yard: B2. Navigate opens the map and, the first time for a waiting yard, sends "on our way".
+  // More than half an hour before the time we promised (route.from, in minutes of the day). Customers come home to a truck
+  // that already left, so the scooper is told before the drive and not after it.
+  function tooEarly(st) {
+    var f = (route().from || {})[st.id], n = new Date(Date.now() - 7 * 3600e3);
+    return f != null && route().day === azDay() && n.getUTCHours() * 60 + n.getUTCMinutes() < f - 30;
+  }
   function viewDrive(d, stops, cur) {
     var c = cur.customer, idx = stops.indexOf(cur) + 1, tap = cur.status === 'scheduled', nm = fname(c);
     var told = (route().told || {})[cur.id], timed = !!((route().times || {})[cur.id]);
     // A text that waits (test mode, the hours, or texts not on) shows as Send text at the top, so this line must not say it went.
     var held = (d.texts || []).some(function (t) { return t.kind === 'on_the_way' && String(t.stop_id) === String(cur.id); });
-    var strip = tap
+    var strip = tap && tooEarly(cur) ? '<div class="strip obar" id="early"><i></i><span>You are early. We told ' + h(nm) + ' ' + h(told) + '. Call first, or do another yard now.</span></div>' : tap
       ? (timed && c.texts_visit ? '<div class="strip wait"><i></i><span>Tap Navigate. It texts ' + h(nm) + ' that you are on the way.</span></div>' : '<div class="strip wait"><i></i><span>Tap Navigate to drive. ' + h(nm) + ' gets no text: ' + (timed ? 'texts are off for them.' : 'the office has not set a time.') + '</span></div>')
       : '<div class="strip ok"><i></i><span>' + (held ? h(nm) + ' can see your truck. The text did not go out: tap Send text at the top.' : timed && c.texts_visit ? 'We texted ' + h(nm) + '. They can see your truck.' : h(nm) + ' can see your truck.') + '</span></div>';
     return sbar(1) +
@@ -1361,12 +1367,16 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     if (OB.down || OB.list.some(function (x) { return !x.stuck; })) { navClear(); return obTap('onway', body); }
     crewTap('onway', body, true).then(function () { navClear(); render(); }).catch(function (e) { if (isNet(e)) { OB.down = true; navClear(); obTap('onway', body); } });
   }
+  var navGo = false;
   function navCheck() {
     var n = null; try { n = JSON.parse(localStorage.getItem(NAVKEY) || 'null'); } catch (e) { }
     if (!n) return;
     var st = (route().stops || []).filter(function (x) { return String(x.id) === String(n.sid); })[0], cur = current();
     if (!st || n.day !== route().day || Date.now() - n.at > 30 * 60e3 || st.status !== 'scheduled') return navClear();
-    if (cur && String(cur.id) === String(st.id) && route().route && route().route.status === 'live') { navClear(); lateGo({ kind: 'onway', at: n.at, body: { stopId: st.id } }).then(function (x) { act('onway', Object.assign({ stopId: st.id, at: new Date(n.at).toISOString() }, x)); }); }
+    if (navGo || !cur || String(cur.id) !== String(st.id) || !route().route || route().route.status !== 'live') return;
+    // The saved tap is thrown away only after it went out. The phone can close the app while it still looks for its spot.
+    navGo = true;
+    lateGo({ kind: 'onway', at: n.at, body: { stopId: st.id } }).then(function (x) { if (!S.busy) return act('onway', Object.assign({ stopId: st.id, at: new Date(n.at).toISOString() }, x)).then(navClear); }).catch(function () { }).then(function () { navGo = false; });
   }
   function yardBack(id) {
     sheetAsk('Go back to this yard?', 'It opens again at the boxes and the gate photo. When you finish, the customer gets the done text with the photo.', 'Yes, open this yard', function () { act('reopen', { stopId: Number(id) || id }); }, 'Not now');
