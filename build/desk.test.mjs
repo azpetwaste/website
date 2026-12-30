@@ -1388,6 +1388,19 @@ else {
     ok('the done text still goes, once', TW.sent.length === t0 + 1 && /Your yard is done/.test(TW.sent[t0].body), TW.sent.slice(t0).map((x) => x.body));
     r = await call('/api/crew/done', 'POST', { stopId: ls.id, at: tDone }, tt);
     ok('the same saved Done sent twice changes nothing and texts nobody twice', r.status === 200 && TW.sent.length === t0 + 1);
+    // Dec 29, 2026: a Navigate tap waited 4 minutes with no signal and went out as he stood at the gate.
+    for (const [who, there] of [['gate', true], ['far', false]]) {
+      const g = await mk(who + 'tap@example.com', 'Tess ' + who, there ? '6235550251' : '6235550252', true, wd);
+      await db.query(`update public.customers set service_time = '08:00' where id = $1`, [g]);
+      await call('/api/office/plan', 'POST', { date: today }, owner);
+      const gs = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [g, today])).rows[0];
+      const tn = TW.sent.length;
+      await call('/api/crew/onway', 'POST', Object.assign({ stopId: gs.id, at: ago(4) }, there ? { there: true } : {}), tt);
+      const gr = (await db.query('select status from public.stops where id = $1', [gs.id])).rows[0];
+      if (there) ok('a tap 4 minutes late with the truck at the yard: the visit moves on and no "on our way" text goes', gr.status === 'on_the_way' && TW.sent.length === tn, TW.sent.slice(tn));
+      else ok('a tap 4 minutes late and still driving: the text goes', gr.status === 'on_the_way' && TW.sent.length === tn + 1 && /on our way/i.test(TW.sent[tn].body), TW.sent.slice(tn));
+      await db.query(`update public.stops set status = 'done', done_at = now() where id = $1`, [gs.id]);
+    }
     const odd = await mk('odd@example.com', 'Ola Odd', '6235550209', false, wd);
     await call('/api/office/plan', 'POST', { date: today }, owner);
     const os = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [odd, today])).rows[0];
@@ -2311,6 +2324,14 @@ if (!OLD) {
   ok('the Texts log: Replies shows only replies', rep.length > 0 && rep.every((x) => x.status === 'received') && rep.some((x) => x.body === 'Audit reply'), rep.length);
   ok('Did not send shows only what failed', bad.length > 0 && bad.every((x) => x.status === 'failed') && bad.some((x) => x.body === 'Audit failed'), bad.length);
   ok('All shows both, and a made up filter is All', all.some((x) => x.body === 'Audit reply') && all.some((x) => x.body === 'Audit failed') && odd.length === all.length, [all.length, odd.length]);
+  // A reply someone took care of: both owners see it, and it can go back on the list.
+  const rep1 = (await db.query(`select id from public.messages where body = 'Audit reply'`)).rows[0].id, repOf = async () => (await call('/api/office/texts?show=replies', 'GET', null, owner)).d.log.find((x) => x.id === rep1);
+  ok('a new reply has nobody on it', (await repOf()).sent_by === null);
+  r = await call('/api/office/text', 'POST', { id: rep1, status: 'answered' }, owner);
+  ok('answered: it keeps its place in the log and says who took it', r.status === 200 && (await repOf()).status === 'received' && !!(await repOf()).sent_by, await repOf());
+  await call('/api/office/text', 'POST', { id: rep1, status: 'answered', open: true }, owner);
+  ok('and it can go back on the list', (await repOf()).sent_by === null);
+  ok('a scooper cannot mark one answered', (await call('/api/crew/text', 'POST', { id: rep1, status: 'answered' }, mt)).status === 400);
   // The truck link for a visit happening now.
   const rt = (await db.query(`insert into public.routes (day, staff_id, status) values ($1, $2, 'live') on conflict (day, staff_id) do update set status = 'live' returning id`, [day0, maria.id])).rows[0].id;
   await db.query('delete from public.stops where route_id = $1', [rt]);

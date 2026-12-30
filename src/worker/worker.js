@@ -3919,6 +3919,12 @@ async function dropOnWayText(env, stopId) {
 }
 async function markText(s, env, b, crewOnly) {
   const id = parseInt(b.id, 10);
+  // A customer's reply that someone took care of (audit, Dec 30, 2026): it stays `received` and `sent_by` says who, so
+  // the owner and the office see the same list of who still waits for an answer. `open: true` puts it back.
+  if (id && b.status === 'answered' && !crewOnly) {
+    await db(env, 'PATCH', 'messages?id=eq.' + id + '&status=eq.received', { sent_by: b.open === true ? null : s.id }, 'return=minimal');
+    return ok({ ok: true });
+  }
   if (!id || !['sent', 'skipped'].includes(b.status)) return fail(400, 'Pick sent or skip.');
   if (crewOnly && s.role === 'scooper') {
     const mine = await db(env, 'GET', 'messages?id=eq.' + id + '&select=id,stop:stops(day,route:routes(staff_id))');
@@ -4166,12 +4172,12 @@ function tapTime(b, day) {
 // A Navigate tap that reaches the server this late was saved on the phone with no signal. The truck is most likely at
 // the house by now, so the customer is not told "we are on our way" after the fact. Their link still shows the visit.
 const LATE_ONWAY_MIN = 10;
-async function startStop(env, routeId, stopId, at) {
+async function startStop(env, routeId, stopId, at, there) {
   const busy = await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=in.(on_the_way,here)&select=id');
   if (busy.length) return null;
   const next = (await db(env, 'GET', 'stops?route_id=eq.' + routeId + '&status=eq.scheduled' + (stopId ? '&id=eq.' + parseInt(stopId, 10) : '') + '&order=position,id&limit=1&select=id,day,code,customer:customers(id,phone,texts_visit)'))[0];
   if (!next) return null;
-  const when = at || new Date().toISOString(), late = Date.now() - Date.parse(when) > LATE_ONWAY_MIN * 60e3;
+  const when = at || new Date().toISOString(), late = there === true || Date.now() - Date.parse(when) > LATE_ONWAY_MIN * 60e3;
   await db(env, 'PATCH', 'stops?id=eq.' + next.id + '&status=eq.scheduled', { status: 'on_the_way', on_way_at: when }, 'return=minimal');
   const t = late ? {} : await timesOf(env, [next]).catch(() => ({}));
   if (t[next.id]) await queueText(env, next.customer, next.id, 'on_the_way', next.code);
@@ -4185,7 +4191,8 @@ async function crewOnWay(s, env, b) {
   if (st.status !== 'scheduled') return crewToday(s, env);
   if (!st.route || st.route.status !== 'live') return fail(400, 'Tap Start route first.');
   const at = tapTime(b, st.day);
-  const started = await startStop(env, st.route.id, st.id, at);
+  // `there`: the tap waited on the phone with no signal and the phone is at the yard now (Dec 30, 2026). No "on our way" text.
+  const started = await startStop(env, st.route.id, st.id, at, b.there === true && Date.now() - Date.parse(at) > 60e3);
   // Navigate sends where the phone is at the tap (Dec 11, 2026). Google Maps opens in the same tap and the crew page stops
   // sending its place, so this spot, saved just after the tap, is often the only one the customer's link gets for a
   // while: it gives them a truck on the map and an arrival time that counts down.
@@ -5760,7 +5767,7 @@ async function officeCustomer(env, id, told) {
   if (!c) return fail(404, 'Customer not found.');
   const stamp = (await notesStamps(env, [c.id]))[c.id];
   if (stamp) { c.notes_at = stamp.at; c.notes_by = stamp.by; }
-  const visits = await db(env, 'GET', 'stops?customer_id=eq.' + id + '&select=id,day,status,reason,note,photo_path,no_photo,done_at&order=day.desc&limit=30');
+  const visits = await db(env, 'GET', 'stops?customer_id=eq.' + id + '&select=id,day,status,reason,note,photo_path,no_photo,arrived_at,done_at&order=day.desc&limit=30');
   // The newer columns come with supabase/patch-2026-11-21.sql. Before it is run, the list still loads without them.
   let texts;
   try { texts = await db(env, 'GET', 'messages?customer_id=eq.' + id + '&select=id,kind,channel,body,status,error,sent_at,delivered_at,created_at&order=created_at.desc&limit=30'); }
@@ -5945,7 +5952,7 @@ async function officeTexts(env, show) {
   const only = LOG_SHOW[show] || '&status=neq.queued';
   const texts = await db(env, 'GET', 'messages?status=eq.queued&channel=eq.sms&select=id,kind,to_addr,body,created_at,customer:customers(name,texts_visit),stop:stops(day)&order=created_at&limit=300');
   let log = [];
-  try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,customer:customers(name)&order=created_at.desc&limit=80' + only); }
+  try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,error,sent_at,delivered_at,created_at,sent_by,customer:customers(name)&order=created_at.desc&limit=80' + only); }
   catch (e) { try { log = await db(env, 'GET', 'messages?select=id,kind,channel,to_addr,body,status,sent_at,created_at,customer:customers(name)&order=created_at.desc&limit=80' + only); } catch (e2) { log = []; } }
   const allow = smsAllow(env);
   return ok({ texts, log, twilio: smsOn(env), test: allow ? allow.size : null, auto: AUTO_KINDS });

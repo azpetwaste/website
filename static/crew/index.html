@@ -468,14 +468,23 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   /* ---------- session ---------- */
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
-  async function token() {
-    var s = load();
+  var renewing = null;
+  async function token(keep) {
+    var s = load(), left = s ? s.expires_at - Date.now() / 1000 : 0;
     if (!s) return null;
-    if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+    // The pass is renewed 10 minutes early, while a page is open and quiet. Navigate (keep) never waits for that: the
+    // map opens in the same tap and puts this page to sleep, and a tap that was still waiting for a new pass was lost.
+    if (left > (keep ? 5 : 600)) return s.access_token;
+    // One renewal at a time: coming back from the map asks for three things at once, and each one used to renew it.
+    if (!renewing) renewing = raw('POST', '/api/staff/refresh', { refresh_token: s.refresh_token }, null, keep).then(function (r) { renewing = null; return r; }, function (e) { renewing = null; throw e; });
     try {
-      var r = await raw('POST', '/api/staff/refresh', { refresh_token: s.refresh_token });
-      Object.assign(s, r.session); save(s); return s.access_token;
-    } catch (e) { if (e.status === 401) { signOut(); return null; } if (isNet(e)) throw e; return null; } // no signal is not a reason to sign him out
+      var r = await renewing;
+      s = Object.assign(load() || s, r.session); save(s); return s.access_token;
+    } catch (e) {
+      if (e.status === 401) { signOut(); return null; }
+      if (left > 5) return s.access_token; // still good for a few minutes: use it and try again on the next call
+      if (isNet(e)) throw e; return null; // no signal is not a reason to sign him out
+    }
   }
   // keep: the request goes on even if the page is put to sleep right after (Navigate opens the map app). Small bodies only.
   async function raw(method, path, body, t, keep) {
@@ -494,12 +503,37 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   }
   async function api(method, path, body, keep) {
     if (DEMO) return demoApi(method, path, body || {});
-    var t = await token();
+    var t = await token(keep);
     if (!t) { signOut(); throw new Error('Please sign in again.'); }
     try { return await raw(method, path, body, t, keep); }
     catch (e) { if (e.status === 401) signOut(); throw e; }
   }
   // No answer at all, or the server or the network in between failed: worth trying again later.
+  /* ---------- answers that cross on the way back (audit, Dec 30, 2026) ----------
+     Juan: "the tracking app feels a little buggy." Coming back from Google Maps the page asks for the route and, in the
+     same second, marks the yard as reached. When the older answer landed last, the screen jumped from the yard back to
+     the drive and marked the yard again: on Dec 29 four times in four seconds. So every ask for the route has a number,
+     and an answer older than what is on the screen is dropped. A plain look at the route that ran while a tap was being
+     sent is dropped too: it may have been read before the tap was saved, and the tap brings a fresh route of its own. */
+  var ASK = { n: 0, shown: 0, taps: [] };
+  function askStart(tap) {
+    var a = { n: ++ASK.n, at: Date.now() };
+    if (tap) ASK.taps.push(a);
+    else a.crossed = ASK.taps.some(function (t) { return a.at - t.at < 16000; }); // a tap gives up after 15 seconds
+    return a;
+  }
+  function askShow(a, d) {
+    if (!d || !d.stops) return false;
+    if (S.data.today && (a.crossed || a.n < ASK.shown)) return false;
+    ASK.shown = a.n; S.data.today = d; return true;
+  }
+  async function crewTap(kind, body, keep) {
+    var a = askStart(true), d;
+    try { d = await api('POST', '/api/crew/' + kind, body || {}, keep); }
+    finally { ASK.taps = ASK.taps.filter(function (x) { return x !== a; }); }
+    askShow(a, d);
+    return d;
+  }
   function isNet(e) { return !!e && (e.net || e.status >= 500 || e.status === 408 || e.status === 429); }
 
   /* ---------- weak signal: taps wait on the phone and go in order (Joe's project, Dec 15, 2026) ----------
@@ -586,8 +620,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     while (true) {
       var it = OB.list.filter(function (x) { return !x.stuck; })[0]; if (!it) break;
       try {
-        var d = await api('POST', '/api/crew/' + it.kind, Object.assign({}, it.body, { at: it.at }), it.kind !== 'photo');
-        if (d && d.stops) S.data.today = d;
+        await crewTap(it.kind, Object.assign({}, it.body, { at: it.at }, await lateGo(it)), it.kind !== 'photo');
         if (it.kind === 'photo') { var pw = photoWait(); if (pw && String(pw.sid) === String(it.body.stopId)) photoKeep(null); }
         await obDel(it); OB.down = false; sent++;
       } catch (e) {
@@ -945,7 +978,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   }
 
   /* ---------- GPS and screen awake while a route is live ---------- */
-  var gps = { id: null, last: 0, pos: null, at: 0, lock: null };
+  var gps = { id: null, last: 0, pos: null, at: 0, lock: null, off: false };
   function sendPos(c, keep) {
     gps.last = Date.now();
     return api('POST', '/api/crew/ping', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed, heading: c.heading }, keep).catch(function () { });
@@ -953,9 +986,10 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   function watchGps() {
     gps.id = navigator.geolocation.watchPosition(function (p) {
       gps.pos = p.coords; gps.at = Date.now();
+      if (gps.off) { gps.off = false; render(); }
       if (gps.at - gps.last >= 15000) sendPos(p.coords);
       autoArrive();
-    }, function () { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    }, function (e) { if (e && e.code === 1 && !gps.off) { gps.off = true; render(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   }
   function startGps() {
     if (DEMO || gps.id != null || !navigator.geolocation) return;
@@ -968,14 +1002,31 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   // the screen, and the moment it is back, a fresh spot right away and a new watch (a phone can drop the old one quietly).
   document.addEventListener('visibilitychange', function () {
     if (gps.id == null) return;
-    if (document.visibilityState === 'hidden') { if (gps.pos && Date.now() - gps.at < 30000) sendPos(gps.pos, true); return; }
+    if (document.visibilityState === 'hidden') { if (gps.pos && Date.now() - gps.at < 30000 && Date.now() - gps.last > 3000) sendPos(gps.pos, true); return; }
     keepAwake();
     try { navigator.geolocation.clearWatch(gps.id); } catch (e) { }
     watchGps();
     navigator.geolocation.getCurrentPosition(function (p) { gps.pos = p.coords; gps.at = Date.now(); sendPos(p.coords); autoArrive(); }, function () { }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     if (S.view === 'route' || S.tab === 'route') refreshRoute();
   });
+  // Location turned off for this app: nobody is told by the phone, and the customer's link shows no truck. So say it here.
+  function gpsBar() {
+    if (!gps.off || !route().route || route().route.status !== 'live') return '';
+    return '<div class="strip bad" role="status"><i></i><span>Location is off, so customers cannot see your truck. Turn it on for this app in your phone settings.</span></div>';
+  }
   function meters(a, b) { var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r; var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2); return 6371000 * 2 * Math.asin(Math.sqrt(x)); }
+  // A Navigate tap that waited on the phone more than 2 minutes: is the truck at the yard already? Then the customer is not
+  // told "we are on our way" while we stand at the gate (it happened Dec 29, 2026). Never blocks the tap for long.
+  function lateGo(it) {
+    var none = Promise.resolve({});
+    if (DEMO || it.kind !== 'onway' || Date.now() - Date.parse(new Date(it.at).toISOString()) < 120e3 || !navigator.geolocation) return none;
+    var st = (route().stops || []).filter(function (x) { return String(x.id) === String(it.body.stopId); })[0], c = st && st.customer;
+    if (OB.list.some(function (x) { return x.kind === 'arrive' && String((x.body || {}).stopId) === String(it.body.stopId); })) return Promise.resolve({ there: true });
+    if (!c || c.lat == null) return none;
+    return new Promise(function (ok) {
+      navigator.geolocation.getCurrentPosition(function (p) { ok(meters({ lat: p.coords.latitude, lng: p.coords.longitude }, { lat: c.lat, lng: c.lng }) <= 400 ? { there: true } : {}); }, function () { ok({}); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 5000 });
+    });
+  }
   function autoArrive() {
     var cur = current(); if (!cur || cur.status !== 'on_the_way' || !gps.pos || S.busy) return;
     var c = cur.customer; if (c.lat == null || gps.pos.accuracy > 60) return;
@@ -997,7 +1048,8 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   var TKEY = 'apw_today';
   async function refreshRoute() {
     try {
-      S.data.today = await api('GET', '/api/crew/today');
+      var a = askStart(false);
+      askShow(a, await api('GET', '/api/crew/today'));
     } catch (e) {
       // No signal as the app opens: show the route this phone saw last today, with the saved taps on top.
       var kept = null; try { kept = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (x) { }
@@ -1016,11 +1068,12 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     if (OBQ[kind] && (OB.down || OB.list.some(function (x) { return !x.stuck; }))) return obTap(kind, body || {});
     if (!OBQ[kind] && OB.list.some(function (x) { return !x.stuck; })) return toast('Your saved taps are still sending. Try again when they are sent.');
     S.busy = true; render();
-    try { S.data.today = await api('POST', '/api/crew/' + kind, body || {}); S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
+    try { await crewTap(kind, body); S.check = {}; S.shot = null; S.photoFail = null; S.photoFor = null; }
     catch (e) {
       if (OBQ[kind] && isNet(e)) { S.busy = false; OB.down = true; return obTap(kind, body || {}); }
       if (e.code === 'location_consent') { S.busy = false; render(); return sheetAsk('Share your location?', e.message, 'I agree. Start my route', function () { act(kind, Object.assign({}, body, { locationOk: true })); }, 'Not now'); }
-      if (e.code !== 'location_consent') toast(e.message);
+      toast(e.message);
+      if (!isNet(e)) { S.busy = false; return refreshRoute(); } // the server said no: show the route as it is now
     }
     S.busy = false;
     var r = route().route; if (r && r.status === 'live') startGps(); else stopGps();
@@ -1074,7 +1127,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   function viewRoute() {
     var d = route(), r = d.route, stops = d.stops || [];
     if (!d.day) return '<div class="narrow"><p class="empty">Loading…</p></div>';
-    var cur = current(), out = obBar() + textRows(d, stops);
+    var cur = current(), out = obBar() + gpsBar() + textRows(d, stops);
     // The video card shows before the day starts only, so a screen in the middle of a yard has one job.
     if (!r || !stops.length) return '<div class="narrow">' + out + newApp() + notDoneBoxes(stops) + '<div style="padding:60px 0"><div class="lbl">' + h(d.dayName) + '</div><p class="h1">No yards for you today.</p><p class="sub">Think that is wrong? Call the office.</p></div></div>';
     if (cur && S.cantFor && String(S.cantFor) === String(cur.id)) out += viewCant(cur);
@@ -1272,8 +1325,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     if (OB.list.some(function (x) { return !x.stuck; })) return toast('Your saved taps are still sending. Try again when they are sent.');
     S.busy = true; render();
     try {
-      var res = await api('POST', '/api/crew/order', body), o = res.order || {};
-      S.data.today = res;
+      var res = await crewTap('order', body), o = res.order || {};
       if (body.next) { S.justDone = null; S.cantFor = null; S.photoFor = null; S.check = {}; }
       toast(o.best ? 'Back in the app\'s best order.' : o.addMin > 0 ? 'Moved. This adds about ' + o.addMin + ' min of driving.' : o.addMin < 0 ? 'Moved. This saves about ' + (-o.addMin) + ' min of driving.' : 'Moved.');
     } catch (e) { toast(e.message); }
@@ -1305,16 +1357,16 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     // Where the phone is right now goes with the tap: Google Maps opens in the same tap and this page stops sending its
     // place, so this spot gives the customer a truck on the map and an arrival time that counts down.
     var body = { stopId: st.id }, c = gps.pos;
-    if (c && Date.now() - gps.at < 60000) { body.lat = c.latitude; body.lng = c.longitude; body.accuracy = c.accuracy; body.speed = c.speed; body.heading = c.heading; }
+    if (c && Date.now() - gps.at < 60000) { body.lat = c.latitude; body.lng = c.longitude; body.accuracy = c.accuracy; body.speed = c.speed; body.heading = c.heading; gps.last = Date.now(); }
     if (OB.down || OB.list.some(function (x) { return !x.stuck; })) { navClear(); return obTap('onway', body); }
-    api('POST', '/api/crew/onway', body, true).then(function (d) { S.data.today = d; navClear(); render(); }).catch(function (e) { if (isNet(e)) { OB.down = true; navClear(); obTap('onway', body); } });
+    crewTap('onway', body, true).then(function () { navClear(); render(); }).catch(function (e) { if (isNet(e)) { OB.down = true; navClear(); obTap('onway', body); } });
   }
   function navCheck() {
     var n = null; try { n = JSON.parse(localStorage.getItem(NAVKEY) || 'null'); } catch (e) { }
     if (!n) return;
     var st = (route().stops || []).filter(function (x) { return String(x.id) === String(n.sid); })[0], cur = current();
     if (!st || n.day !== route().day || Date.now() - n.at > 30 * 60e3 || st.status !== 'scheduled') return navClear();
-    if (cur && String(cur.id) === String(st.id) && route().route && route().route.status === 'live') { navClear(); act('onway', { stopId: st.id }); }
+    if (cur && String(cur.id) === String(st.id) && route().route && route().route.status === 'live') { navClear(); lateGo({ kind: 'onway', at: n.at, body: { stopId: st.id } }).then(function (x) { act('onway', Object.assign({ stopId: st.id, at: new Date(n.at).toISOString() }, x)); }); }
   }
   function yardBack(id) {
     sheetAsk('Go back to this yard?', 'It opens again at the boxes and the gate photo. When you finish, the customer gets the done text with the photo.', 'Yes, open this yard', function () { act('reopen', { stopId: Number(id) || id }); }, 'Not now');
@@ -1329,7 +1381,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   async function saveYardNote(id, note) {
     var later = function () { return obTap('yardnote', { stopId: id, note: note }).then(function () { toast('Yard notes saved on this phone. They send when you have signal.'); }); };
     if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return later();
-    try { S.data.today = await api('POST', '/api/crew/yardnote', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Yard notes saved' : 'Yard notes taken off'); }
+    try { await crewTap('yardnote', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Yard notes saved' : 'Yard notes taken off'); }
     catch (e) { if (isNet(e)) { OB.down = true; return later(); } toast(e.message); }
     render();
   }
@@ -1337,7 +1389,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
   async function saveNote(id, note) {
     var later = function () { return obTap('note', { stopId: id, note: note }).then(function () { toast('Note saved on this phone. It sends when you have signal.'); }); };
     if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return later();
-    try { S.data.today = await api('POST', '/api/crew/note', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Note saved' : 'Note taken off'); }
+    try { await crewTap('note', { stopId: id, note: note }); toast(String(note || '').trim() ? 'Note saved' : 'Note taken off'); }
     catch (e) { if (isNet(e)) { OB.down = true; return later(); } toast(e.message); }
     render();
   }
@@ -1355,7 +1407,7 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     var queue = async function () { S.busy = false; OB.down = true; await obTap('photo', pb); return photoDone(sid); };
     if (OB.down || OB.list.some(function (x) { return !x.stuck; })) return queue();
     for (var k = 0; k < 2 && !okSave; k++) {
-      try { await api('POST', '/api/crew/photo', pb); okSave = true; }
+      try { await crewTap('photo', pb); okSave = true; }
       catch (e) { last = e; if (!isNet(e)) break; if (k === 0) await new Promise(function (r) { setTimeout(r, 1200); }); }
     }
     if (!okSave && isNet(last)) return queue();
@@ -2591,7 +2643,8 @@ a.ib{display:inline-flex;padding:0 16px;align-items:center;flex:none;text-decora
     await obLoad();
     var s = load();
     if (!s) { S.view = 'signin'; NAV.n = 0; si.step = 'email'; navReplace(); return render(); }
-    try { var me = await api('GET', '/api/staff/me'); s.role = me.staff.role; s.name = me.staff.name; save(s); S.me = { id: me.staff.id }; }
+    // Read the saved sign in again before writing it: the call may have renewed it, and the old one must not come back.
+    try { var me = await api('GET', '/api/staff/me'); s = Object.assign(load() || s, { role: me.staff.role, name: me.staff.name }); save(s); S.me = { id: me.staff.id }; }
     catch (e) { if (!load()) return; toast(e.message); }
     S.role = s.role;
     if (s.role === 'scooper') { S.view = 'route'; navStart(); render(); await refreshRoute(); return obFlush(); }
