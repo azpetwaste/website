@@ -1862,7 +1862,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
       else if (j.status === 'held' && !j.stop_id) { o.bad = 1; o.s = 'One time cleanup on ' + dayLabel(j.day) + '. It is not on a route.'; once('set', 'New day'); add('pay', o); }
       else if (j.status === 'failed') { o.bad = 1; o.s = 'One time cleanup. The card said no. Do not go.'; once(past ? 'set' : 'hold', past ? 'New day' : 'Try again'); add('pay', o); }
     });
-    var L = S.data.leads, leads = L ? L.leads : [];
+    var L = S.data.leads, leads = (L && L.leads) || [];
     leads.forEach(function (l) { var j = l.job; if (j && j.status === 'owed') add('pay', { ic: 'money', bad: 1, t: l.name, s: 'Owes ' + usd(j.total_cents - j.paid_cents) + ' for a one time cleanup.', b: btn('Open', 'data-nlead="' + l.id + '"'), tap: 'data-nlead="' + l.id + '"' }); });
     ((S.data.book && S.data.book.customers) || []).forEach(function (c) {
       if (c.status === 'past_due') add('pay', { ic: 'money', bad: 1, t: c.name || c.email, s: 'The card did not go through. No visits until it does.', b: btn('Fix it', 'data-cust="' + c.id + '"'), tap: 'data-cust="' + c.id + '"' });
@@ -2128,7 +2128,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
       }
       el.innerHTML = '<div class="pane" role="dialog" aria-modal="true"><div class="lbl">' + h(r.staff ? r.staff.name : 'Route') + ', ' + h(dayLabel(d.day)) + '</div><p class="big" style="font-size:26px">Move ' + ys(ids.length) + ' to which day?</p>' +
         '<div class="dgrid">' + loads.days.filter(function (x) { return x.day !== d.day; }).map(function (x) { var full = x.yards + ids.length > loads.cap;
-          return '<button class="dpick' + (st.to === x.day ? ' on' : '') + '" data-to="' + x.day + '" aria-pressed="' + (st.to === x.day ? 'true' : 'false') + '"><b>' + h(dayLabel(x.day).replace(',', '')) + (loads.best === x.day ? ' <span class="tag ok">Best</span>' : '') + '</b><span class="s' + (full ? ' over' : '') + '">' + ys(x.yards) + (full ? ', full' : '') + (x.addMiles != null ? ' · +' + x.addMiles + ' mi' : '') + '</span></button>'; }).join('') + '</div>' + ask +
+          return '<button class="dpick' + (st.to === x.day ? ' on' : '') + '" data-to="' + x.day + '" aria-pressed="' + (st.to === x.day ? 'true' : 'false') + '"><b>' + h(dayLabel(x.day).replace(',', '')) + (loads.best === x.day ? ' <span class="tag ok">Best</span>' : '') + '</b><span class="s' + (full ? ' over' : '') + '">' + (x.yards ? ys(x.yards) : 'empty') + (full ? ', full' : '') + (x.addMiles ? ' · +' + x.addMiles + ' mi' : '') + '</span></button>'; }).join('') + '</div>' + ask +
         '<span class="lbl" style="display:block;margin-top:18px">For how long?</span><div class="chips" style="margin-top:8px"><button class="chip' + (st.forever ? '' : ' on') + '" data-fv="0">Just this visit</button><button class="chip' + (st.forever ? ' on' : '') + '" data-fv="1">Every week from now on</button></div>' +
         '<p style="color:var(--mute);font-size:15px;margin:8px 0 0">' + (st.forever ? 'This changes their regular day. Each customer gets an email with the new day.' : 'Next time they are back on their regular day.') + '</p>' +
         '<div style="height:12px"></div><button class="btn" id="mv"' + (st.to ? '' : ' disabled') + '>' + (st.to ? 'Yes, move to ' + h(dayLabel(st.to)) : 'Pick a day') + '</button><button class="btn ghost" id="mx" style="margin-top:8px">Back</button></div>';
@@ -2430,7 +2430,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
       row('Day 7', 'You get an email to call them.') +
       row('Day 14', 'Their plan ends and they get a final notice. If we did work they did not pay for, they cannot book again until they pay.') + '</ul>' +
       (S.role === 'owner' ? '<p style="color:var(--mute);font-size:15px;line-height:1.5;margin:12px 0 0">' + (l.on ? 'Days 3, 7 and 14 run on their own each evening.' : l.testedAt ? 'You got the test emails on ' + h(new Date(l.testedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '. Turn it on when they look right.' : 'Send the emails to yourself first. Then you can turn it on.') + '</p>' +
-        '<div class="grid2" style="margin-top:10px"><button class="btn' + (l.on || l.testedAt ? ' ghost' : '') + '" data-o="latetest">Send the emails to me</button>' + (l.on ? '<button class="btn ghost" data-o="lateoff">Turn it off</button>' : l.testedAt ? '<button class="btn" data-o="lateon">Turn it on</button>' : '') + '</div>' : '') + '</div></details>';
+        '<div class="grid2" style="margin-top:10px"><button class="btn ghost" data-o="latetest">Send the emails to me</button>' + (l.on ? '<button class="btn ghost" data-o="lateoff">Turn it off</button>' : l.testedAt ? '<button class="btn" data-o="lateon">Turn it on</button>' : '') + '</div>' : '') + '</div></details>';
   }
   function officeMoney(m) {
     var out = '<div class="phead"><div><h1>Money</h1></div></div>'; if (!m) return out + '<p class="empty">Loading…</p>';
@@ -2576,7 +2576,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
       (c.status === 'active' || c.status === 'trialing' ? '' : '<p style="margin-top:8px">' + tag(c.status) + '</p>') + '</div><div class="cbody">' +
       iconRow([].concat(c.phone ? [['call', 'Call', 'href="tel:+1' + h(c.phone) + '"'], ['texts', 'Text', 'href="' + h(sms(c.phone, '')) + '"']] : [], c.address ? [['nav', 'Map', 'href="' + h(maps(c)) + '" target="_blank" rel="noopener"']] : [], link ? [['money', 'Card link', 'data-c="card"']] : [])) +
       (S.sel.told ? '<p class="banner ok"><i></i><span>' + h(toldLine(S.sel.told, c)) + '</span></p>' : '') +
-      (c.lat == null && c.address && booked ? '<p class="banner warn"><i></i><span>We cannot find this house on the map, so it cannot go on a route. <button class="link" id="pin" style="padding:0;min-height:44px;color:inherit">Find it now</button></span></p>' : '') +
+      (c.lat == null && c.address && booked ? '<p class="banner warn"><i></i><span>We cannot find this yard on the map, so it cannot go on a route. <button class="link" id="pin" style="padding:0;min-height:44px;color:inherit">Find it now</button></span></p>' : '') +
       // A card that failed, or a sign up that stopped at the card, is the one thing to do here.
       (link && fixCard ? '<section class="ccard hot"><h3>' + (c.status === 'past_due' ? 'Fix the card' : 'Finish the sign up') + '</h3><p>' + h(cardLinkLine(c)) + '</p>' + (c.phone ? '<a class="btn" href="' + h(sms(c.phone, cardLinkText(c, link))) + '">Text them the link</a>' : '') + '<button class="btn ghost" id="cl_copy">Copy the link</button>' + (c.status === 'checkout' && waits(c.id) ? '<button class="btn ghost" id="rch">I talked to them</button>' : '') + '</section>' : '') +
       (S.sel.once ? '<section class="ccard oncec">' + onceBox(S.sel.once, S.sel.once) + '</section>' : c.status === 'checkout' ? '' : c.service_day == null && booked
