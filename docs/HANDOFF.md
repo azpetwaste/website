@@ -161,6 +161,18 @@ Joe's words and the rules are in `.claude/rules/signup-billing.md` under A faile
 - `sheetForm` takes `opts` (a pick list) and `min` and `max` on a date.
 - **For the field app:** no server or database change, and no scooper screen changed. Training video and training page rebuilt with two new office clips.
 
+## Dec 21, 2026: the evening run stays under Cloudflare's limit (Field App, live since Dec 21: Joe picked "Yes, push it live")
+- **What was wrong.** Cloudflare's free plan lets one call to our server make 50 requests of its own. With six or more visits the next day the evening run went past that. On Dec 7 the last text went an hour late. On Dec 14 and Dec 20 the fifth text stayed "sending" with no Twilio id, so nobody can tell from our side if that customer got it, and the sixth went an hour late. Everyone got the night before email.
+- **The fix.** `worker.js` counts its own requests (`REQS`, `out`, `room`). `nightRun` and `nightMails` stop while there is still room to save what happened, and answer how many are `left`. The `apw-cron` Worker already calls again until `left` is 0. A text stuck at "sending" for two minutes is picked up by the next run.
+- **Still over 50 on a big change:** Preplan with more than a few houses, Plan the week, moving many yards at once. The cure is Cloudflare's paid plan (10,000 requests a call). When it is on, set `REQ_MAX` to `10000` in Cloudflare Pages too.
+- **For the website session:** `db`, `mail`, `signedIn` and `stripe` go out through `out(env, ...)` now, so the card holds you added to the evening run (PR 38) are counted too. Nothing else of yours changed. No database change.
+
+## Dec 21, 2026: the full audit of the Field App (branch `claude/project-thread-b6y75f`, not live until Joe says)
+- Mostly `static/crew/index.html`. The list is at the bottom of `docs/FIELD_APP.md`, the rules in `.claude/rules/field-app.md`.
+- **One customer text changed:** the done text when there is no gate photo says "See your visit" and not "See your latched gate". `/texts/` does not show that one.
+- `worker.js`: `officeDay` (`newLeads`, `nightLate`), `officeTexts` (`show`), `track` (`noSpray`), `textBody` (`noPhoto`). No database change.
+- **The card link** you added is a big button on the customer card when the card failed or the sign up stopped at the card. For everyone else it is a small button next to Open in Stripe. Same id, `cl_copy`.
+
 ## Dec 22, 2026: the home page redesign, and "licensed" (website, branch `claude/project-thread-tevefe`; not live until Joe says so)
 Joe: "do a complete redesign of Arizona Pet Waste... just the homepage". On the license he picked "Yes, it came in. Say licensed". The rules are in `.claude/rules/public-site.md`.
 - New: `design/generator/home.py` (every home page piece and its look), `src/runtime/home.js` (the film, the phone, the sliders, the videos). Gone: `src/runtime/hv.js`, `src/runtime/reel.js`, and `REEL_CSS`, `HV_CSS` and `HOME2_CSS` in `look.py`.
@@ -221,3 +233,11 @@ Joe: "We're still not accepting cash at the moment, so get rid of that functiona
 - **A plan made by hand in Stripe** on the customer's own Stripe customer links to the row by itself (new checks in `worker.test.mjs`). On a new Stripe customer it does not.
 - **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
 - Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
+
+## Dec 30, 2026: Field App audit (Field App and server, branch `claude/project-thread-lra0pd`; not live until Joe says so)
+Joe: "I want a full check of this whole fucking app." The list is at the bottom of `docs/FIELD_APP.md`. It also carries the Dec 21 audit (PR 40), which never went live. **No database change.**
+- **Server, crew:** `/api/crew/today` also sends `from` (first promised minute of each stop) and reads side by side. `/api/crew/onway` takes `there: true`.
+- **Server, texts:** a "Yes" from someone whose texts are on is saved as a reply. A held night before text gets today's date before it goes, or is dropped when the visit is off. The "Texts stopped" email says the word they wrote.
+- **Server, office:** `/api/office/text` takes `answered`, `/api/office/texts` sends `sent_by`, `/api/office/customer` sends `arrived_at` on visits, `/api/office/day?build=1` sends `newLeads` and `nightLate`.
+- **Truck link:** `/api/track` sends `movedTo` for a visit that moved to another day, and `noSpray`.
+- New test `build/return.test.py`, in the GitHub checks. Training video and page rebuilt.
