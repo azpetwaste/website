@@ -729,16 +729,28 @@ head('Sign up: nothing doubles up');
   const sub = Object.values(S.subs)[0];
   ok('the plan events from Stripe change nothing more', (await hook(subEvt('created', sub))) === 200 && (await hook(subEvt('updated', sub))) === 200 && mails.length === before && row(U1).status === 'trialing');
   ok('a booked customer who opens sign up again is told they have a plan', (await call('/api/checkout', 'POST', good, 'good')).d.already === true);
-  // A customer who pays cash is active with no Stripe plan (Joe, Dec 28, 2026). Opening Book now again, or finishing a card
+  // A customer the office set up by hand is active before their card plan is in Stripe. Opening Book now again, or finishing a card
   // form left open from before, must not take the yard off the route or start a plan.
   const c = row(U1), had = Object.assign({}, c);
   Object.assign(c, { status: 'active', stripe_subscription_id: null });
   const forms = () => S.calls.filter((x) => x.m === 'POST' && x.p === 'checkout/sessions').length, f0 = forms();
   const again = await call('/api/checkout', 'POST', good, 'good');
-  ok('a customer who pays cash opens sign up again: told they have a plan, still active, no card form', again.d.already === true && row(U1).status === 'active' && !row(U1).stripe_subscription_id && forms() === f0, again.d);
+  ok('an active customer with no Stripe plan yet opens sign up again: told they have a plan, still active, no card form', again.d.already === true && row(U1).status === 'active' && !row(U1).stripe_subscription_id && forms() === f0, again.d);
   const plans = Object.keys(S.subs).length, m0 = mails.length;
   await hook(sessionEvt(q.s.id));
-  ok('a card form from before that is finished late starts no plan for a customer who pays cash', row(U1).status === 'active' && !row(U1).stripe_subscription_id && Object.keys(S.subs).length === plans && mails.length === m0, row(U1));
+  ok('a card form from before that is finished late starts no plan for them', row(U1).status === 'active' && !row(U1).stripe_subscription_id && Object.keys(S.subs).length === plans && mails.length === m0, row(U1));
+  // The office makes their plan by hand in Stripe. On their own Stripe customer it links by itself and nothing else moves.
+  const set = { service_day: 2, service_time: '13:00', first_visit: '2027-01-05', scooper_id: 'sc1', office_notes: 'Gate locked? Call.' };
+  Object.assign(row(U1), set);
+  const kept = () => Object.keys(set).every((k) => row(U1)[k] === set[k]);
+  const hand = Object.assign({}, sub, { id: 'sub_by_hand', status: 'active', trial_end: null, metadata: {}, default_payment_method: null, form: undefined });
+  await hook(subEvt('created', Object.assign({}, hand, { id: 'sub_other', customer: 'cus_brand_new' })));
+  ok('a plan made by hand on a new Stripe customer links to nobody', !row(U1).stripe_subscription_id && row(U1).status === 'active');
+  await hook(subEvt('created', hand, { status: 'incomplete' }));
+  ok('a plan made by hand whose first charge has not gone through changes nothing', !row(U1).stripe_subscription_id && row(U1).status === 'active');
+  await hook(subEvt('updated', hand, {}, { status: 'incomplete' }));
+  ok('a plan made by hand on their own Stripe customer links by itself: still active, day, time, scooper and notes stay, no email', row(U1).stripe_subscription_id === 'sub_by_hand' && row(U1).status === 'active' && kept() && mails.length === m0, row(U1));
+  for (const k of Object.keys(set)) delete row(U1)[k];
   Object.assign(row(U1), had);
 }
 { // The page gets there first, the webhook second.

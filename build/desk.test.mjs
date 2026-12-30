@@ -47,11 +47,6 @@ if (NOEXACT) await db.query('alter table public.customers drop column if exists 
 // yard notes). The notes still save and show, with no name on them.
 const NOSTAMP = process.env.NO_NOTE_STAMP === '1';
 if (NOSTAMP) await db.query('alter table public.customers drop column if exists office_notes_at, drop column if exists office_notes_by');
-// NO_CASH=1: the database as it is before supabase/patch-2026-12-29-cash.sql is run (no cash_due table). No screen shows
-// any cash and everything opens as before.
-const NOCASH = process.env.NO_CASH === '1';
-if (NOCASH) await db.query('drop table if exists public.cash_due');
-const PRICE3 = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/prices.json'), 'utf8')).month.week[2] * 100;
 if (OLD) await db.query(`alter table public.customers drop column if exists service_time, drop column if exists service_time2, drop column if exists texts_stopped_at;
   alter table public.stops drop column if exists visit_time;
   alter table public.messages drop column if exists provider_id, drop column if exists error, drop column if exists delivered_at;`);
@@ -1530,6 +1525,13 @@ else {
   r = await call('/api/office/night-before', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
   const dMsgs = await msgs(pD, true);
   ok('the evening run sends the night before email to a customer with no texts too', r.status === 200 && r.d.emailed >= 1 && dMsgs.filter((m) => m.kind === 'night_before' && m.channel === 'email').length === 1 && mailsTo('pre-d@example.com').some((m) => /^We will be there tomorrow/.test(m.subject)), r.d);
+  { // "On our way" only goes by text, so a customer with no texts is not promised it. They are told about the truck link.
+    const dDay = mailsTo('pre-d@example.com').find((m) => /^Your service day is/.test(m.subject)), stopD = (await db.query('select id from public.stops where customer_id = $1 and day = $2', [pD, tomorrow])).rows[0].id;
+    await call('/api/office/stop', 'POST', { id: stopD, action: 'time', time: '15:00' }, owner); await settle();
+    const dVis = mailsTo('pre-d@example.com').find((m) => /^Your visit is now/.test(m.subject));
+    ok('no texts: neither email promises an "on our way" message, both say to watch the truck on their day', !!dDay && !!dVis && [dDay, dVis].every((m) => !/on our way/.test(m.text) && /watch our truck on your day\./.test(m.text)), [dDay && dDay.text, dVis && dVis.text]);
+    ok('with texts: both emails still say it', [/^Your service day is/, /^Your visit is now/].every((x) => mailsTo('joe-test@example.com').some((m) => x.test(m.subject) && /we tell you when we are on our way\./i.test(m.text))));
+  }
   r = await call('/api/office/preplan', 'POST', { dates: [tomorrow] }, owner);
   ok('a planned house is off the waiting list, so a second plan does not touch it', !r.d.days[0].yards.some((y) => mine4.includes(y.id)));
   // Twilio off: the plan is still saved and nobody is told.
@@ -2163,121 +2165,6 @@ if (!OLD) {
   await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
   ok('a second flush does not send that day text again', TW.sent.length === n1, TW.sent.length - n1);
   delete env.SMS_HOURS;
-}
-
-// Cash to collect (Joe, Dec 28, 2026: "remind us for cash payment, end of the month please", "in the app", "leave a button
-// there so juan can click it"). The clock is moved to the days that matter: Date.now is what the server goes by.
-{
-  console.log('\nCash to collect at the end of the month');
-  const now0 = Date.now, at = (iso) => { const gap = Date.parse(iso) - now0(); Date.now = () => now0() + gap; };
-  const mk = async (key, more) => {
-    const id = await authUser('cash-' + key + '@example.com');
-    const c = Object.assign({ status: 'active', plan: 'week', dogs: 1, sub: null }, more);
-    await db.query(`insert into public.customers (id, email, name, phone, address, zip, area, plan, dogs, status, stripe_subscription_id, scooper_id, lat, lng) values ($1,$2,$3,'6235550700',$4,'85326','buckeye',$5,$6,$7,$8,$9,33.37,-112.58)`,
-      [id, 'cash-' + key + '@example.com', 'Cash ' + key, key + ' Cash St', c.plan, c.dogs, c.status, c.sub, maria.id]);
-    return id;
-  };
-  const visit = async (id, day, status = 'done') => {
-    const rt = (await db.query(`insert into public.routes (day, staff_id, status) values ($1,$2,'live') on conflict (day, staff_id) do update set status = 'live' returning id`, [day, maria.id])).rows[0].id;
-    return (await db.query(`insert into public.stops (route_id, customer_id, day, status, code) values ($1,$2,$3,$4,$5) returning id`, [rt, id, day, status, 'C' + crypto.randomBytes(4).toString('hex').toUpperCase()])).rows[0].id;
-  };
-  const rowsOf = async (id) => NOCASH ? [] : (await db.query('select month, cents, status, marked_at, staff_id from public.cash_due where customer_id = $1 order by month', [id])).rows;
-  const mt = await (async () => { await call('/api/staff/code', 'POST', { email: 'maria@example.com' }); return (await call('/api/staff/verify', 'POST', { email: 'maria@example.com', code: '123456' })).d.session.access_token; })();
-  // Nobody else in this test database is a cash customer: everyone made above with no Stripe plan gets a made up one.
-  await db.query(`update public.customers set stripe_subscription_id = 'sub_test_' || left(id::text, 8) where status = 'active' and stripe_subscription_id is null`);
-
-  // Steve's own dates: his first visit is Tuesday, December 29, 2026.
-  const steve = await mk('steve'), card = await mk('card', { sub: 'sub_card_1' }), gone = await mk('gone', { status: 'canceled' }), away = await mk('away'), three = await mk('three', { dogs: 3 }), quiet = await mk('quiet'), locked = await mk('locked');
-  await visit(steve, '2026-12-29'); await visit(card, '2026-12-08'); await visit(card, '2026-12-29'); await visit(gone, '2026-12-08'); await visit(three, '2026-12-08');
-  await visit(away, '2026-12-01');
-  at('2026-12-24T18:00:00Z');
-  r = await call('/api/office/day', 'GET', null, owner);
-  ok('before the last 7 days of the month nothing is asked', r.status === 200 && Array.isArray(r.d.cash) && r.d.cash.length === 0, r.d.cash);
-  if (NOCASH) {
-    at('2027-01-26T18:00:00Z');
-    r = await call('/api/office/day', 'GET', null, owner);
-    const m = await call('/api/office/money', 'GET', null, owner), t = await call('/api/crew/today', 'GET', null, mt);
-    ok('with no cash table yet the Schedule, Money and My route open as before, with no cash on them', r.status === 200 && r.d.cash.length === 0 && m.status === 200 && m.d.cash.list.length === 0 && t.status === 200, [r.status, m.status, t.status]);
-  } else {
-    at('2026-12-30T18:00:00Z');
-    r = await call('/api/office/day', 'GET', null, owner);
-    ok('someone who starts in the last week of December is not asked for December', !(await rowsOf(steve)).length && !r.d.cash.some((x) => x.customerId === steve), r.d.cash);
-    ok('a cash customer we worked for all month is asked, at the price of their plan (3 dogs)', r.d.cash.some((x) => x.customerId === three && x.label === 'December' && x.cents === PRICE3 && x.status === 'due' && !x.late), r.d.cash);
-    ok('a card customer and a canceled customer are never asked', !r.d.cash.some((x) => x.customerId === card || x.customerId === gone));
-    let m = await call('/api/office/money', 'GET', null, owner);
-    ok('Money names the cash customers and says when the next reminder is: January 25', m.d.cash.customers.some((x) => x.id === steve && x.monthly === 8900) && !m.d.cash.customers.some((x) => x.id === card) && m.d.cash.next === '2027-01-25', m.d.cash);
-
-    for (const d of ['2027-01-05', '2027-01-12', '2027-01-19']) await visit(steve, d);
-    await visit(quiet, '2027-01-12', 'scheduled'); await visit(locked, '2027-01-05', 'cant'); await visit(locked, '2027-01-12', 'skipped');
-    const stopId = await visit(steve, '2027-01-26', 'scheduled');
-    at('2027-01-24T18:00:00Z');
-    r = await call('/api/office/day', 'GET', null, owner);
-    ok('January 24: not yet', !r.d.cash.some((x) => x.customerId === steve));
-    ok('December was never tapped for the other customer, so it is still there and it is late', r.d.cash.some((x) => x.customerId === three && x.label === 'December' && x.late), r.d.cash);
-    at('2027-01-25T18:00:00Z');
-    const two = await Promise.all([call('/api/office/day', 'GET', null, owner), call('/api/office/day', 'GET', null, owner), call('/api/crew/today', 'GET', null, mt)]);
-    let rows = await rowsOf(steve);
-    ok('January 25: Steve is on the list, $89 for January, once, even when three phones open the app together', two.every((x) => x.status === 200) && rows.length === 1 && rows[0].month === '2027-01-01' && rows[0].cents === 8900 && rows[0].status === 'due', rows);
-    ok('someone we did no work for in January is not asked for January', !(await rowsOf(away)).some((x) => x.month === '2027-01-01'), await rowsOf(away));
-    ok('a cleanup nobody tapped Done on still counts: the reminder comes', (await rowsOf(quiet)).filter((x) => x.month === '2027-01-01' && x.status === 'due').length === 1, await rowsOf(quiet));
-    ok('visits that were skipped or could not be done do not count', !(await rowsOf(locked)).length, await rowsOf(locked));
-
-    at('2027-01-26T18:00:00Z');
-    r = await call('/api/crew/today', 'GET', null, mt);
-    let k = (r.d.stops.find((x) => x.id === stopId) || { customer: {} }).customer.cash;
-    ok('at the yard the scooper is asked to collect $89 for January', k && k.length === 1 && k[0].cents === 8900 && k[0].label === 'January' && k[0].status === 'due', k || r.d);
-    ok('no other yard on his route shows it', r.d.stops.filter((x) => x.id !== stopId).every((x) => !x.customer.cash));
-    r = await call('/api/crew/cash', 'POST', { stopId: 99999999, cashId: k[0].id }, mt);
-    ok('a yard that is not his is refused', r.status === 404 && (await rowsOf(steve))[0].status === 'due');
-    const other = (await db.query('select id from public.cash_due where customer_id = $1', [three])).rows[0].id;
-    r = await call('/api/crew/cash', 'POST', { stopId, cashId: other }, mt);
-    ok('and so is the cash of another customer', r.status === 404 && (await rowsOf(three))[0].status === 'due');
-    r = await call('/api/crew/cash', 'POST', { stopId, cashId: 'x' }, mt);
-    ok('a broken id is refused', r.status === 404);
-    const tapped = new Date(Date.now() - 20 * 60e3).toISOString();
-    r = await call('/api/crew/cash', 'POST', { stopId, cashId: k[0].id, at: tapped }, mt);
-    k = r.d.stops.find((x) => x.id === stopId).customer.cash; rows = await rowsOf(steve);
-    ok('Got the cash: saved with who and when, a tap that waited for signal keeps its own time', r.status === 200 && rows[0].status === 'paid' && rows[0].staff_id === maria.id && Date.parse(rows[0].marked_at) === Date.parse(tapped) && k[0].status === 'paid' && k[0].by === 'Maria Lopez' && k[0].mine === true, [rows, k]);
-    await call('/api/crew/cash', 'POST', { stopId, cashId: k[0].id }, mt);
-    await call('/api/office/cash', 'POST', { id: k[0].id, action: 'got' }, owner);
-    ok('tapped again, there and in the office: the first name and time stay', Date.parse((await rowsOf(steve))[0].marked_at) === Date.parse(tapped) && (await rowsOf(steve))[0].staff_id === maria.id);
-    r = await call('/api/office/day', 'GET', null, owner);
-    ok('the office sees who has the cash', r.d.cash.some((x) => x.customerId === steve && x.status === 'paid' && x.by === 'Maria Lopez'), r.d.cash);
-    r = await call('/api/crew/cash', 'POST', { stopId, cashId: k[0].id, undo: true }, mt);
-    ok('he takes his own tap back', r.status === 200 && (await rowsOf(steve))[0].status === 'due' && (await rowsOf(steve))[0].marked_at === null);
-    r = await call('/api/office/cash', 'POST', { id: k[0].id, action: 'got' }, owner);
-    ok('the office taps it on the Schedule', r.status === 200 && r.d.cash.some((x) => x.id === k[0].id && x.status === 'paid' && x.by === 'Joe'), r.d);
-    r = await call('/api/crew/cash', 'POST', { stopId, cashId: k[0].id, undo: true }, mt);
-    ok('the scooper cannot take back a tap of the office', r.status === 404 && (await rowsOf(steve))[0].status === 'paid', r.d.error);
-
-    r = await call('/api/office/cash', 'POST', { id: other, action: 'off' }, owner);
-    ok('Not owed: off the list', r.status === 200 && r.d.cash.some((x) => x.id === other && x.status === 'off'));
-    at('2027-01-31T18:00:00Z');
-    await call('/api/office/day', 'GET', null, owner);
-    ok('a month that was tapped, or is not owed, never comes back on its own', (await rowsOf(steve)).filter((x) => x.month === '2027-01-01').every((x) => x.status === 'paid') && (await rowsOf(three)).filter((x) => x.month === '2026-12-01').every((x) => x.status === 'off'));
-    r = await call('/api/office/cash', 'POST', { id: other, action: 'undo' }, owner);
-    ok('the office undoes it', r.d.cash.some((x) => x.id === other && x.status === 'due' && x.late));
-    r = await call('/api/office/cash', 'POST', { id: other, action: 'steal' }, owner);
-    ok('an action we do not know is refused', r.status === 400);
-    r = await call('/api/office/cash', 'POST', { id: other, action: 'got' }, mt);
-    ok('a scooper cannot use the office button', r.status === 403);
-    r = await call('/api/office/cash', 'POST', { id: other, action: 'got' });
-    ok('and nobody can without a sign in', r.status === 401);
-
-    // Nobody opens the app in the last week of February: the morning run makes the list.
-    for (const d of ['2027-02-02', '2027-02-09']) await visit(steve, d);
-    at('2027-02-22T15:05:00Z');
-    r = await call('/api/office/sms-flush', 'POST', {}, null, { 'x-cron-secret': env.CRON_SECRET });
-    ok('the morning run puts February on the list, 7 days before the month ends', r.status === 200 && (await rowsOf(steve)).some((x) => x.month === '2027-02-01' && x.status === 'due'), await rowsOf(steve));
-
-    // Never to the customer.
-    users['cash_tok'] = { id: steve, email: 'cash-steve@example.com' };
-    const code = (await db.query('select code from public.stops where id = $1', [stopId])).rows[0].code;
-    const seen = [await call('/api/me', 'GET', null, 'cash_tok'), await call('/api/me/visits', 'GET', null, 'cash_tok'), await call('/api/track/' + code, 'GET')];
-    ok('the customer sees none of it: not in My Yard, the visit list or the truck link', seen.every((x) => !/cash_due|"cash"/.test(JSON.stringify(x.d))), seen.map((x) => x.status));
-    ok('and no text or email is written for it', !(await db.query("select 1 from public.messages where customer_id = $1 and body ilike '%cash%'", [steve])).rows.length);
-  }
-  Date.now = now0;
 }
 
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
