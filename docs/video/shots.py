@@ -61,7 +61,7 @@ async def main():
         # 17 the office: the Schedule is home (the Dec 11, 2026 revamp)
         await pg.wait_for_timeout(900); await into('[data-preopen]', 420)
         await shot(17, 100, ring='[data-preopen]')
-        # 18 Customers: search, then tap a house
+        # 18 Customers: search, then tap a yard
         await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200); await top()
         await shot(18, 300, ring='#q')
         # 19 More: Leads, Team, Money, Health
@@ -107,7 +107,7 @@ async def main():
         # 10 the photo, with the date and time on it
         await pg.click('[data-a="photo"]'); await pg.wait_for_timeout(300)
         await into('.shot', 160); await shot(10, 50)
-        # 11 yard done, Next house
+        # 11 yard done, Next yard
         await pg.wait_for_timeout(3500); await top(); await dump('done')
         await shot(11, ring='[data-a="nexthouse"]')
         # 14 do another yard first: All my yards, the yard, Do this yard next
