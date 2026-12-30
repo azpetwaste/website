@@ -2499,7 +2499,7 @@ async function quoteRequest(request, env, ctx, b, zip, z) {
 // so we get paid for it because we go in there. What happens if we do the work and then we don't get paid?" And to the
 // plan that answered that: "you can build it this way."
 // How it works, one row in `once_jobs` for each cleanup (supabase/patch-2026-12-21-one-time-jobs.sql):
-//   booked  the card is saved on the Stripe customer and nothing is charged. The office picks the day (Leads tab).
+//   booked  the card is saved on the Stripe customer and nothing is charged. The office picks the day (New sign ups on the Schedule, or Leads).
 //   set     the day, the time and the planned hours are set, and the customer was told the price by email.
 //   held    the day before, the price is held on the card. Only now does the visit go on a route (onceStop).
 //   failed  the card said no. The visit is on no route, so nobody goes. The customer gets the card link, and a new card
@@ -2548,7 +2548,7 @@ async function onceOpen(env, uid, phone, email) {
 async function onceWaiting(env, job) {
   if (job.status !== 'booked' || hitLimit('oncewait|' + job.id, 1, 1800e3)) return;
   const c = await onceCustomer(env, job);
-  if (c) await mail(env, owner(env), 'STILL WAITING: ' + c.name + ', one time cleanup', 'They booked on ' + leadWhen(job.created_at) + ', their card is saved, and they just opened the booking form again. They need a day and a time. Text or call them now.\n\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip + '\n\nThen set the day on their card in the Leads tab.');
+  if (c) await mail(env, owner(env), 'STILL WAITING: ' + c.name + ', one time cleanup', 'They booked on ' + leadWhen(job.created_at) + ', their card is saved, and they just opened the booking form again. They need a day and a time. Text or call them now.\n\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip + '\n\nThen open the Field App. They are on the Schedule under New sign ups. Tap Set the day.');
 }
 const onceCustomer = async (env, job) => ((await db(env, 'GET', 'customers?id=eq.' + job.customer_id + '&select=*')) || [])[0] || null;
 
@@ -2584,7 +2584,7 @@ async function onceBooked(env, ctx, s) {
     'Someone booked a one time cleanup on the website and saved a card. Nothing was charged.', '',
     'Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip, dogsSay(dogs) + ', ' + money(PRICES.once * 100) + ' an hour'].concat(last ? [last] : [], [
     'Visit texts: ' + (c.texts_visit ? 'yes' : 'no'), '',
-    'To do: text or call them, then set the day, the time and the hours on their card in the Leads tab.',
+    'To do: text or call them. Then open the Field App. They are on the Schedule under New sign ups. Tap Set the day.',
     'The day before, the site holds the price on their card. If the card is no good, the visit stays off the route until they fix it.']).join('\n')));
   const m = brandMail(env, 'You are booked', [hi(c.name),
     'Thank you for booking a one time cleanup for ' + dogsSay(dogs) + '. Your card is saved. Nothing was charged today.',
@@ -2788,7 +2788,7 @@ async function onceNewCard(env, cu, was) {
     else if (j.status === 'failed') {
       const c = await onceCustomer(env, j);
       await oncePatch(env, j.id, { status: 'booked', day: null, visit_time: null, hold_error: null }, '&status=eq.failed');
-      if (c) await mail(env, owner(env), 'New card saved: ' + c.name + '. Pick a new day', 'Their card was declined and the day has passed. They put in a new card now. Set a new day on their card in the Leads tab.\n\nMobile: ' + c.phone + '\nAddress: ' + c.address + ', ' + c.zip);
+      if (c) await mail(env, owner(env), 'New card saved: ' + c.name + '. Pick a new day', 'Their card was declined and the day has passed. They put in a new card now. Open the Field App. They are on the Schedule under New sign ups. Tap Set the day.\n\nMobile: ' + c.phone + '\nAddress: ' + c.address + ', ' + c.zip);
     } else if (j.invoice_id) {
       // The card page may be paying it this very second. payBill sends the same key for the same card, so it is one charge.
       await payBill(env, j.invoice_id, idOf(cu.invoice_settings.default_payment_method));
@@ -5345,13 +5345,13 @@ async function signupsNow(env, needDay) {
   const first = [], then = [], cleanups = [];
   for (const c of needDay) {
     const wd = c.service_day == null ? days[areaOf(c)] : c.service_day, eow = c.plan === 'eow' && c.eow_week != null && c.service_day != null ? c.eow_week : null;
-    first.push(Object.assign(base(c), { kind: 'plan', plan: c.plan, at: c.created_at, serviceDay: c.service_day, serviceDay2: c.service_day2, nextDay: wd == null ? null : soonest(wd, eow, c.first_visit > tomorrow ? c.first_visit : tomorrow) }));
+    first.push(Object.assign(base(c), { kind: 'plan', plan: c.plan, card: !!c.stripe_subscription_id, at: c.created_at, serviceDay: c.service_day, serviceDay2: c.service_day2, nextDay: wd == null ? null : soonest(wd, eow, c.first_visit > tomorrow ? c.first_visit : tomorrow) }));
   }
   for (const j of jobs) {
     if (!j.customer) continue;
     const job = Object.assign({}, j); delete job.customer; delete job.session;
     job.nextDay = onceNext(days, j.customer);
-    const x = Object.assign(base(j.customer), { kind: 'once', plan: 'once', dogs: j.dogs, at: j.created_at, nextDay: job.nextDay, job });
+    const x = Object.assign(base(j.customer), { kind: 'once', plan: 'once', card: true, dogs: j.dogs, at: j.created_at, nextDay: job.nextDay, job });
     // The day went by with no hold: nobody was sent, so they wait for a day again.
     (j.status === 'booked' || (j.status === 'set' && j.day < today) ? first : cleanups).push(x);
   }
@@ -5388,7 +5388,7 @@ async function officeDay(env, date, build) {
     'customer:customers(id,name,phone,address,zip,area,dogs,texts_visit)&order=position,id');
   // Booked houses the office still has to schedule: no day yet, or a day with no time. Nobody is told until both are set.
   const timesOn = await schedOn(env);
-  const needDay = await db(env, 'GET', 'customers?status=in.(' + PAYING.join(',') + ')' + (timesOn ? '&or=(service_day.is.null,service_time.is.null)' : '&service_day=is.null') + '&select=id,name,phone,address,zip,area,plan,dogs,service_day,service_day2,eow_week,first_visit,texts_visit,last_cleanup,created_at&order=created_at');
+  const needDay = await db(env, 'GET', 'customers?status=in.(' + PAYING.join(',') + ')' + (timesOn ? '&or=(service_day.is.null,service_time.is.null)' : '&service_day=is.null') + '&select=id,name,phone,address,zip,area,plan,dogs,service_day,service_day2,eow_week,first_visit,texts_visit,last_cleanup,stripe_subscription_id,created_at&order=created_at');
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
   const queued = await db(env, 'GET', 'messages?status=eq.queued&select=id');
   const pings = await lastPings(env, routes.filter((r) => r.status === 'live').map((r) => r.id));
