@@ -58,9 +58,17 @@ async def main():
         async def consent():
             if await pg.query_selector('.sheet #qy'): await pg.click('.sheet #qy'); await pg.wait_for_timeout(800)
 
-        # 17 the office: the Schedule is home (the Dec 11, 2026 revamp)
-        await pg.wait_for_timeout(900); await into('[data-preopen]', 420)
-        await shot(17, 100, ring='[data-preopen]')
+        # 17 the office: the Schedule is home, and everyone who signed up is on top of it (Joe, Dec 30, 2026)
+        await pg.wait_for_timeout(900); await top()
+        await shot(17, 100, ring='#newp [data-setday]')
+        # 25 Set the day for a weekly house: the day for their city is filled in
+        await pg.click('#newp [data-setday]:not([data-setday^="j"])'); await pg.wait_for_selector('.sheet #fy')
+        await shot(25, 300, ring='.sheet #fy')
+        await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
+        # 26 the people who stopped at the card: Call, or Text the link
+        await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(300); await into('[data-more="allStop"]', 90)
+        await shot(26, 100, ring='.btn.dark[href^="tel:"]')
+        await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(200)
         # 18 Customers: search, then tap a house
         await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200); await top()
         await shot(18, 300, ring='#q')
@@ -139,11 +147,11 @@ async def main():
         await pg.evaluate("[...document.querySelectorAll('li')].find(x => /Past due/i.test(x.innerText)).click()"); await pg.wait_for_selector('#cl_copy')
         await shot(21, 700, ring='#cl_copy')
         await pg.close()
-        # 22 and 23 the office: a one time cleanup on its lead, Set the day, then Charge it (Joe, Dec 21, 2026)
+        # 22 and 23 the office: a one time cleanup on the Schedule, Set the day, then Charge it (Joe, Dec 21 and 30, 2026)
         pg = await page(ctx, '/crew/?demo&auto')
-        await pg.click('#mo'); await pg.wait_for_timeout(500)
-        await pg.evaluate("[...document.querySelectorAll('.sheet button')].find(b => /Leads/.test(b.innerText)).click()"); await pg.wait_for_selector('[data-once="set"]')
-        await into('[data-once="set"]', 420); await shot(22, 500, ring='[data-once="set"]')
+        await pg.click('#newp [data-setday^="j"]'); await pg.wait_for_selector('.sheet #fy')
+        await shot(22, 500, ring='.sheet #fy')
+        await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
         await into('[data-once="charge"]', 420); await shot(23, 300, ring='[data-once="charge"]')
         await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them

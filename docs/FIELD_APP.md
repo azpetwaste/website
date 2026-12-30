@@ -306,3 +306,14 @@ Joe: "remind us for cash payment, end of the month please", "in the app", "leave
 - **The customer** gets no text and no email, and sees none of it in My Yard or on the truck link.
 - **Server.** `cashMake`, `cashNow`, `cashMark`, `/api/crew/cash`, `/api/office/cash`. Database: `supabase/patch-2026-12-29-cash.sql`. Demo: the third yard of My route is due, and one more was collected two days ago.
 - **Video and training page rebuilt.** One new clip after Yard notes, "Collect the cash", and two new steps on the page.
+
+## Dec 30, 2026: New sign ups on top of the Schedule (pull request, not live until Joe says)
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
+- **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
+- **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
+- **Set the day.** A date and Morning or Afternoon. The date starts on the next day their city gets service. Twice a week asks for the second day too. A one time cleanup also asks how long it will take, with the price. The app says what the customer was told.
+- **Stopped at the card.** One line. Tap it for Call, Text the link and I reached them. Card first: no day until the card is saved.
+- **One time cleanups.** The ones that need a hand (a card that said no, one to charge, one on this day) are a box on the Schedule with the same buttons as in Leads.
+- **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
+- **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
+- **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.

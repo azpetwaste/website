@@ -212,3 +212,9 @@ Joe got a GitHub email that "Night before texts" failed. No customer missed a te
 - With the right secret that late run would have told Wednesday's customers "we will be there tomorrow" by email in the middle of the night. So the schedule is off again and the workflow is for a run by hand (evening or morning). An evening run before noon Arizona stops with nothing sent.
 - **Still open, only for a run by hand:** Atlas puts the Cloudflare `CRON_SECRET` value in the repo's Actions secrets.
 - No database, server, crew screen or customer text change (one comment in `worker.js`), so the training video was not rebuilt.
+
+## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; not live until Joe says so)
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it."
+- **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan.
+- **For the website:** nothing on Book now, My Yard or Stripe changed, and no customer text or email changed. The emails to the office about a one time cleanup now say to open the Schedule, not Leads. If you add a new way to sign up, make sure the row ends up as trialing, active, checkout or a `once_jobs` row, or it will not be in this list.
+- No database change. Training video and training page rebuilt.
