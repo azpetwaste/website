@@ -781,8 +781,8 @@ async function signUpForm(request, env, ctx, u, b, want, again) {
   const rows = await db(env, 'GET', 'customers?id=eq.' + u.id + '&select=*');
   const row = rows && rows[0];
   // (A customer with a plan who wants one more cleanup has a card with us. The office gets the request and sets it up.)
-  // The status alone decides. A customer who pays cash (Joe, Dec 28, 2026) is active with no Stripe plan: a new card form
-  // here would put their row back to "checkout" and take their yard off the route.
+  // The status alone decides. A customer the office set up by hand is active before their card plan is in Stripe: a new
+  // card form here would put their row back to "checkout" and take their yard off the route.
   if (row && ['trialing', 'active', 'past_due', 'paused'].includes(row.status)) return ok(once ? { request: true } : { already: true });
 
   // The free month is the sale, and the server's clock decides it. `noFree` can only turn a $0 today sign up down: staff
@@ -3244,7 +3244,6 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/crew/cant' && m === 'POST') return crewCant(s, env, b);
   if (path === '/api/crew/note' && m === 'POST') return crewNote(s, env, b);
   if (path === '/api/crew/yardnote' && m === 'POST') return crewYardNote(s, env, b);
-  if (path === '/api/crew/cash' && m === 'POST') return crewCash(s, env, b);
   if (path === '/api/crew/reopen' && m === 'POST') return crewReopen(s, env, b);
   if (path === '/api/crew/order' && m === 'POST') return crewOrder(s, env, b);
   if (path === '/api/crew/end' && m === 'POST') return crewEnd(s, env, b);
@@ -3277,7 +3276,6 @@ async function desk(path, request, env, ctx) {
   if (path === '/api/office/customer/night' && m === 'POST') return officeNightNow(s, env, b);
   if (path === '/api/office/night-before' && m === 'POST') return nightBefore(env, isDay(b.date) ? b.date : null);
   if (path === '/api/office/money' && m === 'GET') return officeMoney(env);
-  if (path === '/api/office/cash' && m === 'POST') return officeCash(s, env, b);
   if (path === '/api/office/late' && m === 'POST') return officeLate(env, s, b);
   if (path === '/api/office/health' && m === 'GET') return officeHealth(env);
   if (path === '/api/office/health/clear' && m === 'POST') return officeHealthClear(env);
@@ -3655,7 +3653,7 @@ async function visitNotice(env, st, c, time, exact) {
   const opt = { day: st.day, time, exact: !!exact };
   const emailText = [hi(c.name), '',
     'We changed one visit. It is now ' + dateSay(st.day) + ', ' + whenText(time, exact) + '.',
-    'We cannot promise the exact minute. We tell you when we are on our way.',
+    'We cannot promise the exact minute. ' + (hearsOnWay(c) ? 'We tell you when we are on our way.' : 'You can watch our truck on your day.'),
     'This change is for that visit only. Your usual day and time stay the same.', '',
     'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n');
   if (c.email && !(await noticeBlocked(env, c.id, 'visit_change', 'email', emailText, st.id))) {
@@ -4090,12 +4088,6 @@ async function crewToday(s, env) {
   for (const x of stops) if (x.customer) x.customer.nav_to = navTo(x.customer, pinAt[x.customer.id]);
   const stampOf = await notesStamps(env, cids);
   for (const x of stops) if (x.customer && stampOf[x.customer.id]) { x.customer.notes_at = stampOf[x.customer.id].at; x.customer.notes_by = stampOf[x.customer.id].by; }
-  // Cash to collect at this yard: only his own yards, and only what is due or was taken in the last week.
-  const cash = cids.length ? (await cashNow(env)).filter((x) => x.status === 'due' || (x.status === 'paid' && Date.now() - Date.parse(x.at) < 7 * 86400e3)) : [];
-  for (const x of stops) {
-    const mine = x.customer ? cash.filter((k) => k.customerId === x.customer.id) : [];
-    if (mine.length) x.customer.cash = mine.map((k) => ({ id: k.id, label: k.label, cents: k.cents, status: k.status, late: k.late, at: k.at, by: k.by, mine: k.staffId === s.id }));
-  }
   const ids = stops.map((x) => x.id);
   const texts = ids.length ? await db(env, 'GET', 'messages?status=eq.queued&stop_id=in.(' + ids.join(',') + ')&select=id,stop_id,kind,to_addr,body&order=created_at') : [];
   const times = await timesOf(env, stops.map((x) => ({ id: x.id, day, customer_id: x.customer && x.customer.id }))).catch(() => ({}));
@@ -4527,73 +4519,6 @@ async function notesStamps(env, ids) {
   } catch (e) { /* no patch yet */ }
   return out;
 }
-/* ---------- cash to collect (Joe, Dec 28, 2026) ----------
-   "remind us for cash payment, end of the month please", "in the app", "leave a button there so juan can click it".
-   A customer who pays cash is `active` with a plan and no Stripe plan, so Stripe never asks them for money. The app
-   reminds us in its place:
-   - In the last CASH_DAYS days of a month every cash customer gets one row for that month in `cash_due`
-     (supabase/patch-2026-12-29-cash.sql), at the price of their plan that day. The row is made the first time anyone
-     opens the app in those days, or by the morning run.
-   - The row is the reminder. It shows on the Schedule, on Money and at the yard until someone taps "Got the cash",
-     next month too, so a month nobody collected is never forgotten.
-   - A month is only due when the yard was on a route in it, and before the reminder opens. Someone who starts in the last
-     week of a month pays the first time at the end of the next one. A visit nobody tapped Done on counts too: a yard can
-     get its cleanup without the app (Joe, Dec 28, 2026: "we already serviced him"), and a reminder too many has a "Not
-     owed" button, a month nobody was reminded of has nothing. A visit that was skipped or could not be done does not.
-   Nothing here tells the customer anything. With no table yet, there is no cash on any screen and nothing else changes. */
-const CASH_DAYS = 7, CASH_KEEP = 45; // the reminder is the last 7 days of the month. A row that was tapped shows for 45 days on Money
-function cashWindow(today) {
-  const month = today.slice(0, 8) + '01', next = addDays(month, 32).slice(0, 8) + '01', from = addDays(next, -CASH_DAYS);
-  return { month, from, open: today >= from, nextFrom: today < from ? from : addDays(addDays(next, 32).slice(0, 8) + '01', -CASH_DAYS) };
-}
-const paysCash = (c) => c.status === 'active' && !c.stripe_subscription_id && !!PLANS[c.plan] && c.dogs > 0;
-async function cashMake(env) {
-  const w = cashWindow(azToday());
-  if (!w.open) return;
-  const who = (await db(env, 'GET', 'customers?status=eq.active&stripe_subscription_id=is.null&plan=not.is.null&select=id,status,plan,dogs,stripe_subscription_id')).filter(paysCash);
-  if (!who.length) return;
-  const had = new Set((await db(env, 'GET', 'cash_due?month=eq.' + w.month + '&select=customer_id')).map((x) => x.customer_id));
-  const need = who.filter((c) => !had.has(c.id));
-  if (!need.length) return;
-  const done = await db(env, 'GET', 'stops?customer_id=in.(' + need.map((c) => c.id).join(',') + ')&status=in.(scheduled,on_the_way,here,done)&day=gte.' + addDays(w.month, -31) + '&day=lte.' + azToday() + '&select=customer_id,day&limit=1000');
-  const due = need.filter((c) => { const d = done.filter((x) => x.customer_id === c.id); return d.some((x) => x.day >= w.month) && d.some((x) => x.day < w.from); });
-  // Two phones can get here in the same second: one row for each customer and month, the second one is dropped.
-  if (due.length) await db(env, 'POST', 'cash_due?on_conflict=customer_id,month', due.map((c) => ({ customer_id: c.id, month: w.month, cents: rowMonthly(c) })), 'resolution=ignore-duplicates,return=minimal');
-}
-// What is due, and what was tapped lately. Never throws: a route or the Schedule must open whatever happens here.
-async function cashNow(env) {
-  try { if (room(env, 5)) await cashMake(env); } catch (e) { console.error('cash due', e && e.message); }
-  try {
-    const month = cashWindow(azToday()).month;
-    return (await db(env, 'GET', 'cash_due?or=(status.eq.due,marked_at.gte.' + addDays(azToday(), -CASH_KEEP) + ')&select=id,customer_id,month,cents,status,marked_at,staff_id,staff(name),customer:customers(name,address)&order=month,id')).map((x) => ({
-      id: x.id, customerId: x.customer_id, name: (x.customer || {}).name || null, address: (x.customer || {}).address || null, month: x.month,
-      label: noonAZ(x.month).toLocaleDateString('en-US', { month: 'long', timeZone: 'America/Phoenix' }), cents: x.cents, status: x.status,
-      late: x.status === 'due' && x.month < month, at: x.marked_at, by: (x.staff || {}).name || null, staffId: x.staff_id
-    }));
-  } catch (e) { console.error('cash list', e && e.message); return []; }
-}
-// got: the cash is in hand. off: the office says nothing is owed. undo: back on the list. The first tap keeps its name
-// and its time, so a second tap (another phone, or a saved tap sent twice) changes nothing. `more` narrows the row.
-async function cashMark(env, s, id, action, at, more) {
-  id = parseInt(id, 10);
-  const q = 'cash_due?id=eq.' + id + (more || '');
-  if (!id || !(await db(env, 'GET', q + '&select=id')).length) return false;
-  if (action === 'undo') await db(env, 'PATCH', q, { status: 'due', marked_at: null, staff_id: null }, 'return=minimal');
-  else await db(env, 'PATCH', q + '&status=eq.due', { status: action === 'off' ? 'off' : 'paid', marked_at: at, staff_id: s.id }, 'return=minimal');
-  return true;
-}
-// From the yard: only a yard on his own route today. He can take back his own tap, not one of somebody else.
-async function crewCash(s, env, b) {
-  const st = await myStop(s, env, b.stopId);
-  if (!st) return fail(404, 'That stop is not on your route today.');
-  if (!(await cashMark(env, s, b.cashId, b.undo ? 'undo' : 'got', tapTime(b, st.day), '&customer_id=eq.' + st.customer.id + (b.undo ? '&staff_id=eq.' + s.id : '')))) return fail(404, b.undo ? 'Only the person who tapped it can undo it here. The office can undo it on Money.' : 'That cash is not on the list any more.');
-  return crewToday(s, env);
-}
-async function officeCash(s, env, b) {
-  if (!['got', 'off', 'undo'].includes(b.action)) return fail(400, 'Pick what to do.');
-  if (!(await cashMark(env, s, b.id, b.action, new Date().toISOString()))) return fail(404, 'That cash is not on the list any more.');
-  return ok({ cash: await cashNow(env) });
-}
 // The scooper said "I can't do this yard" and then could after all (the gate was open, the customer came out). He
 // opens the yard again and it is back at the boxes and the gate photo. Finishing it sends the done text with the
 // photo, as for any yard. No second "on our way" text goes out, and the customer's link shows no truck.
@@ -4876,11 +4801,14 @@ function weekSummary(p, staffCount, rows) {
   return { cap: p.cap, days: p.days.map((d) => DAYS[d]), customers: rows, techsNeeded: p.techs, techsHave: staffCount, hire: Math.max(0, p.techs - staffCount),
     routes: p.slots.length, biggestDay: most, weekMiles: Math.round(p.slots.reduce((n, x) => n + x.miles, 0) * 10) / 10, noPin: p.noPin, slots: p.slots };
 }
+// "We are on our way" only goes by text. A customer with no texts is not promised it: they have the truck link in the
+// night before email.
+const hearsOnWay = (c) => !!c.texts_visit && digits(c.phone).length === 10;
 function dayMail(c, moved) {
   const next = nextVisit(c);
   return [hi(c.name), '',
     (moved ? 'We changed your schedule. Your new service day is ' : 'Your service day is ') + schedSay(c) + '.' + (next ? ' Your next visit is ' + dateSay(next) + '.' : ''),
-    'We cannot promise the exact minute we get to you. The night before each visit we send you a reminder with a link to watch our truck, and on your day we tell you when we are on our way.',
+    'We cannot promise the exact minute we get to you. The night before each visit we send you a reminder with a link to watch our truck' + (hearsOnWay(c) ? ', and on your day we tell you when we are on our way.' : ' on your day.'),
     'You can see your next visits any time in My Yard: https://arizonapetwaste.com/account/', '',
     'Questions? Call or text 623.309.6104.', '', 'Arizona Pet Waste'].join('\n');
 }
@@ -5414,7 +5342,7 @@ async function officeDay(env, date, build) {
   // Only when the Schedule is opened: how many leads nobody has reached yet (the number on More and Leads), and if the
   // evening run is late. Nobody would see either one without opening Leads or Health.
   const extra = build ? { newLeads: await freshLeads(env), nightLate: await nightLate(env) } : {};
-  return ok({ ...extra, day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cash: await cashNow(env), cap: dayCap(await withSettings(env)), ...(await signupsNow(env, needDay)) });
+  return ok({ ...extra, day, dayName: DAYS[weekday(day)], today: azToday(), routes, stops, times, told: toldOf(times), exactOn: await exactOn(env), timesOn, needDay, queuedTexts: queued.length, pings, cap: dayCap(await withSettings(env)), ...(await signupsNow(env, needDay)) });
 }
 /* ---------- the day's drive order (Joe, Dec 1, 2026) ----------
    "My tech was saying that it's zigzagging, and it's sending them to places that aren't closer... we need to be able
@@ -6121,8 +6049,6 @@ async function smsFlush(env, cron) {
     try { catchUp = await nightRun(env, azToday(), false); } catch (e) { console.error('night catch up morning', e); }
   }
   const flushed = await flushHeldSms(env);
-  // In the last week of a month, put the cash to collect on the list even when nobody opens the app (cashMake).
-  try { if (room(env, 5)) await cashMake(env); } catch (e) { console.error('cash due', e && e.message); }
   return ok({ ok: true, flushed, catchUp, quiet: quietNow(env) });
 }
 async function nightMissed(env) {
@@ -6218,7 +6144,7 @@ async function nightRun(env, date, cron) {
 }
 async function officeMoney(env) {
   // stripe_subscription_id is read so a plan that keeps an older price is added up at that price (rowMonthly).
-  const rows = await db(env, 'GET', 'customers?select=id,status,plan,dogs,name,phone,stripe_subscription_id&status=in.(trialing,active,past_due,paused,canceled,checkout)');
+  const rows = await db(env, 'GET', 'customers?select=status,plan,dogs,name,phone,stripe_subscription_id&status=in.(trialing,active,past_due,paused,canceled,checkout)');
   const sum = (list) => list.reduce((t, c) => t + (c.plan && c.dogs ? rowMonthly(c) : 0), 0);
   const by = (st) => rows.filter((c) => c.status === st);
   return ok({
@@ -6227,8 +6153,7 @@ async function officeMoney(env) {
     pastDue: by('past_due').map((c) => ({ name: c.name, phone: c.phone, monthly: sum([c]) })),
     paused: by('paused').length, canceled: by('canceled').length, started: by('checkout').length,
     startedList: by('checkout').slice(0, 50).map((c) => ({ name: c.name, phone: c.phone })),
-    late: await officeLateNow(env),
-    cash: { customers: rows.filter(paysCash).map((c) => ({ id: c.id, name: c.name, monthly: rowMonthly(c) })), list: await cashNow(env), next: cashWindow(azToday()).nextFrom }
+    late: await officeLateNow(env)
   });
 }
 async function officeAreas(env) {

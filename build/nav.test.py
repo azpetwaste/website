@@ -226,7 +226,17 @@ try:
             if dn:
                 dn.click(); page.wait_for_timeout(700)
                 after = page.evaluate("() => [...document.querySelectorAll('.yrow .ytap .a')].map(b => b.textContent)")
-                ok('an arrow moves a yard and says what it costs in driving', after != before and 'driving' in state(page)['toast'].lower(), state(page)['toast'])
+                ok('an arrow moves a yard', after != before and state(page)['toast'].startswith('Moved.'), state(page)['toast'])
+                # The demo's yards change with the day of the week. A move that costs less than half a minute only says
+                # "Moved." (the first one does on a Wednesday), so go down the list to a move that changes the drive.
+                said = [state(page)['toast']]
+                while 'driving' not in said[-1].lower() and len(said) < 8:
+                    more = page.query_selector_all('[data-o="down"]')
+                    if len(more) <= len(said):
+                        break
+                    more[len(said)].click(); page.wait_for_timeout(700)
+                    said.append(state(page)['toast'])
+                ok('a move that changes the drive says what it costs in driving', 'min of driving' in said[-1], said)
                 page.click('[data-o="best"]'); page.wait_for_timeout(700)
                 ok('Use the app\'s best order puts it back', 'best order' in state(page)['toast'].lower(), state(page)['toast'])
             page.go_back(); page.wait_for_timeout(350)
