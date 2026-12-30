@@ -1801,8 +1801,8 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
       ...facts, '',
       'Their visits are on hold. They stay off new routes until the bill is paid. A visit already on today’s route still happens.',
       toldThem,
-      texted === 'yes' ? 'A text to them is waiting in the Texts tab. Send it today.'
-        : texted === 'failed' ? 'The text to them could not be saved to the Texts tab. Text or call them today.'
+      texted === 'yes' ? 'A text to them is waiting in Texts. Send it today.'
+        : texted === 'failed' ? 'The text to them could not be saved. Text or call them today.'
           : texted === 'no' ? 'They did not agree to texts, so no text is waiting. Call them today.' : null,
       'Their card link, if you want to send it yourself: ' + link + ' It works for ' + CARD_LINK_DAYS + ' days.',
       'When Stripe stops trying, you get one more email that starts with PAUSE SERVICE.'
@@ -1902,7 +1902,7 @@ async function lateStep(env, c, bills, once) {
     if (c.texts_visit && c.phone) {
       const had = await db(env, 'GET', 'messages?customer_id=eq.' + c.id + '&kind=eq.card_failed&status=eq.queued&select=id');
       if (!(had && had.length)) await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: null, kind: 'card_failed', channel: 'sms', to_addr: c.phone, body: LATE_TEXT_BODY(once, link) }], 'return=minimal');
-      text = 'A text to them is waiting in the Texts tab. Send it today.';
+      text = 'A text to them is waiting in Texts. Send it today.';
     }
     await office('Reminder sent, day ' + days + ': ' + who + ' (' + amount + ')', [bad || 'We emailed them a reminder with their card link.', text, 'If it is still not paid on day 7, you get an email to call them.']);
   } else if (step.at === 7) {
@@ -1962,7 +1962,7 @@ async function officeLate(env, s, b) {
   if (b.test) {
     const c = { name: s.name, email: s.email }, o = { amount: money(monthly('week', 2)), link: 'https://' + siteHost(env) + '/pay/?demo', by: addDays(azToday(), 14) };
     const list = [cardMail(env, 'first', c, o.amount, 1, null, o.link), lateMail(env, 'remind', c, o), lateMail(env, 'final', c, o), lateMail(env, 'final', c, Object.assign({}, o, { owed: true, once: true })),
-      { subject: 'the two texts', text: ['These are the words of the texts that wait in the Texts tab. Nothing was texted to anybody.', '', 'The day the card fails:', CARD_TEXT(o.link), '', 'Day 3:', LATE_TEXT_BODY(false, o.link)].join('\n') }];
+      { subject: 'the two texts', text: ['These are the words of the texts that wait in Texts. Nothing was texted to anybody.', '', 'The day the card fails:', CARD_TEXT(o.link), '', 'Day 3:', LATE_TEXT_BODY(false, o.link)].join('\n') }];
     let sent = 0;
     for (const m of list) if (await mail(env, s.email, 'Test: ' + m.subject, m.text, m.html)) sent++;
     if (sent < list.length) return fail(502, sent + ' of ' + list.length + ' test emails went out. Try again.');
@@ -5924,6 +5924,9 @@ async function officeCustomerSave(env, b, s) {
       // A time change keeps the visits and puts each waiting route back in time order.
       try {
         const dayMoved = (now.service_day ?? null) !== (was.service_day ?? null) || (now.service_day2 ?? null) !== (was.service_day2 ?? null) || (p.first_visit && p.first_visit !== was.first_visit);
+        // A first visit was picked: nobody goes before it, so a visit built for today (they signed up on the day of their
+        // town) comes off as well. The customer was just told a later date. A visit that has started is left alone.
+        if (p.first_visit) await db(env, 'DELETE', 'stops?status=eq.scheduled&day=gte.' + azToday() + '&day=lt.' + p.first_visit + '&customer_id=eq.' + b.id, null, 'return=minimal');
         if (dayMoved) await db(env, 'DELETE', 'stops?status=eq.scheduled&day=gt.' + azToday() + '&customer_id=eq.' + b.id, null, 'return=minimal');
         else {
           const later = await db(env, 'GET', 'stops?customer_id=eq.' + b.id + '&status=eq.scheduled&day=gte.' + azToday() + '&select=id,day,code,route_id,customer_id,route:routes(status)');

@@ -1051,7 +1051,7 @@ const cardKey = (uid) => signCard(uid, Math.floor(nowS() / DAY) + 30, 'pay|');
   const o = sent(/^Card failed: /)[0];
   ok('the office gets an alert with the name, address, amount and try number', !!o && o.subject === 'Card failed: Test Person, 123 W Test St ($115, try 1)' && o.to[0] === 'info@arizonapetwaste.com' && !o.html
     && /A payment of \$115 failed\. This was try 1\./.test(o.text) && /Stripe will try the card again on \w+day, \w+ \d+\./.test(o.text) && o.text.includes('Name: Test Person\nAddress: 123 W Test St, 85396\nAmount: $115\nTry: 1\nMobile: 6235550100\nEmail: test@example.com')
-    && /Their visits are on hold\. They stay off new routes until the bill is paid\./.test(o.text) && /We emailed them how to fix it/.test(o.text) && /A text to them is waiting in the Texts tab\. Send it today\./.test(o.text) && /PAUSE SERVICE/.test(o.text)
+    && /Their visits are on hold\. They stay off new routes until the bill is paid\./.test(o.text) && /We emailed them how to fix it/.test(o.text) && /A text to them is waiting in Texts\. Send it today\./.test(o.text) && /PAUSE SERVICE/.test(o.text)
     && o.text.includes('Their card link, if you want to send it yourself: ' + cardUrl + ' It works for 30 days.'), o && [o.subject, o.text]);
   ok('the bill itself remembers that try 1 was told, and Stripe is asked to keep that note to one writer', inv.metadata.apw_try === '1' && Number(inv.metadata.apw_mail) > 0 && !inv.metadata.apw_final && S.notes.slice(-1)[0].key === 'apw-try-in_fail-1', [inv.metadata, S.notes.slice(-1)[0] && S.notes.slice(-1)[0].key]);
   ok('this server cancels nothing in Stripe over a failed card', !S.calls.some((c) => c.m === 'DELETE') && !S.calls.some((c) => c.m === 'POST' && /^subscriptions/.test(c.p)));

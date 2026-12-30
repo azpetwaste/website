@@ -294,7 +294,7 @@ Joe: "Let them be able to book with a card on file moving forward for one-time c
 - **Do not go.** The card was declined. The visit is not on the route. Try the card again, Change the day or Cancel it.
 - **Cancel it** lets the hold go and takes the visit off the route. The site does not email them about it, so the office tells them.
 - `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
-- **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".
+- **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About four minutes".
 
 ## Dec 21, 2026: the full audit (never went live on its own; it ships with the Dec 30 audit below)
 Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, easy, to the point, and super understandable. If there's anything wrong, let's think about fixing it. Simplicity is everything when it comes to this business." Every screen was opened at 12 phone, tablet and computer sizes before and after. The rules it left are in `.claude/rules/field-app.md`.

@@ -211,6 +211,18 @@ head('Everyone who signs up is on the Schedule (Joe, Dec 30, 2026)');
   d = await day('2027-01-05', true);
   ok('on the day, the scooper has them', names(d) === 'set,tina,two', names(d));
   ok('they are off the list', !of(d, trial) && !of(d, paid) && !of(d, two), d.signups.map((x) => x.name));
+  // They signed up on the day of their town: a visit for today is built before anyone told them a time.
+  const mon = await add('mona@example.com', { service_day: 1 }), go = await add('gia@example.com', { service_day: 1 });
+  d = await day('2026-12-28', true);
+  ok('a sign up on the day of their town is built on today with no time', /gia/.test(names(d)) && /mona/.test(names(d)), names(d));
+  await db.query("update stops set status = 'on_the_way' where day = '2026-12-28' and customer_id = $1", [go]);
+  for (const id of [mon, go]) r = await save({ id, first_visit: '2027-01-04', service_time: '08:00' });
+  d = await day('2026-12-28', true);
+  ok('told next Monday: today\'s visit is off the route, and a visit that has started stays', !/mona/.test(names(d)) && /gia/.test(names(d)), names(d));
+  d = await day('2027-01-04', true);
+  ok('and next Monday has them', /gia/.test(names(d)) && /mona/.test(names(d)), names(d));
+  for (const t of ['messages', 'stops']) await db.query('delete from ' + t + ' where customer_id = any($1)', [[mon, go]]);
+  await db.query('delete from customers where id = any($1)', [[mon, go]]);
 
   ok('no card, no day: it is refused in plain words', (r = await save({ id: stopped, service_day: 2, service_time: '08:00' })).status === 400 && /No card yet/.test(r.d.error) && (await row(stopped)).service_day === null, r.d);
   const c1 = one.customer_id;
