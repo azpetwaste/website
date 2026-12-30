@@ -3440,6 +3440,9 @@ async function timesOf(env, stops) {
 }
 // What each customer was told for a visit, for the crew and the office screens: { stop id: "8 AM to 12 PM" }.
 const toldOf = (times) => Object.fromEntries(Object.keys(times || {}).filter((id) => times[id]).map((id) => [id, whenSay(times[id], isExact(times, id))]));
+// The first minute of the day each visit was promised for: { stop id: 780 } for "1 PM to 4 PM". The crew app uses it to say
+// when a yard is too early (audit, Dec 30, 2026: 7 of 9 afternoon visits came before 1 PM, some by two hours).
+const fromOf = (times) => Object.fromEntries(Object.keys(times || {}).filter((id) => times[id]).map((id) => [id, isExact(times, id) ? Math.max(0, toMin(times[id]) - EXACT_LEEWAY) : slotOf(times[id]).from * 60]));
 // Who may be told about a schedule right now. Nobody until texts are on (Twilio settings in Cloudflare). While test
 // mode is on, only a customer whose mobile number is on the test list. So no real customer hears a thing until Joe
 // takes test mode off.
@@ -4097,7 +4100,7 @@ async function crewToday(s, env) {
   // `hand`: the scooper put the yards in his own order (crewOrder), so the app shows "Use the app's best order".
   let hand = false;
   try { hand = (await db(env, 'GET', 'settings?key=eq.' + enc(handKey(day, r.id)) + '&select=key')).length > 0; } catch (e) { }
-  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
+  return ok(Object.assign({ day, dayName: DAYS[weekday(day)], route: r, stops, texts, times, told, from: fromOf(times), tap, hand, me: { name: s.name, role: s.role } }, env.GOOGLE_MAPS_BROWSER_KEY ? { mapsKey: env.GOOGLE_MAPS_BROWSER_KEY } : {}));
 }
 /* ---------- the day's drive for the scooper's map (Joe, Dec 1, 2026: "upgrade the map") ----------
    The Ready to roll screen draws the day on a map. This answers what it needs beyond the stops it already has: where

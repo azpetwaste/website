@@ -40,10 +40,11 @@ def fresh(first='on_the_way'):
                                 'gate_code': '1234', 'lat': PIN['latitude'] if i == 0 else 33.5, 'lng': PIN['longitude'] if i == 0 else -112.4, 'texts_visit': True, 'skip_spray': False}} for i in range(2)]
     W['got'] = []
     W['refuse'] = None
+    W['times'], W['told'], W['from'] = {}, {}, {}
 
 
 def today():
-    return {'day': DAY, 'dayName': 'Today', 'route': {'id': 1, 'status': 'live', 'day': DAY}, 'stops': W['stops'], 'texts': [], 'times': {}, 'told': {}, 'me': {'name': 'Juan', 'role': 'scooper'}}
+    return {'day': DAY, 'dayName': 'Today', 'route': {'id': 1, 'status': 'live', 'day': DAY}, 'stops': W['stops'], 'texts': [], 'times': W['times'], 'told': W['told'], 'from': W['from'], 'me': {'name': 'Juan', 'role': 'scooper'}}
 
 
 def answer(route):
@@ -105,6 +106,7 @@ def open_page(browser, geo=True, left=3600, where=None):
     page.add_init_script(INIT + 'window.SPOT = %s; window.GPS_OFF = %s;' % (json.dumps(where or AWAY), 'false' if geo else 'true'))
     ctx.route('**/api/**', answer)
     page.goto(BASE + '/crew/')
+    page.wait_for_selector('input[type="email"]')  # signed out for sure: this page must not act on what the test saves next
     page.evaluate("(l) => { localStorage.setItem('apw.staff', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Math.floor(Date.now() / 1000) + l, role: 'scooper', name: 'Juan' })); localStorage.setItem('apw_newapp_dec11', '1'); }", left)
     return ctx, page
 
@@ -208,6 +210,26 @@ try:
         page.wait_for_timeout(300)
         ok('a spot sent a moment ago is not sent again as the map opens', count('crew/ping') == 0, count('crew/ping'))
         ok('no location line when it works', page.query_selector('.strip.bad') is None)
+        ctx.close()
+
+        print('\nA yard long before the time we promised')
+        az = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=7)
+        now = az.hour * 60 + az.minute
+        for say, start, early in [('two hours early: call first', now + 120, True), ('20 minutes early is fine', now + 20, False), ('inside the time', now - 60, False)]:
+            fresh('scheduled')
+            W['times'], W['told'], W['from'] = {'1': '13:00'}, {'1': '1 PM to 4 PM'}, {'1': start}
+            ctx, page = open_page(browser)
+            page.goto(BASE + '/crew/')
+            page.wait_for_selector('[data-nav]')
+            txt = page.inner_text('#early') if page.query_selector('#early') else ''
+            ok(say, (txt.startswith('You are early. We told') and '1 PM to 4 PM. Call first' in txt) if early else not txt, txt)
+            ctx.close()
+        fresh('on_the_way')
+        W['times'], W['told'], W['from'] = {'1': '13:00'}, {'1': '1 PM to 4 PM'}, {'1': now + 120}
+        ctx, page = open_page(browser)
+        page.goto(BASE + '/crew/')
+        page.wait_for_selector('[data-a="arrive"]')
+        ok('already on the way: no such line', page.query_selector('#early') is None)
         ctx.close()
         browser.close()
 finally:

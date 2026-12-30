@@ -2224,6 +2224,9 @@ if (!OLD) {
   const rt = (await db.query(`insert into public.routes (day, staff_id, status) values ($1, $2, 'live') on conflict (day, staff_id) do update set status = 'live' returning id`, [day0, maria.id])).rows[0].id;
   await db.query('delete from public.stops where route_id = $1', [rt]);
   const vis = (await db.query(`insert into public.stops (route_id, day, customer_id, position, status, code, arrived_at) values ($1, $2, $3, 1, 'here', 'AUD123', now()) returning id`, [rt, day0, cu])).rows[0].id;
+  const fromAt = async (t, exact) => { await db.query('update public.stops set visit_time = $1, visit_exact = $2 where id = $3', [t, exact, vis]); return (await call('/api/crew/today', 'GET', null, mt)).d.from[vis]; };
+  { const am = await fromAt('09:25', false), pm = await fromAt('13:40', false), at = await fromAt('10:30', true);
+    ok('the crew app gets the first minute we promised: 8 AM, 1 PM, and half an hour before an exact time', am === 480 && pm === 780 && at === 600, [am, pm, at]); }
   r = await call('/api/track/AUD123', 'GET');
   ok('truck link, in the yard: nothing about spray for most customers', r.d.status === 'here' && r.d.noSpray === undefined, r.d);
   await db.query('update public.customers set skip_spray = true where id = $1', [cu]);
