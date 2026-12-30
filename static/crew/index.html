@@ -486,6 +486,11 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
 /* A short phone: the foot and the gate code get smaller, so the boxes are on the first screen. */
 @media (max-height:700px) and (max-width:700px){.dock .irow{margin-top:6px}.dock .irow i{width:36px;height:36px}.dock .irow svg{width:20px;height:20px}.dock .irow a,.dock .irow button{gap:3px;min-height:56px;padding:2px 0}.gband{padding:8px 16px;margin-top:10px}.gband b{font-size:40px}.ck3 .check{min-height:92px;gap:6px;padding:8px 2px;font-size:16px}.ck3 .check i{width:32px;height:32px;flex-basis:32px}.rscreen .lead{margin:12px 0 8px}}
 @media (min-width:1000px){.bk.mo{display:none}.hero{padding:20px 0 28px}.hero.in{padding:20px 22px 22px}.wkband{padding:14px 0 18px}.homegrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 28px;align-items:start}}
+/* Save stays on the screen while the tiles scroll under it, so nobody has to look for it. */
+.pfoot{position:sticky;bottom:0;display:flex;gap:10px;margin:0 -18px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.pane:has(.pfoot){padding-bottom:0!important}
+.pfoot .btn{margin:0!important;width:auto}.pfoot #fy{flex:1 1 auto}.pfoot #fn{flex:0 0 auto;padding-left:20px;padding-right:20px}
+@media (max-height:519px){.pfoot{position:static}}
 </style>
 </head>
 <body>
@@ -2677,14 +2682,18 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
         (o.times ? '<span class="lbl q">What time?</span><div class="mrow">' + tile(st.part === 'am', 'data-part="am"', 'Morning', '8 AM to 12 PM') + tile(st.part === 'pm', 'data-part="pm"', 'Afternoon', '1 PM to 4 PM') + '</div>' +
           (o.exact ? st.part === 'exact' ? '<label class="fl"><span class="lbl">Exact time</span>' + timeSel('ds_ex', st.exact, 'Pick a time') + '<span class="hint">They are told a window of 30 minutes each side.</span></label>' : '<button class="link" data-part="exact">They need an exact time</button>' : '') : '') +
         o.ask.map(function (a) { return '<span class="lbl q">' + h(a.q) + '</span><div class="chips">' + a.opts.map(function (x, i) { return '<button class="chip' + (st[a.key] === x[0] ? ' on' : '') + '" data-set="' + a.key + '|' + i + '" aria-pressed="' + (st[a.key] === x[0] ? 'true' : 'false') + '">' + h(x[1]) + '</button>'; }).join('') + '</div>'; }).join('') +
-        '<p class="say" style="margin:16px 0 10px">' + h(o.say(st)) + '</p><button class="btn" id="fy"' + (miss ? ' disabled' : '') + '>' + h(miss || o.yes(st)) + '</button><button class="btn ghost" id="fn">Back</button></div>';
+        '<p class="say" style="margin:16px 0 10px">' + h(o.say(st)) + '</p><div class="pfoot"><button class="btn ghost" id="fn">Back</button><button class="btn' + (miss ? ' wait' : '') + '" id="fy">' + h(miss || o.yes(st)) + '</button></div></div>';
       el.firstChild.scrollTop = top;
       var each = function (sel, fn) { el.querySelectorAll(sel).forEach(function (b) { b.onclick = function () { fn(b.dataset); draw(); }; }); };
       each('[data-to]', function (x) { st.date = x.to; st.later = false; }); each('[data-part]', function (x) { st.part = x.part; }); each('[data-far]', function () { st.later = true; });
       each('[data-set]', function (x) { var k = x.set.split('|'), a = o.ask.filter(function (y) { return y.key === k[0]; })[0]; st[k[0]] = a.opts[+k[1]][0]; });
       var ex = el.querySelector('#ds_ex'), fd = el.querySelector('#ds_far'); if (ex) ex.onchange = function () { st.exact = ex.value; draw(); }; if (fd) fd.onchange = function () { st.date = fd.value || null; draw(); };
       el.querySelector('#fn').onclick = function () { el.remove(); };
-      el.querySelector('#fy').onclick = async function () { this.disabled = true; if (await o.save(st)) el.remove(); else draw(); };
+      el.querySelector('#fy').onclick = async function () {
+        // Something is not picked yet: the button says what, and a tap goes to it.
+        if (miss) { var q = el.querySelector(!st.date ? '[data-to]' : /time/.test(miss) ? '[data-part]' : '[data-set]'); if (q) q.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+        this.disabled = true; if (await o.save(st)) el.remove(); else draw();
+      };
     };
     draw();
   }

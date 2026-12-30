@@ -37,7 +37,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)  # CHROME: a browser of your own, as in build/nav.test.py
         ctx = await b.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True)
-        pg = await page(ctx, '/crew/?demo&auto')
+        pg = await page(ctx, '/crew/?demo')
 
         async def shot(n, wait=600, toast=False, ring=None):
             await pg.wait_for_timeout(wait)
@@ -58,26 +58,45 @@ async def main():
         async def consent():
             if await pg.query_selector('.sheet #qy'): await pg.click('.sheet #qy'); await pg.wait_for_timeout(800)
 
-        # 17 the office: the Schedule is home, and everyone who signed up is on top of it (Joe, Dec 30, 2026)
-        await pg.wait_for_timeout(900); await top()
+        # 17 the office: Today is home, and everyone who signed up is on top of it (Joe, Dec 30, 2026)
+        await pg.wait_for_selector('.need'); await pg.wait_for_timeout(500); await top()
         await shot(17, 100, ring='#newp [data-setday]')
-        # 25 Set the day for a weekly house: the day for their city is filled in
+        # 25 Set the day: a tile for each day, then morning or afternoon
         await pg.click('#newp [data-setday]:not([data-setday^="j"])'); await pg.wait_for_selector('.sheet #fy')
-        await shot(25, 300, ring='.sheet #fy')
+        await pg.click('.sheet [data-part="am"]'); await shot(25, 300, ring='.sheet #fy')
         await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
-        # 26 the people who stopped at the card: Call, or Text the link
-        await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(300); await into('[data-more="allStop"]', 90)
-        await shot(26, 100, ring='.btn.dark[href^="tel:"]')
-        await pg.click('[data-more="allStop"]'); await pg.wait_for_timeout(200)
-        # 18 Customers: search, then tap a house
-        await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200); await top()
-        await shot(18, 300, ring='#q')
-        # 19 More: Leads, Team, Money, Health
-        await pg.click('#mo'); await pg.wait_for_timeout(500)
-        await shot(19, 200)
-        await pg.click('.sheet [data-k="x"]'); await pg.wait_for_timeout(300)
-        # 1 the scooper's day: My route before Start route
-        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(2500); await top(); await dump('ready'); await shot(1, 900)
+        # 22 a one time cleanup in the same list: the day, the time, the hours, the price
+        await pg.click('#newp [data-setday^="j"]'); await pg.wait_for_selector('.sheet #fy')
+        await pg.click('.sheet [data-part="am"]'); await pg.evaluate("document.querySelector('.sheet .pane').scrollTop = 9999")
+        await shot(22, 300, ring='.sheet #fy')
+        await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
+        # 27 Needs you, and 23 Charge it
+        await into('.homegrid .sect:nth-of-type(2)', 80); await shot(27, 200)
+        await shot(23, 100, ring='[data-once="charge"]')
+        # 28 the Schedule: the week and one day
+        await pg.click('nav.tabs [data-tab="schedule"]'); await pg.wait_for_timeout(900); await top()
+        await shot(28, 300, ring='.wk')
+        # 18 People: search, then tap a person
+        await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(900); await top()
+        await shot(18, 300, ring='.search')
+        # 26 the people who stopped at the card
+        await pg.click('[data-show="started"]'); await pg.wait_for_timeout(500); await top()
+        await shot(26, 200, ring='[data-show="started"]')
+        # 21 a customer's card did not work: Text them the link (Joe, Dec 21, 2026)
+        await pg.click('nav.tabs [data-tab="money"]'); await pg.wait_for_timeout(700); await pg.click('.btn[data-cust]'); await pg.wait_for_selector('.drawer .hot')
+        await shot(21, 500, ring='.drawer .hot .btn')
+        await pg.click('#dx'); await pg.wait_for_timeout(300)
+        # 19 Menu: My route, Texts, Team, System check
+        await pg.click('#mo'); await pg.wait_for_timeout(500); await shot(19, 200)
+        await pg.close()
+
+        # The scooper's day, as a scooper sees it.
+        pg = await page(ctx, '/crew/?demo&as=crew')
+        # A note for the first yard, so the yard screen shows what a note looks like.
+        await pg.click('.yrow .ytap[data-yard], .ytap[data-yard]'); await pg.click('.sheet #ya')
+        await pg.fill('.sheet #na', 'Gray dog gets out. Close the gate fast.'); await pg.click('.sheet [data-k="every"]'); await pg.wait_for_timeout(700)
+        # 1 the day before Start route
+        await pg.wait_for_timeout(1500); await top(); await dump('ready'); await shot(1, 900)
         # 2 Change the order: the arrows and Do next
         await pg.click('[data-o="edit"]'); await pg.wait_for_timeout(500); await into('.ohead', 80)
         await shot(2, ring='.yrow [data-o="down"]')
@@ -90,69 +109,51 @@ async def main():
         await top(); await shot(4, ring='[data-a="start"]')
         # 5 Tap Navigate (yard 1 waits for it)
         await pg.click('[data-a="start"]'); await pg.wait_for_timeout(900); await consent(); await top(); await dump('drive')
-        await shot(5, ring='[data-nav]')
+        await shot(5, ring='.dock [data-nav]')
         # 6 back from the map: the customer can see the truck, tap I'm here
         async with ctx.expect_page() as pop:
-            await pg.click('[data-nav]')
+            await pg.click('.dock [data-nav]')
         mp = await pop.value; await mp.close(); await pg.bring_to_front(); await pg.wait_for_timeout(1200); await top()
         await shot(6, ring='[data-a="arrive"]')
         # 7 the yard: gate code and notes
         await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(800); await top(); await dump('yard')
         await shot(7, ring='.gband')
-        # 20 yard notes: one note per yard for the team, Change yard notes (Joe, Dec 14, 2026)
-        await into('.note.team', 260); await shot(20, 100, ring='.note.team')
-        await top()
+        # 20 a note: for today, or for every visit
+        await pg.click('.dock [data-a="note"]'); await pg.wait_for_selector('.sheet #na'); await pg.fill('.sheet #na', 'New puppy. Look before you open the gate.')
+        await pg.evaluate("document.activeElement.blur()"); await shot(20, 200, ring='.sheet [data-k="every"]')
+        await pg.click('.sheet [data-k="x"]'); await pg.wait_for_timeout(200)
+        # 13 camera trouble
+        await pg.click('.dock [data-a="help"]'); await pg.wait_for_timeout(400); await shot(13, ring='.sheet #hu')
+        await pg.click('.sheet #hb'); await pg.wait_for_timeout(300)
         # 8 the boxes, then Take gate photo
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)
-        await into('[data-ck]', 200); await shot(8, ring='[data-a="tophoto"]')
-        # 9 the photo screen
-        await pg.click('[data-a="tophoto"]'); await pg.wait_for_timeout(600); await top(); await dump('photo')
-        await shot(9, ring='[data-a="photo"]')
-        # 13 camera trouble (taken before the photo, shown later)
-        await pg.click('[data-a="help"]'); await pg.wait_for_timeout(400); await shot(13, ring='.sheet #hu')
-        await pg.click('.sheet #hb'); await pg.wait_for_timeout(300)
-        # 10 the photo, with the date and time on it
-        await pg.click('[data-a="photo"]'); await pg.wait_for_timeout(300)
-        await into('.shot', 160); await shot(10, 50)
-        # 11 yard done, Next yard
-        await pg.wait_for_timeout(3500); await top(); await dump('done')
-        await shot(11, ring='[data-a="nexthouse"]')
+        await top(); await shot(8, ring='.dock [data-a="photo"]')
+        # 10 the photo, with the date and time on it, on its way
+        await pg.click('.dock [data-a="photo"]'); await pg.wait_for_selector('img.shot'); await top(); await shot(10, 50, ring='img.shot')
+        # 11 yard done, and the next yard is open
+        await pg.wait_for_selector('.dband'); await pg.wait_for_timeout(600); await top(); await dump('done')
+        await shot(11, ring='.dock [data-nav]')
         # 14 do another yard first: All my yards, the yard, Do this yard next
-        await pg.click('[data-a="nexthouse"]'); await pg.wait_for_timeout(900); await top()
         await pg.click('[data-a="yards"]'); await pg.wait_for_timeout(400)
         rows = await pg.query_selector_all('.yrow .ytap[data-yard]')
         await rows[3].click(); await pg.wait_for_timeout(500); await dump('sheet')
         await shot(14, ring='.sheet #yg')
-        await pg.click('.sheet #yx'); await pg.wait_for_timeout(300)
-        # 15 I can't do this yard: pick why, Tell the office
-        await top(); await pg.click('[data-a="cant"]'); await pg.wait_for_timeout(500)
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        # 15 Can't do it: pick why, Tell the office
+        await top(); await pg.click('.dock [data-a="cant"]'); await pg.wait_for_timeout(500)
         await pg.click('.rtile'); await pg.wait_for_timeout(400); await dump('cant')
         await shot(15, ring='[data-a="cantgo"]')
         await pg.close()
-        # 21 the office: a customer's card did not work, Copy card link (Joe, Dec 21, 2026)
-        pg = await page(ctx, '/crew/?demo&auto')
-        await pg.click('nav.tabs [data-tab="customers"]'); await pg.wait_for_timeout(1200)
-        await pg.evaluate("[...document.querySelectorAll('li')].find(x => /Past due/i.test(x.innerText)).click()"); await pg.wait_for_selector('#cl_copy')
-        await shot(21, 700, ring='#cl_copy')
-        await pg.close()
-        # 22 and 23 the office: a one time cleanup on the Schedule, Set the day, then Charge it (Joe, Dec 21 and 30, 2026)
-        pg = await page(ctx, '/crew/?demo&auto')
-        await pg.click('#newp [data-setday^="j"]'); await pg.wait_for_selector('.sheet #fy')
-        await shot(22, 500, ring='.sheet #fy')
-        await pg.click('.sheet #fn'); await pg.wait_for_timeout(300)
-        await into('[data-once="charge"]', 420); await shot(23, 300, ring='[data-once="charge"]')
-        await pg.close()
         # 12 no signal (Dec 15, 2026): the taps and the gate photo wait on the phone, the yellow bar counts them
-        pg = await page(ctx, '/crew/?demo&auto&nosignal=99')
-        await pg.click('nav.tabs [data-tab="route"]'); await pg.wait_for_timeout(1200)
+        pg = await page(ctx, '/crew/?demo&as=crew&nosignal=99')
         await pg.click('[data-a="start"]'); await pg.wait_for_timeout(800); await consent()
+        await pg.click('[data-a="onway"]'); await pg.wait_for_timeout(600)
         await pg.click('[data-a="arrive"]'); await pg.wait_for_timeout(900)
         for k in await pg.evaluate("[...document.querySelectorAll('[data-ck]')].map(b => b.dataset.ck)"):
             await pg.click('[data-ck="%s"]' % k); await pg.wait_for_timeout(150)
-        await pg.click('[data-a="tophoto"]'); await pg.wait_for_timeout(500)
-        await pg.click('[data-a="photo"]')
-        await pg.wait_for_selector('.donep'); await pg.wait_for_function("() => /No signal/.test((document.querySelector('.obar') || {}).textContent || '')")
+        await pg.click('.dock [data-a="photo"]')
+        await pg.wait_for_selector('.dband'); await pg.wait_for_function("() => /No signal/.test((document.querySelector('.obar') || {}).textContent || '')")
         await top(); await shot(12, 100, ring='.obar')
         await pg.close()
         # 16 what the customer sees: the truck link on the way, with a made up visit (the page is the real one; only its

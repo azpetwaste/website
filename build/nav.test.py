@@ -93,7 +93,7 @@ def boxes(page):
 
 def second_day(page):
     # Twice a week: the sheet asks for the second day too, and Save waits for it.
-    if page.is_disabled('.sheet #fy') and page.query_selector('.sheet [data-set^="day2"]'):
+    if 'second day' in page.inner_text('.sheet #fy'):
         page.query_selector_all('.sheet [data-set^="day2"]')[3].click()
 
 
@@ -222,7 +222,7 @@ try:
             w2 = waits()
             ok('Save takes the cleanup off the list, and the number on the tab goes down', w2['n'] == w0['n'] - 1 and w2['badge'] < w0['badge'], [w0, w2, state(page)['toast']])
             page.click('#newp [data-setday]:not([data-setday^="j"])'); page.wait_for_selector('.sheet #fy')
-            ok('a plan asks for the time before it can be saved', page.is_disabled('.sheet #fy') and 'Pick a time' in page.inner_text('.sheet #fy'), page.inner_text('.sheet #fy'))
+            ok('a plan asks for the time before it can be saved', page.inner_text('.sheet #fy') == 'Pick a time' and (page.click('.sheet #fy') or page.wait_for_timeout(500) or page.query_selector('.sheet #fy') is not None), page.inner_text('.sheet #fy'))
             page.click('.sheet [data-part="am"]')
             second_day(page)
             page.click('.sheet #fy'); page.wait_for_timeout(800)
