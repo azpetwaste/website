@@ -171,6 +171,84 @@ head('A prepaid card');
   ok('a normal card right after books it', j.status === 'booked' && (await jobs()).length === n + 1);
 }
 
+head('Everyone who signs up is on the Schedule (Joe, Dec 30, 2026)');
+{ const day = async (date, build) => (await call('/api/office/day?' + (build ? 'build=1&' : '') + 'date=' + (date || ''), 'GET', null, owner)).d;
+  const add = async (email, more) => { const c = Object.assign({ id: await authUser(email), email, name: email.split('@')[0], phone: '6235553' + String(100 + Math.floor(Math.random() * 899)), address: '9 W Test St', zip: '85326', area: 'buckeye', plan: 'week', dogs: 1, status: 'trialing', texts_visit: true }, more), k = Object.keys(c);
+    await db.query('insert into customers (' + k.join(',') + ') values (' + k.map((x, i) => '$' + (i + 1)).join(',') + ')', Object.values(c)); return c.id; };
+  const of = (d, id) => d.signups.find((x) => x.id === id), row = async (id) => (await db.query('select * from customers where id = $1', [id])).rows[0];
+  let d = await day();
+  const mine = d.signups.filter((x) => x.kind === 'once');
+  ok('the three one time cleanups that need a day are on it, the one who waited longest first', mine.length === 3 && mine[0].job.id === one.id && mine.every((x) => x.job.status === 'booked' && x.phone && x.address && x.city === 'Goodyear' && x.lastCleanup === '1 to 3 months'), d.signups);
+  ok('each opens on the next day their city has its route: Goodyear is Monday', mine.every((x) => x.nextDay === '2027-01-04' && x.job.nextDay === '2027-01-04'), mine.map((x) => x.nextDay));
+  ok('the same person who first stopped at the card is not on it twice', !d.signups.some((x) => x.kind === 'card' && x.phone === '6235552001'), d.signups);
+  const trial = await add('tina@example.com', {}), paid = await add('eve@example.com', { plan: 'eow', status: 'active', service_day: 2, eow_week: 0 }), two = await add('two@example.com', { plan: 'twice', service_day: null });
+  const stopped = await add('sam@example.com', { status: 'checkout', stripe_customer_id: 'cus_sam' }), done = await add('set@example.com', { service_day: 2, service_time: '08:00' });
+  const old = await add('old@example.com', { status: 'checkout', updated_at: '2026-11-01T12:00:00Z' });
+  await call('/api/request', 'POST', person(40, { card: undefined }));
+  await db.query("insert into leads (kind, name, phone, details) values ('signup_request', 'Ad Lead', '6235559999', 'Facebook lead ad. Form: x. Meta lead 1')");
+  d = await day();
+  ok('a free trial with no day is on it', of(d, trial) && of(d, trial).kind === 'plan' && of(d, trial).nextDay === '2026-12-29', of(d, trial));
+  ok('a paid plan with a day and no time is on it, on the week it belongs to', of(d, paid) && of(d, paid).serviceDay === 2 && of(d, paid).nextDay === '2027-01-05', of(d, paid));
+  ok('one who stopped at the card is on it to call, with the card link', of(d, stopped) && of(d, stopped).kind === 'card' && /\/pay\/\?k=/.test(of(d, stopped).cardLink), of(d, stopped));
+  ok('one who asked with no card is on it to call', d.signups.some((x) => x.kind === 'ask' && x.lead && x.phone === '6235552040'), d.signups);
+  ok('a house that is set, an ad lead and one from two months ago are not', !of(d, done) && !of(d, old) && !d.signups.some((x) => x.name === 'Ad Lead'), d.signups.map((x) => x.name));
+  ok('people with a card come first', d.signups.map((x) => ['plan', 'once'].includes(x.kind) ? 'a' : 'b').join('') === d.signups.map((x) => ['plan', 'once'].includes(x.kind) ? 'a' : 'b').sort().join(''), d.signups.map((x) => x.kind));
+  ok('Preplan still gets the plan houses only', d.needDay.length === 3 && d.needDay.every((c) => [trial, paid, two].includes(c.id)), d.needDay);
+
+  const save = (b) => call('/api/office/customer', 'POST', b, owner);
+  ok('today or a day that went by is refused', (await save({ id: trial, first_visit: '2026-12-28', service_time: '08:00' })).status === 400 && (await save({ id: trial, first_visit: '2026-12-01', service_time: '08:00' })).status === 400);
+  r = await save({ id: trial, first_visit: '2027-01-05', service_time: '08:00' });
+  let c = await row(trial);
+  ok('Set the day takes a date: the weekday and the first visit are saved', r.status === 200 && c.service_day === 2 && c.service_time === '08:00' && c.first_visit === '2027-01-05', r.d);
+  r = await save({ id: paid, first_visit: '2026-12-29', service_time: '13:00' }); c = await row(paid);
+  ok('every other week gets the week of that date', c.service_day === 2 && c.eow_week === 1 && c.first_visit === '2026-12-29', c);
+  ok('twice a week needs two different days', (await save({ id: two, first_visit: '2027-01-05', service_time: '08:00' })).status === 400 && (await save({ id: two, first_visit: '2027-01-05', service_day2: 2, service_time: '08:00' })).status === 400);
+  r = await save({ id: two, first_visit: '2027-01-05', service_day2: 5, service_time: '08:00' }); c = await row(two);
+  ok('and saves both', r.status === 200 && c.service_day === 2 && c.service_day2 === 5, c);
+  d = await day('2026-12-29', true);
+  const names = (x) => x.stops.map((s) => s.customer.name).sort().join();
+  ok('nobody goes before the date that was picked', names(d) === 'eve,set', names(d));
+  d = await day('2027-01-05', true);
+  ok('on the day, the scooper has them', names(d) === 'set,tina,two', names(d));
+  ok('they are off the list', !of(d, trial) && !of(d, paid) && !of(d, two), d.signups.map((x) => x.name));
+  // They signed up on the day of their town: a visit for today is built before anyone told them a time.
+  const mon = await add('mona@example.com', { service_day: 1 }), go = await add('gia@example.com', { service_day: 1 });
+  d = await day('2026-12-28', true);
+  ok('a sign up on the day of their town is built on today with no time', /gia/.test(names(d)) && /mona/.test(names(d)), names(d));
+  await db.query("update stops set status = 'on_the_way' where day = '2026-12-28' and customer_id = $1", [go]);
+  for (const id of [mon, go]) r = await save({ id, first_visit: '2027-01-04', service_time: '08:00' });
+  d = await day('2026-12-28', true);
+  ok('told next Monday: today\'s visit is off the route, and a visit that has started stays', !/mona/.test(names(d)) && /gia/.test(names(d)), names(d));
+  d = await day('2027-01-04', true);
+  ok('and next Monday has them', /gia/.test(names(d)) && /mona/.test(names(d)), names(d));
+  for (const t of ['messages', 'stops']) await db.query('delete from ' + t + ' where customer_id = any($1)', [[mon, go]]);
+  await db.query('delete from customers where id = any($1)', [[mon, go]]);
+
+  ok('no card, no day: it is refused in plain words', (r = await save({ id: stopped, service_day: 2, service_time: '08:00' })).status === 400 && /No card yet/.test(r.d.error) && (await row(stopped)).service_day === null, r.d);
+  const c1 = one.customer_id;
+  ok('a weekday on a one time cleanup is refused: it would send nobody', (r = await save({ id: c1, service_day: 2, service_time: '08:00' })).status === 400 && /one time cleanup/.test(r.d.error), r.d);
+  ok('the notes on both still save', (await save({ id: c1, gate_code: '1212' })).status === 200 && (await save({ id: stopped, gate_code: '3434' })).status === 200 && (await row(c1)).gate_code === '1212');
+  r = await call('/api/office/customer?id=' + c1, 'GET', null, owner);
+  ok('the customer card shows the cleanup', r.d.once && r.d.once.job.id === one.id && r.d.once.job.nextDay === '2027-01-04' && r.d.once.onceRate === 30 && !('session' in r.d.once.job), r.d.once);
+  r = await call('/api/office/customers?show=current', 'GET', null, owner);
+  ok('and they are with the current customers, with no day yet', r.d.customers.filter((x) => x.status === 'once' && x.once && x.once.status === 'booked').length === 3 && !r.d.customers.some((x) => x.status === 'checkout'), r.d.customers.map((x) => x.status));
+
+  setClock('2026-12-28T17:10:00Z');
+  r = await call('/api/office/reached', 'POST', { id: stopped }, owner); await call('/api/office/reached', 'POST', { id: stopped }, owner);
+  d = await day();
+  const ld = (await db.query("select * from leads where details like 'Stopped at the card step.%'")).rows;
+  ok('I reached them takes them off and keeps them in Leads, once', r.status === 200 && !of(d, stopped) && ld.length === 1 && ld[0].status === 'contacted' && ld[0].details === 'Stopped at the card step. Every week, 1 dog.', ld);
+  await db.query("update customers set updated_at = '2026-12-28T17:20:00Z' where id = $1", [stopped]);
+  ok('they stop at the card again: they are back on the list', !!of(await day(), stopped));
+  ok('it is for someone who stopped at the card only', (await call('/api/office/reached', 'POST', { id: trial }, owner)).status === 400 && (await call('/api/office/reached', 'POST', { id: 'x' }, owner)).status === 404);
+  const maria = (await call('/api/staff/verify', 'POST', { email: 'maria@example.com', code: '123456' })).d.session.access_token;
+  ok('a scooper with no office role sees none of it', (await call('/api/office/day', 'GET', null, maria)).status === 403 && (await call('/api/office/reached', 'POST', { id: stopped }, maria)).status === 403);
+  noTable = true; d = await day(); r = await call('/api/office/customers?show=current', 'GET', null, owner); noTable = false;
+  ok('without the one time table the Schedule and Customers still open', d.signups.some((x) => x.kind === 'card') && Array.isArray(d.cleanups) && !d.cleanups.length && r.status === 200, d);
+  await db.query('delete from stops'); await db.query('delete from routes'); await db.query('delete from customers where id = any($1)', [[trial, paid, two, stopped, done, old]]); await db.query("delete from leads where phone in ('6235552040', '6235559999') or details like 'Stopped at the card%'");
+  setClock('2026-12-28T17:00:00Z');
+}
+
 head('The office sets the day');
 { mails.length = 0;
   ok('a scooper cannot', (await call('/api/office/once', 'POST', { id: one.id, action: 'set' }, 'tok_nobody')).status === 401);
@@ -382,8 +460,13 @@ head('The way back: once_card = off');
 }
 
 head('One time customers stay out of the plan numbers');
-{ r = await call('/api/office/customers?filter=current', 'GET', null, owner);
-  ok('none of them is in the list of plan customers', r.status === 200 && !(r.d.customers || []).length, (r.d.customers || []).map((c) => c.status));
+{ r = await call('/api/office/money', 'GET', null, owner);
+  ok('none of them counts as a customer who pays each month', r.status === 200 && r.d.paying.count === 0 && r.d.paying.monthly === 0 && r.d.freeMonth.count === 0, r.d);
+  r = await call('/api/office/customers?show=current', 'GET', null, owner);
+  const closed = (await db.query("select customer_id as id from once_jobs group by 1 having bool_and(status in ('paid', 'canceled'))")).rows.map((x) => x.id);
+  ok('Current keeps one until it is paid or canceled, then lets go of it', closed.length > 0 && r.d.customers.length > 0 && r.d.customers.every((c) => c.status === 'once' && c.once && !closed.includes(c.id)), r.d.customers.map((c) => c.once));
+  r = await call('/api/office/customers?show=current&q=Pat', 'GET', null, owner);
+  ok('a search finds the paid ones too', closed.every((id) => r.d.customers.some((c) => c.id === id)), r.d.customers.length);
   ok('nothing went wrong on the way (Health tab)', !(await db.query("select message, detail from errors where message not like 'A one time cleanup could not open its card step%' and message not like 'The card for a one time cleanup could not be checked yet%'")).rows.length, (await db.query('select message, detail from errors')).rows);
 }
 

@@ -324,3 +324,14 @@ Joe: "I want a full check of this whole fucking app. Whatever you think is broke
 - **Not fixable in a web page.** The truck does not move on the customer's map while Google Maps is on the scooper's screen, because the phone stops a web page in the background. The link shows a held arrival time then. The cure is a real phone app or a small tracking app next to it (Joe, Dec 11: not yet).
 - **Tests.** `build/return.test.py` (new, in the checks): back from the map, a refused tap, the sign in pass, a late Navigate, location off, too early.
 - **Training.** The page and the video have the new lines. `/crew/?demo&early` shows the early line.
+
+## Dec 30, 2026: New sign ups on top of the Schedule (live Dec 30, Joe picked "Push it live")
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
+- **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
+- **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
+- **Set the day.** A date and Morning or Afternoon. The date starts on the next day their city gets service. Twice a week asks for the second day too. A one time cleanup also asks how long it will take, with the price. The app says what the customer was told.
+- **Stopped at the card.** One line. Tap it for Call, Text the link and I reached them. Card first: no day until the card is saved.
+- **One time cleanups.** The ones that need a hand (a card that said no, one to charge, one on this day) are a box on the Schedule with the same buttons as in Leads.
+- **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
+- **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
+- **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
