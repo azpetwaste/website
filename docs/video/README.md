@@ -1,6 +1,6 @@
 # How to rebuild the training video
 
-The video is phone shaped (1080 by 1920), about two minutes, with a computer voice. It is built from screenshots of the live demo, one screen for each line of narration.
+The video is phone shaped (1080 by 1920), about four minutes, with a computer voice. It is built from screenshots of the live demo, one screen for each line of narration.
 
 **Since Dec 3, 2026 the whole rebuild runs on any computer, a cloud session included.** It used to fail there: three screens are maps, the maps come from Google, and a cloud session cannot reach Google, so those screens came up blank and the video was left old. Now `maps_shim.js` stands in for the Google script while the screens are taken. It draws the same dots, numbers and lines on a plain navy map with a one mile street grid. It is never shipped to the site.
 

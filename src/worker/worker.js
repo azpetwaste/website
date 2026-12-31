@@ -1801,8 +1801,8 @@ async function cardFailed(env, ctx, cust, invoiceId, opt) {
       ...facts, '',
       'Their visits are on hold. They stay off new routes until the bill is paid. A visit already on today’s route still happens.',
       toldThem,
-      texted === 'yes' ? 'A text to them is waiting in the Texts tab. Send it today.'
-        : texted === 'failed' ? 'The text to them could not be saved to the Texts tab. Text or call them today.'
+      texted === 'yes' ? 'A text to them is waiting in Texts. Send it today.'
+        : texted === 'failed' ? 'The text to them could not be saved. Text or call them today.'
           : texted === 'no' ? 'They did not agree to texts, so no text is waiting. Call them today.' : null,
       'Their card link, if you want to send it yourself: ' + link + ' It works for ' + CARD_LINK_DAYS + ' days.',
       'When Stripe stops trying, you get one more email that starts with PAUSE SERVICE.'
@@ -1902,7 +1902,7 @@ async function lateStep(env, c, bills, once) {
     if (c.texts_visit && c.phone) {
       const had = await db(env, 'GET', 'messages?customer_id=eq.' + c.id + '&kind=eq.card_failed&status=eq.queued&select=id');
       if (!(had && had.length)) await db(env, 'POST', 'messages', [{ customer_id: c.id, stop_id: null, kind: 'card_failed', channel: 'sms', to_addr: c.phone, body: LATE_TEXT_BODY(once, link) }], 'return=minimal');
-      text = 'A text to them is waiting in the Texts tab. Send it today.';
+      text = 'A text to them is waiting in Texts. Send it today.';
     }
     await office('Reminder sent, day ' + days + ': ' + who + ' (' + amount + ')', [bad || 'We emailed them a reminder with their card link.', text, 'If it is still not paid on day 7, you get an email to call them.']);
   } else if (step.at === 7) {
@@ -1962,7 +1962,7 @@ async function officeLate(env, s, b) {
   if (b.test) {
     const c = { name: s.name, email: s.email }, o = { amount: money(monthly('week', 2)), link: 'https://' + siteHost(env) + '/pay/?demo', by: addDays(azToday(), 14) };
     const list = [cardMail(env, 'first', c, o.amount, 1, null, o.link), lateMail(env, 'remind', c, o), lateMail(env, 'final', c, o), lateMail(env, 'final', c, Object.assign({}, o, { owed: true, once: true })),
-      { subject: 'the two texts', text: ['These are the words of the texts that wait in the Texts tab. Nothing was texted to anybody.', '', 'The day the card fails:', CARD_TEXT(o.link), '', 'Day 3:', LATE_TEXT_BODY(false, o.link)].join('\n') }];
+      { subject: 'the two texts', text: ['These are the words of the texts that wait in Texts. Nothing was texted to anybody.', '', 'The day the card fails:', CARD_TEXT(o.link), '', 'Day 3:', LATE_TEXT_BODY(false, o.link)].join('\n') }];
     let sent = 0;
     for (const m of list) if (await mail(env, s.email, 'Test: ' + m.subject, m.text, m.html)) sent++;
     if (sent < list.length) return fail(502, sent + ' of ' + list.length + ' test emails went out. Try again.');
@@ -2549,7 +2549,7 @@ async function onceOpen(env, uid, phone, email) {
 async function onceWaiting(env, job) {
   if (job.status !== 'booked' || hitLimit('oncewait|' + job.id, 1, 1800e3)) return;
   const c = await onceCustomer(env, job);
-  if (c) await mail(env, owner(env), 'STILL WAITING: ' + c.name + ', one time cleanup', 'They booked on ' + leadWhen(job.created_at) + ', their card is saved, and they just opened the booking form again. They need a day and a time. Text or call them now.\n\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip + '\n\nThen open the Field App. They are on the Schedule under New sign ups. Tap Set the day.');
+  if (c) await mail(env, owner(env), 'STILL WAITING: ' + c.name + ', one time cleanup', 'They booked on ' + leadWhen(job.created_at) + ', their card is saved, and they just opened the booking form again. They need a day and a time. Text or call them now.\n\nMobile: ' + c.phone + '\nEmail: ' + c.email + '\nAddress: ' + c.address + ', ' + c.zip + '\n\nThen open the Field App. They are on Today, under New sign ups. Tap Set the day.');
 }
 const onceCustomer = async (env, job) => ((await db(env, 'GET', 'customers?id=eq.' + job.customer_id + '&select=*')) || [])[0] || null;
 
@@ -2585,7 +2585,7 @@ async function onceBooked(env, ctx, s) {
     'Someone booked a one time cleanup on the website and saved a card. Nothing was charged.', '',
     'Name: ' + c.name, 'Mobile: ' + c.phone, 'Email: ' + c.email, 'Address: ' + c.address + ', ' + c.zip, dogsSay(dogs) + ', ' + money(PRICES.once * 100) + ' an hour'].concat(last ? [last] : [], [
     'Visit texts: ' + (c.texts_visit ? 'yes' : 'no'), '',
-    'To do: text or call them. Then open the Field App. They are on the Schedule under New sign ups. Tap Set the day.',
+    'To do: text or call them. Then open the Field App. They are on Today, under New sign ups. Tap Set the day.',
     'The day before, the site holds the price on their card. If the card is no good, the visit stays off the route until they fix it.']).join('\n')));
   const m = brandMail(env, 'You are booked', [hi(c.name),
     'Thank you for booking a one time cleanup for ' + dogsSay(dogs) + '. Your card is saved. Nothing was charged today.',
@@ -2795,7 +2795,7 @@ async function onceNewCard(env, cu, was) {
     else if (j.status === 'failed') {
       const c = await onceCustomer(env, j);
       await oncePatch(env, j.id, { status: 'booked', day: null, visit_time: null, hold_error: null }, '&status=eq.failed');
-      if (c) await mail(env, owner(env), 'New card saved: ' + c.name + '. Pick a new day', 'Their card was declined and the day has passed. They put in a new card now. Open the Field App. They are on the Schedule under New sign ups. Tap Set the day.\n\nMobile: ' + c.phone + '\nAddress: ' + c.address + ', ' + c.zip);
+      if (c) await mail(env, owner(env), 'New card saved: ' + c.name + '. Pick a new day', 'Their card was declined and the day has passed. They put in a new card now. Open the Field App. They are on Today, under New sign ups. Tap Set the day.\n\nMobile: ' + c.phone + '\nAddress: ' + c.address + ', ' + c.zip);
     } else if (j.invoice_id) {
       // The card page may be paying it this very second. payBill sends the same key for the same card, so it is one charge.
       await payBill(env, j.invoice_id, idOf(cu.invoice_settings.default_payment_method));

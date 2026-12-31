@@ -294,7 +294,7 @@ Joe: "Let them be able to book with a card on file moving forward for one-time c
 - **Do not go.** The card was declined. The visit is not on the route. Try the card again, Change the day or Cancel it.
 - **Cancel it** lets the hold go and takes the visit off the route. The site does not email them about it, so the office tells them.
 - `sheetForm` can now show a pick list (`opts`) and a first and last day (`min`, `max`). Demo: Rosa Bell (Card saved) and Theo Park (Charge it now) on the Leads tab of `/crew/?demo`.
-- **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About three minutes".
+- **Video and training page rebuilt.** Two new clips after "Card did not work?": "One time cleanup: set the day" and "After the visit: Charge it". It runs a little over three minutes, so both pages say "About four minutes".
 
 ## Dec 21, 2026: the full audit (never went live on its own; it ships with the Dec 30 audit below)
 Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, easy, to the point, and super understandable. If there's anything wrong, let's think about fixing it. Simplicity is everything when it comes to this business." Every screen was opened at 12 phone, tablet and computer sizes before and after. The rules it left are in `.claude/rules/field-app.md`.
@@ -307,8 +307,18 @@ Joe: "I'd love to do a full audit. Just make sure everything looks good, crisp, 
 - **Health.** What went wrong first, then what is on, with On and Off tags.
 - **Server.** `/api/office/day?build=1` adds `newLeads` and `nightLate`. `/api/track` adds `noSpray` for a no spray customer in the yard. No database change.
 - **Training.** The training page and the video use the new words.
+## Dec 30, 2026: New sign ups on top of the Schedule (live Dec 30, Joe picked "Push it live")
+Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
+- **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
+- **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
+- **Set the day.** A date and Morning or Afternoon. The date starts on the next day their city gets service. Twice a week asks for the second day too. A one time cleanup also asks how long it will take, with the price. The app says what the customer was told.
+- **Stopped at the card.** One line. Tap it for Call, Text the link and I reached them. Card first: no day until the card is saved.
+- **One time cleanups.** The ones that need a hand (a card that said no, one to charge, one on this day) are a box on the Schedule with the same buttons as in Leads.
+- **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
+- **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
+- **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
 
-## Dec 30, 2026: the second full audit (pull request, not live until Joe says)
+## Dec 30, 2026: the second full audit (live Dec 30)
 Joe: "I want a full check of this whole fucking app. Whatever you think is broken or could be fixed or could be easier, I want an in-depth audit." And: "Juan's saying the tracking app feels a little buggy." Checked: every screen in the demo at iPhone and Android size, the live records and server logs (read only), and the server code for the crew, the texts, the route day and the truck link. This branch carries the Dec 21 audit too.
 - **The screen that jumped.** Back from Google Maps at the yard, the app asked for the route and marked the arrival at the same moment. The older answer could land last and put the Drive screen back, up to four times. Every ask now has a number (`askStart`, `askShow`): an older answer is dropped. On Dec 29 one yard was marked arrived 4 times in 4 seconds.
 - **A tap the server refuses** shows the route as it is now, so he is not stuck on an old screen.
@@ -325,17 +335,6 @@ Joe: "I want a full check of this whole fucking app. Whatever you think is broke
 - **Tests.** `build/return.test.py` (new, in the checks): back from the map, a refused tap, the sign in pass, a late Navigate, location off, too early.
 - **Training.** The page and the video have the new lines. `/crew/?demo&early` shows the early line.
 
-## Dec 30, 2026: New sign ups on top of the Schedule (live Dec 30, Joe picked "Push it live")
-Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it." The rules are in `.claude/rules/field-app.md`.
-- **What was wrong.** A weekly sign up showed on the Schedule under "Needs a day and time". A one time cleanup showed only in Leads, under More, and a person who stopped at the card only in a filter on Customers. So Juan did not see them.
-- **New sign ups.** One box, first on the Schedule: name, address, what they booked, the last cleanup, how long they have waited. Set the day, Call, Text. The first three show, then Show all. Preplan my days is in the same box for the weekly houses.
-- **Set the day.** A date and Morning or Afternoon. The date starts on the next day their city gets service. Twice a week asks for the second day too. A one time cleanup also asks how long it will take, with the price. The app says what the customer was told.
-- **Stopped at the card.** One line. Tap it for Call, Text the link and I reached them. Card first: no day until the card is saved.
-- **One time cleanups.** The ones that need a hand (a card that said no, one to charge, one on this day) are a box on the Schedule with the same buttons as in Leads.
-- **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
-- **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
-- **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
-
 ## Dec 30, 2026, night: Save sets the day of a one time cleanup, and phones get new versions on their own (Joe: "Fix this please and push it live")
 Joe sent a recording: a one time customer, Thursday, Morning, Save, and the app said "This is a one time cleanup" and saved nothing.
 - **Two causes.** The phone ran the page from that morning, before the New sign ups release: weekly boxes on a one time customer. And the server had refused that Save since the same release.
@@ -343,3 +342,13 @@ Joe sent a recording: a one time customer, Thursday, Morning, Save, and the app 
 - **The app updates itself.** `static/crew/index.html`, "the newest app, on its own", and `static/crew/sw.js`. The rules are in `.claude/rules/field-app.md`. Every call carries the version in the header `x-apw-app`. A phone with a page from before this has no such code: the new worker moves it to the new page the first time the Schedule is open on the screen after the phone picks up the worker. A phone looks for a new worker each time the page is opened, or on its own once a day.
 - **Why closing the app did not always help.** When a phone brings a closed page back, it may take it from the browser's memory. The old worker passed that wish on. A test in Chrome shows the old way brings back the old page and the new way does not.
 - **Tests.** `build/update.test.py` (new, in the checks) and a new part in `build/once.test.mjs` that sends what the recording sent.
+
+## Dec 30, 2026: the redesign (PR 51, not live until Joe says)
+Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it." The rules it left are at the bottom of `.claude/rules/field-app.md`. Looked at first: Jobber's home screen, the Sweep and Go tech app, Grab Driver, Shopify and Postmates on Mobbin, and the live records (read only).
+- **What was hard.** The app was laid out by what is in the database, so what needed a person sat in five places: Schedule, Leads, Texts, Customers and Money. A customer was one form with 14 boxes. A yard was 8 taps and two screens that only said "go on".
+- **The office.** Today, Schedule, People, Money at the bottom, the rest under Menu. Today is home.
+- **The scooper.** One job and one button on each screen. 6 taps and the camera for a yard.
+- **In the page.** `officeHome`, `needList`, `newPanel`, `officePeople`, `leadSheet`, `replySheet`, `drawCustomer`, `dayPick`, `daySheet`, `onceDay`, `stopMenu`, `viewReady`, `viewDrive`, `viewYard`, `viewEnd`, `foot`, `noteAsk`.
+- **The demo.** `/crew/?demo` is a small company now (36 customers, one scooper). `&as=crew` is what a scooper sees. `&n=500` is the old big one with three scoopers. Texts go out on their own, as on the live site: `&hold` keeps them for Send text. `&early` shows the "You are early" line.
+- **Server.** The words in the emails to the office, and a first visit date takes earlier waiting visits off the route. No database change.
+- **Tests.** `nav.test.py` walks the new screens (`PART=phone`, `computer`, `short`, `look` or `crew` runs one part), `offline.test.py` follows the new taps, `return.test.py` only got the new key of the "New app" card.

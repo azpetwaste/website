@@ -107,7 +107,7 @@ def open_page(browser, geo=True, left=3600, where=None):
     ctx.route('**/api/**', answer)
     page.goto(BASE + '/crew/')
     page.wait_for_selector('input[type="email"]')  # signed out for sure: this page must not act on what the test saves next
-    page.evaluate("(l) => { localStorage.setItem('apw.staff', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Math.floor(Date.now() / 1000) + l, role: 'scooper', name: 'Juan' })); localStorage.setItem('apw_newapp_dec11', '1'); }", left)
+    page.evaluate("(l) => { localStorage.setItem('apw.staff', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Math.floor(Date.now() / 1000) + l, role: 'scooper', name: 'Juan' })); localStorage.setItem('apw_newapp_dec30', '1'); }", left)
     return ctx, page
 
 

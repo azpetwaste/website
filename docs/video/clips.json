@@ -20,12 +20,12 @@
   "screen": "s04.png"
  },
  {
-  "title": "Tap Navigate",
-  "screen": "s05.png"
+  "title": "Too early?",
+  "screen": "s24.png"
  },
  {
-  "title": "Too early? Call first",
-  "screen": "s24.png"
+  "title": "Tap Navigate",
+  "screen": "s05.png"
  },
  {
   "title": "At the yard: I'm here",
@@ -36,24 +36,20 @@
   "screen": "s07.png"
  },
  {
-  "title": "Yard notes, team only",
-  "screen": "s20.png"
- },
- {
   "title": "Tap each box",
   "screen": "s08.png"
  },
  {
   "title": "The gate photo",
-  "screen": "s09.png"
- },
- {
-  "title": "Date and time on the photo",
   "screen": "s10.png"
  },
  {
-  "title": "Yard done. Next yard",
+  "title": "The next yard is open",
   "screen": "s11.png"
+ },
+ {
+  "title": "Add a note",
+  "screen": "s20.png"
  },
  {
   "title": "No signal? Keep going",
@@ -76,7 +72,7 @@
   "screen": "s16.png"
  },
  {
-  "title": "New sign ups",
+  "title": "The office: Today",
   "screen": "s17.png"
  },
  {
@@ -84,27 +80,35 @@
   "screen": "s25.png"
  },
  {
-  "title": "Stopped at the card",
-  "screen": "s26.png"
+  "title": "One time cleanup",
+  "screen": "s22.png"
  },
  {
-  "title": "Customers",
+  "title": "Needs you",
+  "screen": "s27.png"
+ },
+ {
+  "title": "After a cleanup: Charge it",
+  "screen": "s23.png"
+ },
+ {
+  "title": "Schedule",
+  "screen": "s28.png"
+ },
+ {
+  "title": "People",
   "screen": "s18.png"
+ },
+ {
+  "title": "Stopped at the card",
+  "screen": "s26.png"
  },
  {
   "title": "Card did not work?",
   "screen": "s21.png"
  },
  {
-  "title": "One time cleanup: set the day",
-  "screen": "s22.png"
- },
- {
-  "title": "After the visit: Charge it",
-  "screen": "s23.png"
- },
- {
-  "title": "Everything else is in More",
+  "title": "Everything else is in Menu",
   "screen": "s19.png"
  },
  {

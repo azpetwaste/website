@@ -5,7 +5,7 @@ One repo holds two of Joe's projects. Both go live together: Cloudflare Pages bu
 - **Website**: the public site, Book now and My Yard. Pages are built from `content/`, `design/generator/` and `src/boards/` (boards are generated, do not hand edit them). Images and video in `static/assets/`. How the site is built: `README.md`. Account setup: `GO_LIVE.md`.
 - **Field App** (Joe's name for the field desk): `static/crew/index.html` (staff app at `/crew`), `static/t/index.html` (customer truck link), `supabase/crm.sql` plus the dated patch files (tables). Start with `docs/FIELD_APP.md`. Staff training page: `static/staff-73d752e4/` (not indexed, not in the sitemap, not linked, and keep it out of `robots.txt`).
 - **The server** both use: `src/worker/worker.js`. It answers `/api/*` only: sign up, Stripe, My Yard, the field desk, Twilio, the crons.
-- Demo, no sign in: `/crew/?demo` (made up yards, lives in the browser tab only) and `/t/DEMO01` (a made up visit that loops every 3 minutes, served by `trackDemo`).
+- Demo, no sign in: `/crew/?demo` (the office, made up yards, lives in the browser tab only), `/crew/?demo&as=crew` (what a scooper sees) and `/t/DEMO01` (a made up visit that loops every 3 minutes, served by `trackDemo`).
 - One Supabase database for everything. The Stripe webhook keeps `customers` in sync.
 
 ## Joe's rules for each area

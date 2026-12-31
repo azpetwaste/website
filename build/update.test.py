@@ -55,7 +55,7 @@ def api(path):
     stop = {'id': 1, 'route_id': 1, 'day': DAY, 'position': 1, 'status': W['yard'], 'code': 'AAAAA1', 'photo_path': None, 'no_photo': False, 'note': None, 'customer': cust(1)}
     route = {'id': 1, 'status': 'live' if W['live'] else 'planned', 'day': DAY, 'staff': {'id': 'me', 'name': 'Juan'}}
     if path == '/api/staff/me':
-        return {'staff': {'id': 'me', 'name': 'Juan', 'role': 'owner'}}
+        return {'staff': {'id': 'me', 'name': 'Juan', 'role': 'owner', 'scoops': W['live']}}
     if path == '/api/crew/today':
         return {'day': DAY, 'dayName': 'Today', 'route': route, 'stops': [stop], 'texts': [], 'times': {}, 'told': {}, 'from': {}, 'me': {'name': 'Juan', 'role': 'owner'}}
     if path == '/api/office/day':
@@ -123,7 +123,7 @@ def version(page):
 
 def moved(page, to, ms=5000):
     try:
-        page.wait_for_function("(v) => (document.querySelector('meta[name=\"apw-version\"]') || {}).content === v && document.querySelector('.phead,.rscreen')", arg=to, timeout=ms)
+        page.wait_for_function("(v) => (document.querySelector('meta[name=\"apw-version\"]') || {}).content === v && document.querySelector('.hero,.phead,.rscreen')", arg=to, timeout=ms)
         return True
     except Exception:
         return False
@@ -177,11 +177,12 @@ try:
         page.wait_for_selector('.drawer')
         back(page, 3)
         ok('a customer card is open and the app was away for 3 minutes: it waits', stays(page, '2222aaaa2222'))
-        page.fill('#f_gc', '9999')
+        page.click('.drawer [data-c="yard"]')
+        page.fill('.sheet [data-k2="gate_code"]', '9999')
         back(page, 30)
-        ok('a change that is not saved: it waits, also after 30 minutes', stays(page, '2222aaaa2222') and page.input_value('#f_gc') == '9999')
-        page.fill('#f_gc', '1234')
-        page.evaluate("() => { document.querySelector('.drawer').classList.remove('dirty'); }")
+        ok('a change that is not saved: it waits, also after 30 minutes', stays(page, '2222aaaa2222') and page.input_value('.sheet [data-k2="gate_code"]') == '9999')
+        page.click('.sheet #fn')
+        page.wait_for_selector('.sheet', state='detached')
         back(page, 30)
         ok('the card with nothing changed, after 30 minutes away: the new one opens', moved(page, '3333aaaa3333'), version(page))
         page.wait_for_selector('#q')
@@ -201,17 +202,34 @@ try:
         W['yard'] = 'on_the_way'
         page.evaluate("() => { history.replaceState(null, ''); }")
         page.goto(BASE + '/crew/')
-        page.wait_for_selector('[data-tab="route"]')
-        page.evaluate("() => { document.querySelector('[data-tab=\"route\"]').click(); }")
-        page.wait_for_selector('.rscreen')
+        page.wait_for_selector('.rscreen')  # a yard is waiting, so the app opens on it
         release('5555aaaa5555')
         back(page, 12)
         ok('driving to a yard, back from the map: it waits', stays(page, '4444aaaa4444'))
+        W['yard'] = 'scheduled'
+        page.reload()
+        try:
+            page.wait_for_selector('[data-a="cant"]', timeout=5000)
+        except Exception:
+            pass
+        ok('the phone loaded the page again on My route: the yard is there, not only "Loading"', page.query_selector('[data-a="cant"]') is not None, page.inner_text('#app')[:80])
+        page.click('[data-a="cant"]')
+        page.wait_for_selector('#cn')
+        release('5656aaaa5656')
+        back(page, 12)
+        ok('he is saying why he cannot do a yard: it waits', stays(page, '5555aaaa5555'))
         W['yard'] = 'done'
+        page.click('[data-a="cantx"]')
         back(page, 1)
         page.wait_for_timeout(600)
         back(page, 1)
-        ok('the yard is done: the new one opens', moved(page, '5555aaaa5555'), version(page))
+        ok('the yard is done: the new one opens', moved(page, '5656aaaa5656'), version(page))
+        W['yard'] = 'scheduled'
+        page.click('#bk')
+        page.wait_for_selector('.hero')
+        release('5757aaaa5757')
+        back(page, 1)
+        ok('he looks at the office screens with yards left: the new one opens there, not on the route', moved(page, '5757aaaa5757') and page.wait_for_timeout(900) is None and page.query_selector('.rscreen') is None, version(page))
         W['live'], W['yard'] = False, 'scheduled'
 
         print('\nNo loop')
