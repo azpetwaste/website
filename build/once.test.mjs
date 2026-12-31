@@ -226,7 +226,6 @@ head('Everyone who signs up is on the Schedule (Joe, Dec 30, 2026)');
 
   ok('no card, no day: it is refused in plain words', (r = await save({ id: stopped, service_day: 2, service_time: '08:00' })).status === 400 && /No card yet/.test(r.d.error) && (await row(stopped)).service_day === null, r.d);
   const c1 = one.customer_id;
-  ok('a weekday on a one time cleanup is refused: it would send nobody', (r = await save({ id: c1, service_day: 2, service_time: '08:00' })).status === 400 && /one time cleanup/.test(r.d.error), r.d);
   ok('the notes on both still save', (await save({ id: c1, gate_code: '1212' })).status === 200 && (await save({ id: stopped, gate_code: '3434' })).status === 200 && (await row(c1)).gate_code === '1212');
   r = await call('/api/office/customer?id=' + c1, 'GET', null, owner);
   ok('the customer card shows the cleanup', r.d.once && r.d.once.job.id === one.id && r.d.once.job.nextDay === '2027-01-04' && r.d.once.onceRate === 30 && !('session' in r.d.once.job), r.d.once);
@@ -457,6 +456,41 @@ head('The way back: once_card = off');
   const n = Object.keys(S.cs).length;
   r = await call('/api/checkout', 'POST', person(10, { card: undefined })); ok('a plain Just once is a request with no card again', r.d.request === true && Object.keys(S.cs).length === n, r.d);
   r = await call('/api/checkout', 'POST', person(11)); ok('the link still asks for the card', !!r.d.clientSecret, r.d);
+}
+
+head('Save on the customer card sets the day of a one time cleanup (Joe, Dec 30, 2026)');
+{ // Joe: "when we try and set the date, it just pops up and this is a one-time cleanup. It doesn't save them or anything. So we
+  // need to fix that." The screen from before that day has a weekday, a time and Save. This is what it sends.
+  setClock('2026-12-31T04:09:00Z'); mails.length = 0;
+  const card = (c, more) => call('/api/office/customer', 'POST', Object.assign({ id: c, name: 'Pat Test', service_day: '', stop_order: '', scooper_id: '', gate_code: '', dog_names: '', gate_notes: '', problem_spots: '', skip_spray: false, service_time: '', time_exact: false }, more), owner);
+  const see = async (c) => (await call('/api/office/customer?id=' + c, 'GET', null, owner)).d, rowOf = async (c) => (await db.query('select * from customers where id = $1', [c])).rows[0];
+  const a = await book(50), b = await book(51), c = await book(52, 'no'), e = await book(53); mails.length = 0;
+  r = await card(a.customer_id, { service_day: '4', service_time: '08:00' });
+  let j = await jobOf(a.id), st = await stopsOf(a.id);
+  ok('Wednesday night, Thursday, Morning, Save: it is saved for tomorrow', r.status === 200 && j.day === '2026-12-31' && j.visit_time === '08:00' && Number(j.hours) === 2, [r.status, r.d.error, j]);
+  ok('the card is held and the visit is on tomorrow\'s route', j.status === 'held' && j.hold_cents === 2 * RATE && st.length === 1 && st[0].day === '2026-12-31', [j, st]);
+  ok('the customer gets one email with the day, the time and the price', got(/^Your cleanup is set for /).length === 1 && /Dec 31/.test(mails[0].subject) && /between 8 AM and 12 PM/.test(mails[0].text) && /2 hours/.test(mails[0].text), mails.map((x) => x.text));
+  ok('the screen is told what they were told', r.d.told && r.d.told.mailed === true && r.d.told.text === 'none' && /^Thursday, Dec 31, 8 AM to 12 PM, 2 hours, \$60,$/.test(r.d.told.say), r.d.told);
+  ok('the card then shows Thursday and the time, and the list does too', r.d.customer.service_day === 4 && r.d.customer.service_time === '08:00' && r.d.once.job.status === 'held' && (await call('/api/office/customers?show=current', 'GET', null, owner)).d.customers.some((x) => x.id === a.customer_id && x.service_day === 4 && x.service_time === '08:00' && x.once.day === '2026-12-31'), r.d.customer);
+  ok('no weekday is written on the customer, so no weekly route picks them up', (await rowOf(a.customer_id)).service_day === null && (await rowOf(a.customer_id)).service_time === null, await rowOf(a.customer_id));
+  ok('they are off the New sign ups list', !(await call('/api/office/day?date=', 'GET', null, owner)).d.signups.some((x) => x.id === a.customer_id));
+  mails.length = 0;
+  r = await card(a.customer_id, { service_day: '4', service_time: '08:00', gate_code: '4321' });
+  ok('Save again with a gate code: the code is saved, the day stays, no second email, no second hold', r.status === 200 && (await rowOf(a.customer_id)).gate_code === '4321' && (await jobOf(a.id)).hold_id === j.hold_id && !mails.length && (await stopsOf(a.id)).length === 1, [r.d.error, subjects()]);
+  for (const [why, more, say] of [['a day with no time', { service_day: '2' }, /Pick Morning or Afternoon/], ['a time with no day', { service_time: '13:00' }, /Pick a day too/]]) {
+    r = await card(b.customer_id, more);
+    ok(why + ' says what is missing and tells nobody', r.status === 400 && say.test(r.d.error) && (await jobOf(b.id)).status === 'booked' && !mails.length, r.d);
+  }
+  r = await card(b.customer_id, { service_day: '3', service_time: '13:00' });
+  ok('the weekday of today is next week, never a day that is almost over', r.status === 200 && (await jobOf(b.id)).day === '2027-01-06' && (await jobOf(b.id)).status === 'set' && !(await stopsOf(b.id)).length, [r.d.error, await jobOf(b.id)]);
+  await office({ id: b.id, action: 'set', day: '2027-01-06', time: '13:00', hours: 3 }); mails.length = 0;
+  r = await card(b.customer_id, { service_day: '2', service_time: '08:00' }); j = await jobOf(b.id);
+  ok('another weekday moves it, keeps the hours the office picked, and tells them once', j.day === '2027-01-05' && j.visit_time === '08:00' && Number(j.hours) === 3 && got(/^Your cleanup is set for .*Jan 5/).length === 1, [j, subjects()]);
+  mails.length = 0; r = await card(c.customer_id, { service_day: '4', service_time: '08:00' }); j = await jobOf(c.id);
+  ok('a card that says no is said on the screen, and nobody is on the route', r.status === 409 && /Do not go/.test(r.d.error) && j.status === 'failed' && !(await stopsOf(c.id)).length, [r, j]);
+  await office({ id: e.id, action: 'cancel' }); mails.length = 0; r = await card(e.customer_id, { service_day: '4', service_time: '08:00' });
+  ok('a canceled cleanup gets no day', r.status === 400 && /done or canceled/.test(r.d.error) && (await jobOf(e.id)).status === 'canceled' && !mails.length, r.d);
+  ok('the card of a set one opens the same way', (await see(b.customer_id)).customer.service_day === 2);
 }
 
 head('One time customers stay out of the plan numbers');

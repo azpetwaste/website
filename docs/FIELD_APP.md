@@ -335,3 +335,11 @@ Joe: "Whenever someone signs up, we need to put them in the app so Juan can sche
 - **Customers.** A one time customer is in the list until the cleanup is paid or canceled, with the day or "Not scheduled". Their card shows the cleanup buttons, and hides the weekly day, the pause and the dogs on the plan.
 - **Server.** `signupsNow`, `officeReached` (`POST /api/office/reached {id}`), `first_visit` in `POST /api/office/customer`. `onceAct(act, jobId)` takes the cleanup's own number now. No database change.
 - **Video and training page rebuilt.** The office part now has New sign ups, Set the day and Stopped at the card.
+
+## Dec 30, 2026, night: Save sets the day of a one time cleanup, and phones get new versions on their own (Joe: "Fix this please and push it live")
+Joe sent a recording: a one time customer, Thursday, Morning, Save, and the app said "This is a one time cleanup" and saved nothing.
+- **Two causes.** The phone ran the page from that morning, before the New sign ups release: weekly boxes on a one time customer. And the server had refused that Save since the same release.
+- **Save works.** `POST /api/office/customer` with a weekday and a time for a one time customer sets the cleanup (`onceSet`, shared with `POST /api/office/once`), from any version of the screen. The card and the Customers list then show that weekday and time.
+- **The app updates itself.** `static/crew/index.html`, "the newest app, on its own", and `static/crew/sw.js`. The rules are in `.claude/rules/field-app.md`. Every call carries the version in the header `x-apw-app`. A phone with a page from before this has no such code: the new worker moves it to the new page the first time the Schedule is open on the screen after the phone picks up the worker. A phone looks for a new worker each time the page is opened, or on its own once a day.
+- **Why closing the app did not always help.** When a phone brings a closed page back, it may take it from the browser's memory. The old worker passed that wish on. A test in Chrome shows the old way brings back the old page and the new way does not.
+- **Tests.** `build/update.test.py` (new, in the checks) and a new part in `build/once.test.mjs` that sends what the recording sent.

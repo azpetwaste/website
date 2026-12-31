@@ -1042,6 +1042,13 @@ ${FILE_PAGES.filter((x) => x.type !== 'blogindex').map((x) => '- [' + x.h1 + '](
 - Office hours: 8 am to 5 pm, every day of the week (Arizona time)
 - Email: ${cfg.email}${GOOGLE ? '\n- Google profile: ' + GOOGLE : ''}
 `);
+// The version of the staff app. It changes only when the page changes. An open page reads /crew/version.json and loads
+// itself again when it is behind (see "the newest app, on its own" in static/crew/index.html).
+const crewFile = path.join(DIST, 'crew/index.html'), crewPage = fs.readFileSync(crewFile, 'utf8');
+if (!crewPage.includes('<meta name="apw-version" content="dev">')) throw new Error('static/crew/index.html has no apw-version line');
+const CREW_VERSION = crypto.createHash('sha256').update(crewPage, 'utf8').digest('hex').slice(0, 12);
+fs.writeFileSync(crewFile, crewPage.replace('<meta name="apw-version" content="dev">', '<meta name="apw-version" content="' + CREW_VERSION + '">'));
+fs.writeFileSync(path.join(DIST, 'crew/version.json'), JSON.stringify({ v: CREW_VERSION }) + '\n');
 // The staff app keeps a signed in session in the browser, so it gets the strictest script rule on the site.
 // Only the app's own script may run. It is named by its hash, which is worked out here on every build, so the rule
 // always matches the file. What that script loads itself (Google Maps, the Cloudflare bot check) may run too.
