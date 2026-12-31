@@ -335,6 +335,14 @@ Joe: "I want a full check of this whole fucking app. Whatever you think is broke
 - **Tests.** `build/return.test.py` (new, in the checks): back from the map, a refused tap, the sign in pass, a late Navigate, location off, too early.
 - **Training.** The page and the video have the new lines. `/crew/?demo&early` shows the early line.
 
+## Dec 30, 2026, night: Save sets the day of a one time cleanup, and phones get new versions on their own (Joe: "Fix this please and push it live")
+Joe sent a recording: a one time customer, Thursday, Morning, Save, and the app said "This is a one time cleanup" and saved nothing.
+- **Two causes.** The phone ran the page from that morning, before the New sign ups release: weekly boxes on a one time customer. And the server had refused that Save since the same release.
+- **Save works.** `POST /api/office/customer` with a weekday and a time for a one time customer sets the cleanup (`onceSet`, shared with `POST /api/office/once`), from any version of the screen. The card and the Customers list then show that weekday and time.
+- **The app updates itself.** `static/crew/index.html`, "the newest app, on its own", and `static/crew/sw.js`. The rules are in `.claude/rules/field-app.md`. Every call carries the version in the header `x-apw-app`. A phone with a page from before this has no such code: the new worker moves it to the new page the first time the Schedule is open on the screen after the phone picks up the worker. A phone looks for a new worker each time the page is opened, or on its own once a day.
+- **Why closing the app did not always help.** When a phone brings a closed page back, it may take it from the browser's memory. The old worker passed that wish on. A test in Chrome shows the old way brings back the old page and the new way does not.
+- **Tests.** `build/update.test.py` (new, in the checks) and a new part in `build/once.test.mjs` that sends what the recording sent.
+
 ## Dec 30, 2026: the redesign (PR 51, not live until Joe says)
 Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it." The rules it left are at the bottom of `.claude/rules/field-app.md`. Looked at first: Jobber's home screen, the Sweep and Go tech app, Grab Driver, Shopify and Postmates on Mobbin, and the live records (read only).
 - **What was hard.** The app was laid out by what is in the database, so what needed a person sat in five places: Schedule, Leads, Texts, Customers and Money. A customer was one form with 14 boxes. A yard was 8 taps and two screens that only said "go on".
@@ -342,5 +350,5 @@ Joe: "I also want a full-on fucking redesign of the Field app to be easy and to 
 - **The scooper.** One job and one button on each screen. 6 taps and the camera for a yard.
 - **In the page.** `officeHome`, `needList`, `newPanel`, `officePeople`, `leadSheet`, `replySheet`, `drawCustomer`, `dayPick`, `daySheet`, `onceDay`, `stopMenu`, `viewReady`, `viewDrive`, `viewYard`, `viewEnd`, `foot`, `noteAsk`.
 - **The demo.** `/crew/?demo` is a small company now (36 customers, one scooper). `&as=crew` is what a scooper sees. `&n=500` is the old big one with three scoopers. Texts go out on their own, as on the live site: `&hold` keeps them for Send text. `&early` shows the "You are early" line.
-- **Server.** Only the words in three emails to the office ("They are on Today, under New sign ups"). No database change.
+- **Server.** The words in the emails to the office, and a first visit date takes earlier waiting visits off the route. No database change.
 - **Tests.** `nav.test.py` walks the new screens (`PART=phone`, `computer`, `short`, `look` or `crew` runs one part), `offline.test.py` follows the new taps, `return.test.py` only got the new key of the "New app" card.

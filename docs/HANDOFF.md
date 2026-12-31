@@ -234,9 +234,9 @@ Joe: "We're still not accepting cash at the moment, so get rid of that functiona
 - **Two emails:** a customer who said no to texts is no longer told "we tell you when we are on our way" in the "Your service day" and "Your visit is now" emails, because that message only goes by text. They are told to watch the truck from the link. Customers with texts read the same words as before.
 - Training video and training page rebuilt: they are the files from before PR 46, and the crew page is the same as it was then.
 
-## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; live Dec 30, Joe picked "Push it live")
+## Dec 30, 2026: everyone who signs up is on top of the Schedule (Field App and server, branch `claude/project-thread-m7gx9j`; Joe picked "Push it live" Dec 30)
 Joe: "Whenever someone signs up, we need to put them in the app so Juan can schedule them. That's it."
-- **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan.
+- **Server:** `/api/office/day` also answers `signups` (plan, one time and stopped at the card), `cleanups` and `onceRate`. New route `POST /api/office/reached {id}`: takes a person who stopped at the card off the list and keeps a lead. `POST /api/office/customer` takes `first_visit` (a date) and sets the weekday from it. It refuses a weekday for a customer with no plan. A visit that waits before the new first visit comes off the route, today's too.
 - **For the website:** nothing on Book now, My Yard or Stripe changed, and no customer text or email changed. The emails to the office about a one time cleanup now say to open the Schedule, not Leads. If you add a new way to sign up, make sure the row ends up as trialing, active, checkout or a `once_jobs` row, or it will not be in this list.
 - No database change. Training video and training page rebuilt.
 
@@ -248,9 +248,15 @@ Joe: "I want a full check of this whole fucking app." The list is at the bottom 
 - **Truck link:** `/api/track` sends `movedTo` for a visit that moved to another day, and `noSpray`.
 - New test `build/return.test.py`, in the GitHub checks. Training video and page rebuilt.
 
+## Dec 30, 2026, night: one time cleanups can be set from the customer card, and the crew app updates itself (Field App and server, branch `claude/project-thread-m7gx9j`; Joe: "Fix this please and push it live")
+- **Server:** `POST /api/office/customer` with a weekday and a time for a one time customer now sets the day of the cleanup instead of refusing. It sends the same "Your cleanup is set" email and makes the same hold as the Set the day button. No new text or email, no database change.
+- **Build:** `build/build.mjs` writes a version into `/crew/` and into the new file `/crew/version.json`. Keep the line `<meta name="apw-version" content="dev">` in `static/crew/index.html`: the build stops without it.
+- **For the website:** nothing on the public pages changed. The training video was not rebuilt: no screen looks different.
+
 ## Dec 30, 2026: Field App redesign (Field App, branch `claude/project-thread-k1yxw4`, PR 51; not live until Joe says so)
 Joe: "I also want a full-on fucking redesign of the Field app to be easy and to actually understand it."
 - **For the website:** nothing on the public site, Book now, My Yard, Stripe or the database changed. Three emails to the office now say "They are on Today, under New sign ups".
 - **Names moved:** Customers is People, Leads is a list in People, Health is System check, and home is Today. If the website or an email tells the office where to tap, use these.
 - The audit (PR 50) and the New sign ups (PR 49) went live first and are joined in here.
 - Server, same day: when the office picks a first visit date (`first_visit` in `/api/office/customer`), every visit that is still `scheduled` before that date comes off, today included. Someone who signed up on the day of their town was put on today's route with no time, got told next week, and stayed on today's route. The crew page now sends that date for everyone who was never told a time (`isFirst`). Tests are in `once.test.mjs`. The late bill emails to the office say "in Texts" (it was "in the Texts tab").
+- The page keeps the self update from PR 52. `update.test.py` follows the new screens and has three more checks (the Can't do it screen waits, the app stays on Today after a self update, My route loads again after a reload).

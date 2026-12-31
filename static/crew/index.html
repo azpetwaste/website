@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0A0F24">
+<meta name="apw-version" content="dev">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>APW Field Desk</title>
@@ -529,6 +530,8 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
   var REASONS = [['gate_locked', 'The gate is locked'], ['dog_out', 'A dog is loose in the yard'], ['weather', 'Bad weather'], ['other', 'Something else']];
   var S = { view: null, tab: 'today', day: null, data: {}, sel: null, check: {}, busy: false };
   var DEMO = /[?&]demo\b/.test(location.search);
+  var VERSION = (document.querySelector('meta[name="apw-version"]') || {}).content || 'dev'; // written by build/build.mjs
+  var UP = { next: '', at: 0, touch: 0, back: Date.now(), left: 0, away: 0, camera: 0, sending: 0 };
   // Crashes in this app go to the Health tab so the office sees them.
   var sentErr = 0;
   function report(msg, detail) { if (DEMO || sentErr++ > 4) return; try { fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: 'crew', path: '/crew ' + (S.view || '') + ' ' + (S.tab || ''), message: String(msg).slice(0, 300), detail: String(detail || '').slice(0, 1200) }), keepalive: true }); } catch (e) { } }
@@ -617,15 +620,16 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
   }
   // keep: the request goes on even if the page is put to sleep right after (Navigate opens the map app). Small bodies only.
   async function raw(method, path, body, t, keep) {
-    var headers = { 'content-type': 'application/json' };
+    var headers = { 'content-type': 'application/json', 'x-apw-app': VERSION }; // no version: a page from before Dec 30, 2026
     if (t) headers.authorization = 'Bearer ' + t;
     // A tap from the yard gets 15 seconds (a photo 60) and then waits on the phone (see the outbox below), so a scooper on
     // one bar of signal is not stuck behind a grey button. Office screens keep no limit: a big week plan can take a while.
     var crew = method === 'POST' && /^\/api\/crew\//.test(path), ctl = crew && window.AbortController ? new AbortController() : null;
     var tm = ctl ? setTimeout(function () { ctl.abort(); }, /\/photo$/.test(path) ? 60000 : 15000) : null, r;
+    if (method !== 'GET') UP.sending++;
     try { r = await fetch(path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, keepalive: !!keep, signal: ctl ? ctl.signal : undefined }); }
     catch (x) { var ne = new Error('No signal. Try again when you have signal.'); ne.net = true; throw ne; }
-    finally { if (tm) clearTimeout(tm); }
+    finally { if (tm) clearTimeout(tm); if (method !== 'GET') UP.sending--; }
     var d = null; try { d = await r.json(); } catch (e) { }
     if (!r.ok) { var e = new Error((d && d.error) || 'Something went wrong. Try again.'); e.status = r.status; e.code = d && d.code; throw e; }
     return d || {};
@@ -796,6 +800,47 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
   window.addEventListener('online', function () { obFlush(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') obFlush(); });
   setInterval(function () { if (document.visibilityState === 'visible' && OB.list.length) obFlush(); }, 15000);
+
+  /* ---------- the newest app, on its own (Dec 30, 2026) ----------
+     Joe: "Fix this please and push it live." The Set the day button was live since 10:58 AM, and at 9 PM the phone still
+     ran the page it opened that morning: a phone keeps an app open for days and only wakes it up, so it never asked for
+     the new one. Now the page asks: when it opens, each time it comes back on the screen, and every 5 minutes. The build
+     writes the version in the page and in /crew/version.json. The page loads itself again only when nobody can lose
+     anything: see upBusy. It comes back on the same tab. */
+  function upBusy() {
+    var t = route(), far = UP.away > 10 * 60e3;
+    if (S.busy || S.plan || S.pick || S.cantFor || UP.sending || OB.list.length || Date.now() - UP.camera < 5 * 60e3) return true;
+    if (S.view === 'signin' && si.step !== 'email') return true; // waiting for the code
+    if (document.querySelector(far ? '.sheet,.drawer.dirty' : '.sheet,.drawer')) return true;
+    if ([].some.call(document.querySelectorAll('input,textarea'), function (x) { return !/^(checkbox|radio|file|hidden)$/.test(x.type) && x.value !== x.defaultValue; })) return true;
+    // A yard he is driving to or standing in: the map, the boxes and the camera are in use. It waits for the next yard.
+    return !!(t.route && t.route.status === 'live' && t.day === azDay() && (t.stops || []).some(function (x) { return x.status === 'on_the_way' || x.status === 'here'; }));
+  }
+  function upGo() {
+    if (UP.next === VERSION || !UP.next || upBusy() || document.visibilityState !== 'visible') return;
+    if (UP.touch > UP.back && Date.now() - UP.touch < 2 * 60e3) return; // somebody is using it right now
+    // The same version is tried once in 10 minutes: for a few seconds after a release the old page can still come back.
+    try { var l = JSON.parse(sessionStorage.getItem('apw_up') || 'null'); if (l && l.v === UP.next && Date.now() - l.at < 10 * 60e3) return; sessionStorage.setItem('apw_up', JSON.stringify({ v: UP.next, at: Date.now() })); } catch (e) { return; }
+    location.reload();
+  }
+  // Did this page just load itself? Answers yes once.
+  function upJust() { try { var l = JSON.parse(sessionStorage.getItem('apw_up') || 'null'), yes = !!(l && l.v === VERSION && !l.seen && Date.now() - l.at < 30000); if (yes) { l.seen = 1; sessionStorage.setItem('apw_up', JSON.stringify(l)); } return yes; } catch (e) { return false; } }
+  function upCheck() {
+    if (DEMO || VERSION === 'dev' || document.visibilityState !== 'visible') return;
+    if (UP.next && UP.next !== VERSION) return upGo();
+    if (Date.now() - UP.at < 10000) return;
+    UP.at = Date.now();
+    fetch('/crew/version.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.v) { UP.next = d.v; upGo(); } }).catch(function () { });
+  }
+  function upBack() { UP.back = Date.now(); UP.away = UP.left ? UP.back - UP.left : 0; UP.left = 0; upCheck(); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') upBack(); else UP.left = Date.now(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) upBack(); });
+  ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function (n) { document.addEventListener(n, function () { UP.touch = Date.now(); }, { capture: true, passive: true }); });
+  // The camera and the photo picker put this page behind them. Loading it again there would lose the photo.
+  document.addEventListener('click', function (e) { if (e.target && e.target.type === 'file') UP.camera = Date.now(); }, true);
+  document.addEventListener('change', function (e) { if (e.target && e.target.type === 'file') UP.camera = 0; }, true);
+  setTimeout(upCheck, 3000);
+  setInterval(function () { if (UP.next && UP.next !== VERSION || Date.now() - UP.at > 5 * 60e3) upCheck(); }, 30000);
 
   function signOut() { if (DEMO) { location.href = '/crew/'; return; } try { localStorage.removeItem(KEY); localStorage.removeItem('apw_today'); } catch (e) { } stopGps(); S.view = 'signin'; render(); }
 
@@ -1994,9 +2039,11 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
   function personRow(c, d) {
     var booked = ['trialing', 'active', 'past_due', 'paused'].indexOf(c.status) >= 0, day = c.service_day == null ? '' : DAYS[c.service_day].slice(0, 3) + (c.service_day2 != null ? ' + ' + DAYS[c.service_day2].slice(0, 3) : '');
     var odd = c.status === 'active' || c.status === 'trialing' ? (booked && c.service_day == null ? '<span class="tag warn">No day yet</span>' : d.timesOn && !c.service_time ? '<span class="tag warn">No time yet</span>' : '') : c.status === 'checkout' ? '' : tag(c.status);
-    var part = c.service_time ? (tMin(c.service_time) < 720 ? 'morning' : 'afternoon') : '';
+    // A one time cleanup comes once, so it shows a date. The server also sends that date as a weekday and a time.
+    var o = c.status === 'once' ? c.once || {} : null, at = o ? o.visit_time : c.service_time, part = at && (!o || o.day) ? (tMin(at) < 720 ? 'morning' : 'afternoon') : '';
+    if (o) { day = o.day ? dayLabel(o.day) : ''; if (!o.day && o.status) odd = '<span class="tag warn">No day yet</span>' + odd; }
     return '<li><button class="row" data-cust="' + c.id + '"><span class="avatar" aria-hidden="true">' + h(initials(c.name || c.email)) + '</span><span class="rt"><b>' + h(c.name || c.email) + '</b><span>' + h(c.address || '') + (c.lat == null && c.address && booked ? ' · not on the map' : '') + '</span></span>' +
-      '<span class="rr">' + (day && c.status !== 'canceled' ? '<b class="when">' + h(day) + '</b>' + (part ? '<small>' + part + '</small>' : '') : '') + odd + (c.once ? '<b class="when">' + (c.once.day ? h(dayLabel(c.once.day).split(',')[0]) : '') + '</b>' : '') + (c.status === 'checkout' ? '<small>' + h(c.created_at ? ago2(c.created_at) : '') + '</small>' : '') + '</span></button></li>';
+      '<span class="rr">' + (day && c.status !== 'canceled' ? '<b class="when">' + h(day) + '</b>' + (part ? '<small>' + part + '</small>' : '') : '') + odd + (c.status === 'checkout' ? '<small>' + h(c.created_at ? ago2(c.created_at) : '') + '</small>' : '') + '</span></button></li>';
   }
   var LKIND = { waitlist: 'Waitlist', signup_request: 'Asked to sign up', commercial: 'Business', phone: 'Called us' };
   function leadRow(l) {
@@ -2602,7 +2649,7 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
         return '<li class="msg' + (them ? ' them' : '') + '"><div><b>' + h(them ? 'They texted us' : (TEXT_KIND[t.kind] || t.kind.replace(/_/g, ' ')) + (t.channel === 'email' ? ', email' : '')) + '</b><span>' + h(stamp(t.delivered_at || t.sent_at || t.created_at)) + (them || t.status === 'delivered' || t.status === 'sent' ? '' : ' ' + textState(t)) + '</span><p>' + h(t.body) + '</p>' + (t.error ? '<p style="color:var(--bad)">' + h(t.error) + '</p>' : '') + (again ? '<button class="link" data-again="' + t.id + '">' + (t.status === 'queued' ? 'Send now' : 'Send it again') + '</button>' : '') + '</div></li>';
       }).join('') + '</ul>' + (S.sel.texts.length > 3 && !all.texts ? '<button class="link" data-more="texts">See all ' + S.sel.texts.length + ' messages</button>' : '') : '<p class="say">Nothing sent yet.</p>') +
       card('More', '<div class="mlist">' + [
-        both ? ['retell', 'Send their day and time again'] : 0, both && S.role === 'owner' && c.texts_visit ? ['nightnow', 'Send the night before text now'] : 0,
+        both && booked ? ['retell', 'Send their day and time again'] : 0, both && booked && S.role === 'owner' && c.texts_visit ? ['nightnow', 'Send the night before text now'] : 0,
         S.sel.yard && S.sel.yard.invited ? ['rewel', 'Send the welcome email again'] : 0, !booked ? 0 : c.pause_from || c.pause_until ? ['unpause', 'End the pause'] : ['pause', 'Pause visits for a while']].filter(Boolean).map(function (x) { return '<button id="' + x[0] + '">' + x[1] + '<span class="chev" aria-hidden="true">›</span></button>'; }).join('') +
         '<button data-c="info">' + (booked ? 'Change the name, dogs or place on the route' : 'Change the name') + '<span class="chev" aria-hidden="true">›</span></button></div>' +
         '<p class="say">' + h(c.email || '') + (c.phone ? '<br>' + h(phone(c.phone)) : '') + '<br>Visit texts: ' + (c.texts_visit ? 'yes' : c.texts_stopped_at ? 'no, they replied STOP' : 'no') + '<br>My Yard: ' + h(yardLine(S.sel.yard)) + '</p>') + '</div>';
@@ -3075,12 +3122,15 @@ button.row:hover,.mlist button:hover{background:#FAF8F4}
     S.view = 'office'; S.tab = 'today'; S.plan = false; navStart();
     NAV.center = true; render();
     // Someone who scoops and has yards left today opens the app on the next yard, not on the office (Dec 30, 2026).
-    if (S.me && S.me.scoops && atHome()) {
+    // Not after the app loaded a new version by itself: then it stays where it was.
+    var just = upJust(), went = false;
+    if (S.me && S.me.scoops && atHome() && !just) {
       await refreshRoute(); // with no signal this is the route the phone saw last
-      if (atHome() && (route().stops || []).some(function (x) { return !finished(x); })) nav('route', false);
+      if (atHome() && (route().stops || []).some(function (x) { return !finished(x); })) { nav('route', false); went = true; }
     }
     try { S.data.team = await api('GET', '/api/office/team'); } catch (e) { }
-    if (S.tab !== 'route') loadTab();
+    // A page that was reloaded on My route (the phone does that after Google Maps) has to ask for the route too.
+    if (!went) loadTab();
     obFlush();
   }
   // Keep home and the Schedule fresh while they are open: the day every 30 seconds, the rest of home every 2 minutes.
