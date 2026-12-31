@@ -2616,6 +2616,34 @@ async function leadList(env) {
   return { leads: leads.map((l) => (of[l.id] ? Object.assign({ job: of[l.id] }, l) : l)), today: azToday(), onceRate: PRICES.once };
 }
 
+// Set or change the day of a one time cleanup: the job, the yard note, the email to the customer, and the hold when the
+// visit is tomorrow or today. The Set the day button and the Save on the customer card both land here.
+async function onceSet(env, job, c, b) {
+  if (!ONCE_LIVE.includes(job.status)) return { error: 'This cleanup is closed.' };
+  if (job.stop && ['on_the_way', 'here', 'done'].includes(job.stop.status)) return { error: 'That visit already started.' };
+  if (!isDay(b.day) || b.day < azToday() || b.day > addDays(azToday(), 90)) return { error: 'Pick today or a later day.' };
+  if (!isTime(b.time)) return { error: 'Pick a time.' };
+  const hours = onceHours(b.hours);
+  if (!hours) return { error: 'Type how many hours you think it takes, like 1.5.' };
+  // A new day or a new price is a new hold. The old one is let go and the old visit comes off its route.
+  await onceRelease(env, job);
+  if (job.stop && ['scheduled', 'skipped'].includes(job.stop.status)) await db(env, 'DELETE', 'stops?id=eq.' + job.stop.id + '&status=in.(scheduled,skipped)', null, 'return=minimal');
+  const set = await oncePatch(env, job.id, { status: 'set', day: b.day, visit_time: b.time, hours, stop_id: null, hold_id: null, hold_cents: null, hold_until: null, hold_error: null });
+  const plan = 'One time cleanup. Planned time: ' + hoursSay(hours) + '.';
+  const notes = (plan + ' ' + String(c.office_notes || '').replace(/One time cleanup\. Planned time: [\d.]+ hours?\.\s*/g, '')).trim().slice(0, 1000);
+  await db(env, 'PATCH', 'customers?id=eq.' + c.id, { office_notes: notes }, 'return=minimal').catch((e) => console.error('once note', e));
+  if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&status=in.(new,contacted)', { status: 'quoted', updated_at: nowIso() }, 'return=minimal').catch(() => {});
+  if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&contacted_at=is.null', { contacted_at: nowIso() }, 'return=minimal').catch(() => {});
+  const m = brandMail(env, 'Your cleanup is set', [hi(c.name),
+    'We come on ' + dateSay(b.day) + ', ' + whenText(b.time) + '.',
+    'We think it will take ' + hoursSay(hours) + '. At ' + money(PRICES.once * 100) + ' an hour, that is ' + money(onceCents(hours)) + '.',
+    (b.day <= addDays(azToday(), 1) ? 'We hold ' : 'The day before, we hold ') + money(onceCents(hours)) + ' on your card. A hold is not a charge. After the visit, you pay for the time it took.'], null,
+  ['Please keep your gate open or send us the code, and keep your dogs inside while we clean.', 'Need another day? Call or text 623.309.6104.']);
+  const told = await mail(env, c.email, 'Your cleanup is set for ' + dateSay(b.day), m.text, m.html);
+  // The visit is tomorrow or today: hold the price now.
+  const hold = b.day <= addDays(azToday(), 1) ? await onceHold(env, set || Object.assign({}, job, { status: 'set', day: b.day, visit_time: b.time, hours })) : null;
+  return { emailed: !!told, declined: !!(hold && !hold.held), hours };
+}
 // What the office can do with a one time cleanup: set the day, try the card again, charge it, cancel it.
 async function officeOnce(env, b) {
   const id = parseInt(b.id, 10);
@@ -2627,30 +2655,8 @@ async function officeOnce(env, b) {
   // The Leads list, and what this cleanup is now. The Schedule sets a day too, and has no list of leads.
   const answer = async (more) => ok(Object.assign({ status: ((await db(env, 'GET', 'once_jobs?id=eq.' + id + '&select=status'))[0] || {}).status }, more || {}, await leadList(env)));
   if (b.action === 'set') {
-    if (!ONCE_LIVE.includes(job.status)) return fail(400, 'This cleanup is closed.');
-    if (started) return fail(400, 'That visit already started.');
-    if (!isDay(b.day) || b.day < azToday() || b.day > addDays(azToday(), 90)) return fail(400, 'Pick today or a later day.');
-    if (!isTime(b.time)) return fail(400, 'Pick a time.');
-    const hours = onceHours(b.hours);
-    if (!hours) return fail(400, 'Type how many hours you think it takes, like 1.5.');
-    // A new day or a new price is a new hold. The old one is let go and the old visit comes off its route.
-    await onceRelease(env, job);
-    if (job.stop && ['scheduled', 'skipped'].includes(job.stop.status)) await db(env, 'DELETE', 'stops?id=eq.' + job.stop.id + '&status=in.(scheduled,skipped)', null, 'return=minimal');
-    const set = await oncePatch(env, id, { status: 'set', day: b.day, visit_time: b.time, hours, stop_id: null, hold_id: null, hold_cents: null, hold_until: null, hold_error: null });
-    const plan = 'One time cleanup. Planned time: ' + hoursSay(hours) + '.';
-    const notes = (plan + ' ' + String(c.office_notes || '').replace(/One time cleanup\. Planned time: [\d.]+ hours?\.\s*/g, '')).trim().slice(0, 1000);
-    await db(env, 'PATCH', 'customers?id=eq.' + c.id, { office_notes: notes }, 'return=minimal').catch((e) => console.error('once note', e));
-    if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&status=in.(new,contacted)', { status: 'quoted', updated_at: nowIso() }, 'return=minimal').catch(() => {});
-    if (job.lead_id) await db(env, 'PATCH', 'leads?id=eq.' + job.lead_id + '&contacted_at=is.null', { contacted_at: nowIso() }, 'return=minimal').catch(() => {});
-    const m = brandMail(env, 'Your cleanup is set', [hi(c.name),
-      'We come on ' + dateSay(b.day) + ', ' + whenText(b.time) + '.',
-      'We think it will take ' + hoursSay(hours) + '. At ' + money(PRICES.once * 100) + ' an hour, that is ' + money(onceCents(hours)) + '.',
-      (b.day <= addDays(azToday(), 1) ? 'We hold ' : 'The day before, we hold ') + money(onceCents(hours)) + ' on your card. A hold is not a charge. After the visit, you pay for the time it took.'], null,
-    ['Please keep your gate open or send us the code, and keep your dogs inside while we clean.', 'Need another day? Call or text 623.309.6104.']);
-    const told = await mail(env, c.email, 'Your cleanup is set for ' + dateSay(b.day), m.text, m.html);
-    // The visit is tomorrow or today: hold the price now.
-    if (b.day <= addDays(azToday(), 1)) await onceHold(env, set || Object.assign({}, job, { status: 'set', day: b.day, visit_time: b.time, hours }));
-    return answer({ emailed: !!told });
+    const r = await onceSet(env, job, c, b);
+    return r.error ? fail(400, r.error) : answer({ emailed: r.emailed });
   }
   if (b.action === 'hold') {
     if (!['set', 'failed'].includes(job.status)) return fail(400, 'There is no card hold to try for this one.');
@@ -5758,7 +5764,7 @@ async function officeCustomers(env, q) {
   // A one time cleanup is a customer too until it is paid. Its day is on the cleanup, not on the customer.
   let open = {};
   if (customers.some((c) => c.status === 'once')) try { for (const j of await db(env, 'GET', 'once_jobs?status=in.(' + ONCE_LIVE.concat('owed').join(',') + ')&select=customer_id,status,day,visit_time&order=id&limit=500')) open[j.customer_id] = { status: j.status, day: j.day, visit_time: j.visit_time }; } catch (e) { open = {}; }
-  for (const c of customers) if (c.status === 'once') c.once = open[c.id] || null;
+  for (const c of customers) if (c.status === 'once') { const o = c.once = open[c.id] || null; if (o && o.day >= azToday()) { c.service_day = weekday(o.day); c.service_time = o.visit_time; } }
   return ok({ customers: customers.filter((c) => f !== 'current' || term || c.status !== 'once' || c.once), timesOn });
 }
 // My Yard for one customer: when they were invited (the welcome email) and when they last signed in. The sign in
@@ -5791,6 +5797,8 @@ async function officeCustomer(env, id, told) {
   let once = null;
   if (c.status === 'once') try {
     const j = (await db(env, 'GET', 'once_jobs?customer_id=eq.' + id + '&select=*,stop:stops(id,day,status,arrived_at,done_at)&order=id.desc&limit=1'))[0];
+    // The weekday and the time on the card are the ones of the cleanup, while its day has not gone by.
+    if (j && j.day && j.day >= azToday()) { c.service_day = weekday(j.day); c.service_time = j.visit_time; }
     if (j) { delete j.session; once = { job: Object.assign(j, { nextDay: onceNext(await cityDays(env), c) }), today: azToday(), onceRate: PRICES.once }; }
   } catch (e) { once = null; }
   const cardUrl = live(env) && c.stripe_customer_id && (PAYING.includes(c.status) || ['paused', 'checkout', 'once'].includes(c.status)) ? await cardLink(env, c.id) : '';
@@ -5849,9 +5857,28 @@ async function officeCustomerSave(env, b, s) {
     if (was.plan === 'eow') p.eow_week = weekParity(b.first_visit);
     if (was.plan === 'twice' && (p.service_day2 ?? was.service_day2 ?? p.service_day) === p.service_day) return fail(400, 'Pick two different days.');
   }
-  // Only a house with a plan has a day of the week. Saving one on anybody else put them on no route and told nobody.
-  if (!(PAYING.includes(was.status) || was.status === 'paused') && (p.service_day != null || p.service_day2 != null || b.service_time || b.service_time2)) {
-    return fail(400, was.status === 'once' ? 'This is a one time cleanup. Tap Set the day to pick its day.' : was.status === 'checkout' ? 'No card yet. Send them the card link. You can set their day once the card is saved.' : 'They have no plan, so there is no day to set.');
+  // Only a yard with a plan has a day of the week. Saving one on anybody else put them on no route and told nobody.
+  // A one time cleanup is the exception (Joe, Dec 30, 2026: "when we try and set the date, it just pops up and this is a
+  // one-time cleanup. It doesn't save them or anything. So we need to fix that."): the weekday and the time picked on the
+  // card set the day of the cleanup, the next one with that weekday, the same way the Set the day button does.
+  let once = null;
+  if (was.status === 'once') {
+    const wd = b.first_visit ? p.service_day : dayOrNull(b.service_day ?? ''), time = b.service_time ? String(b.service_time) : '';
+    if (wd != null || time) {
+      const job = (await db(env, 'GET', 'once_jobs?customer_id=eq.' + b.id + '&status=in.(' + ONCE_LIVE.join(',') + ')&select=*,stop:stops(id,day,status)&order=id.desc&limit=1'))[0];
+      if (!job) return fail(400, 'This cleanup is done or canceled, so there is no day to set.');
+      if (wd == null) return fail(400, 'Pick a day too, then tap Save.');
+      if (!isTime(time)) return fail(400, 'Pick Morning or Afternoon too, then tap Save.');
+      const same = job.status !== 'booked' && job.day >= azToday() && (b.first_visit ? job.day === b.first_visit : weekday(job.day) === wd) && job.visit_time === time;
+      if (!same && job.stop && ['on_the_way', 'here', 'done'].includes(job.stop.status)) return fail(400, 'That visit already started.');
+      if (!same) once = { job, day: b.first_visit || soonest(wd, null, addDays(azToday(), 1)), time, hours: job.hours || 2 }; // 2 hours: what the Set the day button starts with
+    }
+    if (b.tell) return fail(400, 'To send it again, change the day or the time.');
+    for (const k of ['service_day', 'service_day2', 'first_visit', 'eow_week']) delete p[k];
+    b = Object.assign({}, b);
+    for (const k of ['service_time', 'service_time2', 'time_exact', 'time_exact2']) delete b[k];
+  } else if (!(PAYING.includes(was.status) || was.status === 'paused') && (p.service_day != null || p.service_day2 != null || b.service_time || b.service_time2)) {
+    return fail(400, was.status === 'checkout' ? 'No card yet. Send them the card link. You can set their day once the card is saved.' : 'They have no plan, so there is no day to set.');
   }
   // The time of the visit ("10:30"). Day and time together are the schedule, and setting them is what tells the customer.
   for (const k of ['service_time', 'service_time2']) {
@@ -5900,7 +5927,7 @@ async function officeCustomerSave(env, b, s) {
     if (g) Object.assign(p, g);
   }
   // "Send their day and time again" on the card saves nothing: it sends the confirmation once more.
-  if (!Object.keys(p).length && !b.tell) return fail(400, 'Nothing to save.');
+  if (!Object.keys(p).length && !b.tell && !once) return fail(400, 'Nothing to save.');
   if (Object.keys(p).length) {
     p.updated_at = new Date().toISOString();
     await db(env, 'PATCH', 'customers?id=eq.' + b.id, p, 'return=minimal');
@@ -5908,6 +5935,12 @@ async function officeCustomerSave(env, b, s) {
     if (p.address || b.pin) await db(env, 'PATCH', 'customers?id=eq.' + b.id, { pin_at: null }, 'return=minimal').catch(() => {});
     // Yard notes that really changed get the name of who changed them and the time.
     if ('office_notes' in p && (p.office_notes || '') !== (was.office_notes || '')) await notesStamp(env, b.id, s && s.id);
+  }
+  if (once) {
+    const r = await onceSet(env, once.job, await onceCustomer(env, once.job), once);
+    if (r.error) return fail(400, r.error);
+    if (r.declined) return fail(409, 'The day is saved, but the card was declined. Do not go. They got an email to put in a new card.');
+    return officeCustomer(env, b.id, { mailed: r.emailed, text: 'none', say: dateSay(once.day) + ', ' + whenSay(once.time) + ', ' + hoursSay(r.hours) + ', ' + money(onceCents(r.hours)) + ',' });
   }
   // Joe, Nov 21, 2026, the core rule: setting or changing the day and time is what tells the customer. With a day and
   // no time, nothing goes out. Only for a booked house (a customer with a plan), and only when something really changed.
